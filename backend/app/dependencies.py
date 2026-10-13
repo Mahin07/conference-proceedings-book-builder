@@ -1,0 +1,45 @@
+from collections.abc import Callable
+from typing import Annotated
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.config import get_settings
+from app.database import get_db
+from app.models import Membership, Role, User
+
+bearer = HTTPBearer(auto_error=False)
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+class CurrentMembership:
+    def __init__(self, user: User, membership: Membership):
+        self.user = user
+        self.membership = membership
+
+
+def current_membership(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)], db: DbSession) -> CurrentMembership:
+    if credentials is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+    try:
+        payload = jwt.decode(credentials.credentials, get_settings().jwt_secret, algorithms=[get_settings().jwt_algorithm])
+        user_id = payload.get("sub")
+    except jwt.PyJWTError:
+        user_id = None
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+    user = db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
+    membership = db.scalar(select(Membership).where(Membership.user_id == user_id).order_by(Membership.created_at))
+    if user is None or membership is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Active membership required")
+    return CurrentMembership(user, membership)
+
+
+def require_roles(*roles: Role) -> Callable:
+    allowed = {role.value for role in roles}
+    def dependency(current: Annotated[CurrentMembership, Depends(current_membership)]) -> CurrentMembership:
+        if current.membership.role not in allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient role")
+        return current
+    return dependency

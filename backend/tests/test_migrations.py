@@ -1,0 +1,167 @@
+"""Alembic migration tests.
+
+These run the real migration script against a throwaway SQLite file rather than only
+inspecting ``Base.metadata``, so a migration that has drifted away from the models fails
+the build. SQLite is used because the test suite must run without a PostgreSQL server;
+PostgreSQL is what Docker Compose provisions for development.
+"""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import Engine, UniqueConstraint, create_engine, inspect
+
+from app.config import get_settings
+from app.database import Base
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
+ALEMBIC_SCRIPTS = BACKEND_ROOT / "alembic"
+
+EXPECTED_TABLES = {
+    "universities",
+    "users",
+    "memberships",
+    "conferences",
+    "books",
+    "documents",
+    "document_versions",
+    "audit_events",
+}
+
+
+def _alembic_config() -> Config:
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("script_location", str(ALEMBIC_SCRIPTS))
+    return config
+
+
+@pytest.fixture()
+def migrated_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    """Apply ``alembic upgrade head`` to an empty database file and yield its engine."""
+    database_path = tmp_path / "migration_check.db"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    # Settings are cached; the migration must observe the temporary database URL.
+    get_settings.cache_clear()
+
+    command.upgrade(_alembic_config(), "head")
+
+    engine = create_engine(database_url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        get_settings.cache_clear()
+
+
+def _unique_column_sets_from_database(engine: Engine, table_name: str) -> set[frozenset[str]]:
+    inspector = inspect(engine)
+    column_sets: set[frozenset[str]] = set()
+    for constraint in inspector.get_unique_constraints(table_name):
+        column_sets.add(frozenset(constraint["column_names"]))
+    for index in inspector.get_indexes(table_name):
+        if index.get("unique"):
+            column_sets.add(frozenset(index["column_names"]))
+    return column_sets
+
+
+def _unique_column_sets_from_model(table_name: str) -> set[frozenset[str]]:
+    table = Base.metadata.tables[table_name]
+    column_sets: set[frozenset[str]] = set()
+    for column in table.columns:
+        if column.unique:
+            column_sets.add(frozenset({column.name}))
+    for constraint in table.constraints:
+        if isinstance(constraint, UniqueConstraint):
+            column_sets.add(frozenset(column.name for column in constraint.columns))
+    return column_sets
+
+
+def test_upgrade_head_creates_every_expected_table(migrated_engine: Engine) -> None:
+    tables = set(inspect(migrated_engine).get_table_names())
+
+    assert EXPECTED_TABLES.issubset(tables), EXPECTED_TABLES - tables
+
+
+def test_migrated_tables_match_the_declared_models(migrated_engine: Engine) -> None:
+    inspector = inspect(migrated_engine)
+
+    for table_name in sorted(EXPECTED_TABLES):
+        migrated_columns = {column["name"] for column in inspector.get_columns(table_name)}
+        model_columns = {column.name for column in Base.metadata.tables[table_name].columns}
+
+        assert migrated_columns == model_columns, f"column drift in {table_name}"
+
+
+def test_migrated_nullability_matches_the_declared_models(migrated_engine: Engine) -> None:
+    inspector = inspect(migrated_engine)
+
+    for table_name in sorted(EXPECTED_TABLES):
+        migrated = {c["name"]: c["nullable"] for c in inspector.get_columns(table_name)}
+        model = {c.name: c.nullable for c in Base.metadata.tables[table_name].columns}
+
+        for column_name, model_nullable in model.items():
+            assert migrated[column_name] == model_nullable, (
+                f"nullability drift in {table_name}.{column_name}"
+            )
+
+
+def test_migrated_unique_constraints_match_the_declared_models(migrated_engine: Engine) -> None:
+    for table_name in sorted(EXPECTED_TABLES):
+        from_database = _unique_column_sets_from_database(migrated_engine, table_name)
+        from_model = _unique_column_sets_from_model(table_name)
+
+        assert from_model.issubset(from_database), (
+            f"missing unique constraints in {table_name}: {from_model - from_database}"
+        )
+
+
+def test_migrated_foreign_keys_match_the_declared_models(migrated_engine: Engine) -> None:
+    inspector = inspect(migrated_engine)
+
+    for table_name in sorted(EXPECTED_TABLES):
+        migrated = {
+            (fk["constrained_columns"][0], fk["referred_table"])
+            for fk in inspector.get_foreign_keys(table_name)
+        }
+        model = {
+            (column.name, list(column.foreign_keys)[0].column.table.name)
+            for column in Base.metadata.tables[table_name].columns
+            if column.foreign_keys
+        }
+
+        assert migrated == model, f"foreign key drift in {table_name}"
+
+
+def test_there_is_a_single_migration_head() -> None:
+    heads = ScriptDirectory.from_config(_alembic_config()).get_heads()
+
+    assert len(heads) == 1, heads
+
+
+def test_downgrade_base_removes_every_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database_path = tmp_path / "downgrade_check.db"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = _alembic_config()
+
+    command.upgrade(config, "head")
+    command.downgrade(config, "base")
+
+    engine = create_engine(database_url)
+    try:
+        remaining = set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+        get_settings.cache_clear()
+
+    assert remaining.isdisjoint(EXPECTED_TABLES), remaining

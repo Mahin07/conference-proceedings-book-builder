@@ -12,6 +12,7 @@ material only — it is not served by the application.
 Delivered:
 
 - FastAPI service with health, authentication and tenant-scoped read endpoints.
+- Interactive first-Platform-Admin bootstrap and Platform-Admin-only university and conference management APIs.
 - PostgreSQL schema (via SQLAlchemy models + Alembic migrations) covering universities, users,
   memberships and roles, source-linked conferences, books, documents and document versions, and
   audit events.
@@ -22,8 +23,8 @@ Delivered:
 
 Deliberately **not** implemented in this phase:
 
-- Manual conference creation. Conferences are source-linked records that arrive from a university's
-  own data source through an authorized adapter.
+- Manual conference creation by university users. Only Platform Admins can create or reassign
+  conference records; source integrations remain future work.
 - Paper extraction, file uploads, PDF generation and Poster Book workflows.
 - Any real university API or database integration. No university schema or authorization model was
   supplied, so none was invented.
@@ -100,6 +101,14 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `JWT_ALGORITHM` | JWT signing algorithm. Defaults to `HS256`. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime. Defaults to `30`. |
 | `FRONTEND_ORIGIN` | The single origin allowed by CORS. Defaults to `http://localhost:3000`. |
+| `APP_ENVIRONMENT` | Must be `development` for local public registration; defaults to `production`. |
+| `PUBLIC_REGISTRATION_ENABLED` | Explicit development-only registration opt-in; defaults to `false`. |
+| `PLATFORM_ADMIN_BOOTSTRAP_ENABLED` | Explicit opt-in required by the interactive first-admin bootstrap command; defaults to `false`. |
+
+To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
+for the command, then run `python -m app.bootstrap_platform_admin` from `backend`. The command
+prompts for an email, password confirmation and final confirmation; it will not promote an
+existing account or create a second Platform Admin. Disable the opt-in after the one-time use.
 
 ## Database and migrations
 
@@ -126,10 +135,10 @@ Always review a generated revision before applying it.
 
 | Table | Key relationships |
 | --- | --- |
-| `universities` | Tenant root. `slug` is unique. |
+| `universities` | Tenant root. `slug` is unique; `is_active` controls tenant access. |
 | `users` | Global identities. `email` is unique; `password_hash` is a bcrypt hash. |
 | `memberships` | Joins `users` to `universities` with a `role` of `owner`, `editor` or `viewer`. Unique per `(university_id, user_id)`. |
-| `conferences` | Belongs to one university. Carries `source_system`, `source_external_id`, `source_payload` and `source_synced_at`, unique per `(university_id, source_system, source_external_id)`. |
+| `conferences` | Belongs to one university and has an active status. Source metadata is nullable for Platform-Admin-managed records; source-linked records remain unique per `(university_id, source_system, source_external_id)`. |
 | `books` | Belongs to a conference; unique per `(conference_id, kind, version)`. |
 | `documents` | Belongs to a university; optionally linked to a conference and/or book. Stores storage reference, content type and SHA-256 plus the uploading user. |
 | `document_versions` | Belongs to a document; unique per `(document_id, version)`. |
@@ -166,7 +175,8 @@ cd backend
 | --- | --- |
 | `tests/test_health.py` | Health endpoint is public and reports `ok`. |
 | `tests/test_password_hashing.py` | bcrypt output, salting, rejection of wrong and malformed input, passwords longer than bcrypt's 72-byte limit, unicode passwords. |
-| `tests/test_auth.py` | Registration, duplicate email/slug conflicts, input validation, login success/failure, inactive users, membership-less users, `/auth/me` with missing, malformed, expired, wrongly-signed and unknown-user tokens. |
+| `tests/test_auth.py` | Registration, duplicate email/slug conflicts, input validation, login success/failure, inactive users, membership-less users, Platform Admin identity, multi-membership denial and `/auth/me` token checks. |
+| `tests/test_platform_admin_api.py` | Global-admin authorization, university and conference management, validation, status changes, audit events and tenant isolation. |
 | `tests/test_roles.py` | Owner-only audit access, read access for all roles, anonymous rejection, and that a client cannot elevate its own role by sending headers or parameters. |
 | `tests/test_tenancy.py` | Conference listing and direct-ID lookup are scoped to the caller's university; cross-tenant IDs return `404`; a client-supplied `university_id` is ignored; audit events do not leak between tenants. |
 | `tests/test_migrations.py` | `alembic upgrade head` against an empty database, then compares tables, columns, nullability, unique constraints and foreign keys against the models; single migration head; `downgrade base` removes every table. |
@@ -174,7 +184,7 @@ cd backend
 ### Last recorded result
 
 ```
-60 passed in 42.64s
+83 passed in 76.20s
 ```
 
 ## API reference
@@ -188,8 +198,16 @@ cd backend
 | `GET` | `/conferences` | Bearer | Conferences belonging to the caller's university. |
 | `GET` | `/conferences/{conference_id}` | Bearer | `404` for another university's record or an unknown id. |
 | `GET` | `/audit-events` | Bearer, `owner` | The caller's university audit trail, newest first, capped at 100 rows. |
+| `GET`, `POST` | `/platform-admin/universities` | Bearer, Platform Admin | List all universities or create one. |
+| `GET`, `PATCH` | `/platform-admin/universities/{university_id}` | Bearer, Platform Admin | Retrieve or update university details and active status. |
+| `GET`, `POST` | `/platform-admin/conferences` | Bearer, Platform Admin | List all conferences (optionally filter by `university_id`) or create one for an existing university. |
+| `GET`, `PATCH` | `/platform-admin/conferences/{conference_id}` | Bearer, Platform Admin | Retrieve or update conference details, university assignment and active status. |
 
 Interactive documentation is served at `/docs` while the API is running.
+
+`GET /auth/me` includes `is_platform_admin`. Platform Admins without memberships receive null
+university and role values; normal users with multiple memberships are denied until membership
+selection is supported.
 
 ## Authentication and tenant isolation
 
@@ -214,12 +232,25 @@ belonging to another university returns `404` rather than `403`, so the API cann
 discover whether another tenant's identifier exists. This is covered directly by
 `tests/test_tenancy.py`.
 
+## Platform Admin APIs
+
+The interactive bootstrap command creates only the first global administrator. Management
+operations are protected by the independent `is_platform_admin` flag; university owner/editor/
+viewer roles do not grant global access. Admin APIs support university and conference list,
+create, detail and update operations under `/platform-admin`. Conference lists can be filtered by
+university. Deactivated universities block their members from tenant-scoped routes, and inactive
+conferences are hidden from university users while remaining manageable by Platform Admins.
+
+Conference management preserves tenant isolation: university users cannot create or reassign
+conferences, and their conference reads are scoped to their single active membership.
+
 ## Conference data source integration
 
-Conferences are not created through the API. Each record stores the system it came from, the
-identifier that system uses, the raw payload and when it was last synced, unique per
-`(university_id, source_system, source_external_id)` so repeat syncs can upsert instead of
-duplicating.
+University users cannot create conferences through the API. Platform Admins can manage
+source-linked conferences or create platform-managed records with both source identifiers null.
+Source-linked records store the system and identifier they came from, the raw payload and when it
+was last synced, unique per `(university_id, source_system, source_external_id)` so repeat syncs
+can upsert instead of duplicating.
 
 `app/conference_source.py` defines the contract a future integration must implement:
 

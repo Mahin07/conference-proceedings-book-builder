@@ -3,7 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.dependencies import DbSession, CurrentMembership, current_membership, require_roles
+from app.dependencies import (
+    DbSession,
+    CurrentMembership,
+    current_membership,
+    current_user,
+    resolve_current_membership,
+    require_roles,
+)
 from app.models import AuditEvent, Conference, Membership, Role, University, User
 from app.schemas import (
     AuditEventResponse,
@@ -14,6 +21,7 @@ from app.schemas import (
     TokenResponse,
 )
 from app.security import create_access_token, hash_password, verify_password
+from app.platform_admin import router as platform_admin_router
 
 settings = get_settings()
 app = FastAPI(title="ConferenceBookManager API", version="0.1.0")
@@ -21,9 +29,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Authorization", "Content-Type"],
 )
+app.include_router(platform_admin_router)
 
 
 @app.get("/health", tags=["system"])
@@ -97,12 +106,20 @@ def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
 
 
 @app.get("/auth/me", response_model=MeResponse, tags=["auth"])
-def me(current: CurrentMembership = Depends(current_membership)) -> MeResponse:
+def me(db: DbSession, user: User = Depends(current_user)) -> MeResponse:
+    if user.is_platform_admin:
+        return MeResponse(
+            user_id=user.id,
+            email=user.email,
+            is_platform_admin=True,
+        )
+    membership = resolve_current_membership(user, db)
     return MeResponse(
-        user_id=current.user.id,
-        email=current.user.email,
-        university_id=current.membership.university_id,
-        role=current.membership.role,
+        user_id=user.id,
+        email=user.email,
+        is_platform_admin=False,
+        university_id=membership.university_id,
+        role=membership.role,
     )
 
 
@@ -118,7 +135,10 @@ def list_conferences(
     """
     statement = (
         select(Conference)
-        .where(Conference.university_id == current.membership.university_id)
+        .where(
+            Conference.university_id == current.membership.university_id,
+            Conference.is_active.is_(True),
+        )
         .order_by(Conference.year.desc(), Conference.title)
     )
     return list(db.scalars(statement))
@@ -142,6 +162,7 @@ def get_conference(
     statement = select(Conference).where(
         Conference.id == conference_id,
         Conference.university_id == current.membership.university_id,
+        Conference.is_active.is_(True),
     )
     conference = db.scalar(statement)
     if conference is None:

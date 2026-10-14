@@ -41,14 +41,29 @@ def current_user(
 def current_membership(
     user: Annotated[User, Depends(current_user)], db: DbSession
 ) -> CurrentMembership:
-    membership = db.scalar(
+    return CurrentMembership(user, resolve_current_membership(user, db))
+
+
+def resolve_current_membership(user: User, db: Session) -> Membership:
+    memberships = list(db.scalars(
         select(Membership)
         .where(Membership.user_id == user.id)
-        .order_by(Membership.created_at)
-    )
-    if membership is None:
+        .limit(2)
+    ))
+    if not memberships:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Active membership required")
-    return CurrentMembership(user, membership)
+    if len(memberships) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A single university membership is required",
+        )
+    membership = memberships[0]
+    if not membership.university.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Active university membership required",
+        )
+    return membership
 
 
 def require_roles(*roles: Role) -> Callable:

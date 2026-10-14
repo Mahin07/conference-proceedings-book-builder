@@ -196,17 +196,21 @@ def test_upgrade_preserves_existing_sample_records(
             )
             conference = connection.execute(
                 text(
-                    "SELECT university_id, source_system, source_external_id, title, year "
+                    "SELECT university_id, source_system, source_external_id, title, year, is_active "
                     "FROM conferences WHERE id = 'conference-1'"
                 )
             ).one()
             assert admin_flag in (False, 0)
+            assert connection.scalar(
+                text("SELECT is_active FROM universities WHERE id = 'univ-1'")
+            ) in (True, 1)
             assert tuple(conference) == (
                 "univ-1",
                 "legacy-source",
                 "legacy-42",
                 "Existing Conference",
                 2025,
+                True,
             )
     finally:
         engine.dispose()
@@ -278,3 +282,44 @@ def test_downgrade_base_removes_every_table(
         get_settings.cache_clear()
 
     assert remaining.isdisjoint(EXPECTED_TABLES), remaining
+
+
+@pytest.mark.parametrize("inactive_record", ["university", "conference"])
+def test_status_migration_downgrade_refuses_to_discard_inactive_state(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    inactive_record: str,
+) -> None:
+    database_path = tmp_path / f"inactive_downgrade_{inactive_record}.db"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = _alembic_config()
+    command.upgrade(config, "head")
+
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO universities (id, name, slug, is_active) "
+                    "VALUES ('univ-1', 'Sample University', 'sample', :is_active)"
+                ),
+                {"is_active": inactive_record != "university"},
+            )
+            if inactive_record == "conference":
+                connection.execute(
+                    text(
+                        "INSERT INTO conferences "
+                        "(id, university_id, source_system, source_external_id, title, year, "
+                        "source_payload, is_active) "
+                        "VALUES ('conference-1', 'univ-1', NULL, NULL, 'Sample Conference', "
+                        "2026, '{}', 0)"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+    with pytest.raises(RuntimeError, match="Cannot downgrade"):
+        command.downgrade(config, "0002_platform_admin_manual_conferences")
+    get_settings.cache_clear()

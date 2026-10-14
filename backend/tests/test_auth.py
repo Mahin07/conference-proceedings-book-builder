@@ -129,6 +129,24 @@ def test_register_rejects_duplicate_university_slug(client: TestClient) -> None:
     assert response.status_code == 409
 
 
+def test_registration_cannot_set_platform_admin_fields(
+    client: TestClient, db: Session
+) -> None:
+    response = client.post(
+        "/auth/register",
+        json={
+            "university_name": "University of Alpha",
+            "university_slug": "alpha",
+            "email": email_for("alpha"),
+            "password": DEFAULT_PASSWORD,
+            "is_platform_admin": True,
+        },
+    )
+
+    assert response.status_code == 422
+    assert db.scalar(select(User.id).where(User.email == email_for("alpha"))) is None
+
+
 @pytest.mark.parametrize(
     ("field", "payload"),
     [
@@ -244,7 +262,16 @@ def test_login_allows_a_platform_admin_without_a_membership(
 
     assert response.status_code == 200
     assert response.json()["access_token"]
-    assert client.get("/auth/me", headers=auth_headers(response.json()["access_token"])).status_code == 401
+    me_response = client.get("/auth/me", headers=auth_headers(response.json()["access_token"]))
+    assert me_response.status_code == 200
+    assert me_response.json() == {
+        "user_id": admin.id,
+        "email": admin.email,
+        "is_platform_admin": True,
+        "university_id": None,
+        "role": None,
+    }
+    assert "password_hash" not in me_response.text
 
 
 def test_me_returns_identity_and_role(client: TestClient) -> None:
@@ -255,9 +282,34 @@ def test_me_returns_identity_and_role(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["email"] == email_for("alpha")
+    assert body["is_platform_admin"] is False
     assert body["role"] == Role.OWNER.value
     assert body["university_id"] == university_id_for(client, token)
     assert "password" not in response.text
+
+
+def test_me_rejects_users_with_ambiguous_multiple_memberships(
+    client: TestClient, db: Session
+) -> None:
+    first_token = register_university(client, "alpha")
+    second_token = register_university(client, "beta")
+    first_identity = client.get("/auth/me", headers=auth_headers(first_token)).json()
+    second_identity = client.get("/auth/me", headers=auth_headers(second_token)).json()
+    user = db.get(User, first_identity["user_id"])
+    assert user is not None
+    db.add(
+        Membership(
+            university_id=second_identity["university_id"],
+            user_id=user.id,
+            role=Role.VIEWER.value,
+        )
+    )
+    db.commit()
+
+    response = client.get("/auth/me", headers=auth_headers(first_token))
+
+    assert response.status_code == 403
+    assert client.get("/conferences", headers=auth_headers(first_token)).status_code == 403
 
 
 @pytest.mark.parametrize("header", [{}, {"Authorization": "Bearer"}, {"Authorization": "Bearer nope"}, {"Authorization": "Basic abc"}])

@@ -2,7 +2,18 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -32,6 +43,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_platform_admin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user")
 
@@ -50,11 +64,20 @@ class Membership(Base):
 
 class Conference(Base):
     __tablename__ = "conferences"
-    __table_args__ = (UniqueConstraint("university_id", "source_system", "source_external_id", name="uq_conference_source"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "university_id", "source_system", "source_external_id", name="uq_conference_source"
+        ),
+        CheckConstraint(
+            "(source_system IS NULL AND source_external_id IS NULL) OR "
+            "(source_system IS NOT NULL AND source_external_id IS NOT NULL)",
+            name="ck_conference_source_pair",
+        ),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     university_id: Mapped[str] = mapped_column(ForeignKey("universities.id", ondelete="CASCADE"), nullable=False, index=True)
-    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
-    source_external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_system: Mapped[str | None] = mapped_column(String(100))
+    source_external_id: Mapped[str | None] = mapped_column(String(255))
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     year: Mapped[int] = mapped_column(Integer, nullable=False)
     source_payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)

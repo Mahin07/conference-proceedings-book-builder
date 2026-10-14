@@ -44,6 +44,12 @@ def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
     This endpoint exists only so a developer can create the first tenant. It must be
     replaced by an invitation/SSO flow before any production deployment.
     """
+    if settings.app_environment != "development" or not settings.public_registration_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is disabled",
+        )
+
     email = payload.email.lower()
     email_taken = db.scalar(select(User.id).where(User.email == email))
     slug_taken = db.scalar(select(University.id).where(University.slug == payload.university_slug))
@@ -81,7 +87,8 @@ def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    if db.scalar(select(Membership.id).where(Membership.user_id == user.id)) is None:
+    has_membership = db.scalar(select(Membership.id).where(Membership.user_id == user.id))
+    if has_membership is None and not user.is_platform_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No university membership",

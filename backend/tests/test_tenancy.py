@@ -7,7 +7,7 @@ another tenant's identifier must never return that tenant's data.
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import Role
+from app.models import Conference, Role
 from factories import (
     add_member,
     auth_headers,
@@ -51,6 +51,29 @@ def test_conference_list_only_contains_the_callers_university(
 
     assert [row["id"] for row in alpha_list] == [seeded["alpha_conference_id"]]
     assert [row["id"] for row in beta_list] == [seeded["beta_conference_id"]]
+
+
+def test_conference_list_supports_platform_managed_conferences(
+    client: TestClient, db: Session
+) -> None:
+    seeded = _seed_two_universities(client, db)
+    manual_conference = Conference(
+        university_id=seeded["alpha_id"],
+        title="Platform-managed Conference",
+        year=2026,
+    )
+    db.add(manual_conference)
+    db.commit()
+
+    response = client.get(
+        "/conferences",
+        headers=auth_headers(seeded["alpha_token"]),
+    )
+
+    assert response.status_code == 200
+    row = next(item for item in response.json() if item["id"] == manual_conference.id)
+    assert row["source_system"] is None
+    assert row["source_external_id"] is None
 
 
 def test_direct_id_lookup_across_universities_is_hidden(client: TestClient, db: Session) -> None:

@@ -13,7 +13,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, UniqueConstraint, create_engine, inspect
+from sqlalchemy import Engine, UniqueConstraint, create_engine, inspect, text
 
 from app.config import get_settings
 from app.database import Base
@@ -143,6 +143,119 @@ def test_there_is_a_single_migration_head() -> None:
     heads = ScriptDirectory.from_config(_alembic_config()).get_heads()
 
     assert len(heads) == 1, heads
+
+
+def test_upgrade_preserves_existing_sample_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database_path = tmp_path / "preserve_existing.db"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = _alembic_config()
+
+    command.upgrade(config, "0001_initial_foundation")
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO universities (id, name, slug) "
+                    "VALUES ('univ-1', 'Sample University', 'sample')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash, is_active) "
+                    "VALUES ('user-1', 'sample@example.com', 'existing-hash', 1)"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO memberships (id, university_id, user_id, role) "
+                    "VALUES ('membership-1', 'univ-1', 'user-1', 'owner')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO conferences "
+                    "(id, university_id, source_system, source_external_id, title, year, source_payload) "
+                    "VALUES ('conference-1', 'univ-1', 'legacy-source', 'legacy-42', "
+                    "'Existing Conference', 2025, '{}')"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = create_engine(database_url)
+    try:
+        with engine.connect() as connection:
+            admin_flag = connection.scalar(
+                text("SELECT is_platform_admin FROM users WHERE id = 'user-1'")
+            )
+            conference = connection.execute(
+                text(
+                    "SELECT university_id, source_system, source_external_id, title, year "
+                    "FROM conferences WHERE id = 'conference-1'"
+                )
+            ).one()
+            assert admin_flag in (False, 0)
+            assert tuple(conference) == (
+                "univ-1",
+                "legacy-source",
+                "legacy-42",
+                "Existing Conference",
+                2025,
+            )
+    finally:
+        engine.dispose()
+        get_settings.cache_clear()
+
+
+@pytest.mark.parametrize("protected_data", ["platform_admin", "manual_conference"])
+def test_downgrade_refuses_to_discard_new_data(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    protected_data: str,
+) -> None:
+    database_path = tmp_path / f"downgrade_guard_{protected_data}.db"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = _alembic_config()
+    command.upgrade(config, "head")
+
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO universities (id, name, slug) "
+                    "VALUES ('univ-1', 'Sample University', 'sample')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash, is_active, is_platform_admin) "
+                    "VALUES ('user-1', 'sample@example.com', 'hash', 1, :is_admin)"
+                ),
+                {"is_admin": protected_data == "platform_admin"},
+            )
+            if protected_data == "manual_conference":
+                connection.execute(
+                    text(
+                        "INSERT INTO conferences "
+                        "(id, university_id, source_system, source_external_id, title, year, source_payload) "
+                        "VALUES ('conference-1', 'univ-1', NULL, NULL, 'Manual Conference', 2026, '{}')"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+    with pytest.raises(RuntimeError, match="Cannot downgrade"):
+        command.downgrade(config, "0001_initial_foundation")
+    get_settings.cache_clear()
 
 
 def test_downgrade_base_removes_every_table(

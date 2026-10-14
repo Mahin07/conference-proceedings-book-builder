@@ -59,6 +59,35 @@ def test_register_creates_university_owner_membership_and_audit_event(
     assert event.action == "university.bootstrap"
 
 
+@pytest.mark.parametrize(
+    ("app_environment", "registration_enabled"),
+    [("production", True), ("development", False)],
+)
+def test_register_is_disabled_without_development_opt_in(
+    client: TestClient,
+    db: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    app_environment: str,
+    registration_enabled: bool,
+) -> None:
+    from app.main import settings
+
+    monkeypatch.setattr(settings, "app_environment", app_environment)
+    monkeypatch.setattr(settings, "public_registration_enabled", registration_enabled)
+    response = client.post(
+        "/auth/register",
+        json={
+            "university_name": "University of Alpha",
+            "university_slug": "alpha",
+            "email": email_for("alpha"),
+            "password": DEFAULT_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 403
+    assert db.scalar(select(University.id)) is None
+
+
 def test_registered_password_is_never_stored_in_plaintext(client: TestClient, db: Session) -> None:
     register_university(client, "alpha")
 
@@ -193,6 +222,29 @@ def test_login_rejects_user_without_a_membership(client: TestClient, db: Session
     )
 
     assert response.status_code == 403
+
+
+def test_login_allows_a_platform_admin_without_a_membership(
+    client: TestClient, db: Session
+) -> None:
+    from app.security import hash_password
+
+    admin = User(
+        email="platform-admin@example.com",
+        password_hash=hash_password(DEFAULT_PASSWORD),
+        is_platform_admin=True,
+    )
+    db.add(admin)
+    db.commit()
+
+    response = client.post(
+        "/auth/login",
+        json={"email": admin.email, "password": DEFAULT_PASSWORD},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+    assert client.get("/auth/me", headers=auth_headers(response.json()["access_token"])).status_code == 401
 
 
 def test_me_returns_identity_and_role(client: TestClient) -> None:

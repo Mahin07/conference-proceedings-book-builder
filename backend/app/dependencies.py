@@ -19,7 +19,10 @@ class CurrentMembership:
         self.membership = membership
 
 
-def current_membership(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)], db: DbSession) -> CurrentMembership:
+def current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    db: DbSession,
+) -> User:
     if credentials is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     try:
@@ -30,8 +33,20 @@ def current_membership(credentials: Annotated[HTTPAuthorizationCredentials | Non
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
     user = db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
-    membership = db.scalar(select(Membership).where(Membership.user_id == user_id).order_by(Membership.created_at))
-    if user is None or membership is None:
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Active user required")
+    return user
+
+
+def current_membership(
+    user: Annotated[User, Depends(current_user)], db: DbSession
+) -> CurrentMembership:
+    membership = db.scalar(
+        select(Membership)
+        .where(Membership.user_id == user.id)
+        .order_by(Membership.created_at)
+    )
+    if membership is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Active membership required")
     return CurrentMembership(user, membership)
 
@@ -42,4 +57,16 @@ def require_roles(*roles: Role) -> Callable:
         if current.membership.role not in allowed:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient role")
         return current
+    return dependency
+
+
+def require_platform_admin() -> Callable:
+    def dependency(current: Annotated[User, Depends(current_user)]) -> User:
+        if not current.is_platform_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform administrator required",
+            )
+        return current
+
     return dependency

@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     frontend_origin: str = "http://localhost:3000"
+    app_environment: str = "production"
+    public_registration_enabled: bool = False
+    platform_admin_bootstrap_enabled: bool = False
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

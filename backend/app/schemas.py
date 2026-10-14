@@ -33,13 +33,13 @@ class MeResponse(BaseModel):
 
 
 class ConferenceResponse(BaseModel):
-    """Read-only projection of a source-linked conference."""
+    """Read-only projection of a conference."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: str
-    source_system: str
-    source_external_id: str
+    source_system: str | None
+    source_external_id: str | None
     title: str
     year: int
 

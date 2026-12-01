@@ -2,6 +2,8 @@
 
 from io import BytesIO
 
+from PIL import Image
+
 from docx import Document as WordDocument
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -227,7 +229,7 @@ def test_front_matter_section_imports_are_isolated_and_persisted(client: TestCli
     assert data["fm"]["preface"]["text"] == "This preface belongs only to this section."
     assert set(data["fm"]["imported_sections"]) == set(fixtures)
 
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    png = _real_png()  # a real, decodable PNG: uploads are now fully decoded (SEC-002)
     upload = client.post(
         f"/conferences/{conference_id}/front-matter/committee-image",
         headers=headers,
@@ -240,3 +242,9 @@ def test_front_matter_section_imports_are_isolated_and_persisted(client: TestCli
     assert any(asset["id"] == asset_id for asset in reloaded["assets"])
     assert client.delete(f"/conferences/{conference_id}/front-matter/committee-image", headers=headers).status_code == 204
     assert client.get(f"/conferences/{conference_id}/front-matter", headers=headers).json()["fm"]["committee_image_enabled"] is False
+
+
+def _real_png() -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (40, 30), (200, 120, 40)).save(output, format="PNG")
+    return output.getvalue()

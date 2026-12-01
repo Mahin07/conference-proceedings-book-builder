@@ -32,6 +32,22 @@ IN_MEMORY_SQLITE = "sqlite+pysqlite:///:memory:"
 
 
 @pytest.fixture(autouse=True)
+def _isolated_file_storage(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Every test writes uploads and generated PDFs to its own temporary folder.
+
+    Without this, tests that do not request a storage fixture fall back to the default
+    ``var/papers`` folder, which is where real uploaded papers, posters and PDFs live.
+    Tests that need a specific folder still override ``PAPER_STORAGE_DIR`` themselves.
+    """
+    from app.config import get_settings
+
+    monkeypatch.setenv("PAPER_STORAGE_DIR", str(tmp_path_factory.mktemp("storage")))
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _fresh_rate_limits() -> Iterator[None]:
     """Failed-login counters live in memory, so every test starts with clean ones."""
     reset_limiters()

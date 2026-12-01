@@ -70,7 +70,7 @@ def test_template_cover_image_lifecycle(client: TestClient, db: Session):
     university_id = university_id_for(client, owner)
     conference = create_conference(db, university_id=university_id, external_id="cover-1")
     headers = auth_headers(owner)
-    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    png = image_bytes("PNG", (10, 20, 30))  # a real, decodable PNG: uploads are now fully decoded (SEC-002)
     bad = client.post(f"/conferences/{conference.id}/formatting-template/cover-image", headers=headers, files={"file": ("bad.txt", b"not an image", "text/plain")})
     assert bad.status_code == 422
     uploaded = client.post(f"/conferences/{conference.id}/formatting-template/cover-image", headers=headers, files={"file": ("cover.png", png, "image/png")})

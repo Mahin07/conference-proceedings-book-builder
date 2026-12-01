@@ -536,6 +536,9 @@ def sync(payload: SyncRequest, db: DbSession, actor: PlatformAdmin) -> dict:
         except Exception as exc:
             db.rollback()
             logger.exception("conference sync failed")
+            from app.observability import alert
+
+            alert("conference-sync", f"Conference sync from {settings.conference_source_system} failed ({type(exc).__name__}); nothing was changed.")
             failed = ConferenceSyncRun(
                 source_system=settings.conference_source_system,
                 status="failed",

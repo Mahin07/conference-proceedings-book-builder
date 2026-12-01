@@ -221,6 +221,9 @@ def recover_interrupted(db: Session) -> int:
         else:
             job.status, job.finished_at = "failed", _now()
             job.error = "Generation was interrupted twice (server restart or out of memory). Try again or contact the administrator."
+            from app.observability import alert
+
+            alert("job-interrupted", f"Generation job {job.id} ({job.book_type}) was interrupted twice and has failed.")
         logger.warning("Recovered interrupted generation job %s -> %s", job.id, job.status)
         changed += 1
     if changed:
@@ -292,6 +295,10 @@ def run_job(db: Session, job: GenerationJob) -> None:
     except Exception:  # unexpected: never leave a job stuck in 'running'
         db.rollback()
         logger.exception("Generation job %s failed unexpectedly", job.id)
+        from app.observability import alert, errors
+
+        errors.record(kind="GenerationJobError", where=f"job {job.book_type}")
+        alert("job-error", f"Generation job {job.id} ({job.book_type}) failed with an unexpected error.")
         job.status, job.error = "failed", "The PDF could not be generated because of an unexpected error. No file was saved."
     job.finished_at = _now()
     job.heartbeat_at = job.finished_at

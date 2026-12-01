@@ -51,6 +51,14 @@ class Settings(BaseSettings):
     conference_source_university_map: str = ""
     conference_source_timeout_seconds: int = Field(default=30, ge=1, le=600)
     conference_source_max_rows: int = Field(default=20000, ge=1)
+    # Monitoring. LOG_FORMAT: json (default in production) or text (default elsewhere).
+    log_format: str = ""
+    log_level: str = "INFO"
+    # Optional webhook for operator alerts (Slack/Teams/Mattermost-style {"text": ...}).
+    alert_webhook_url: str = ""
+    alert_throttle_seconds: int = Field(default=900, ge=0)
+    # Readiness fails when the file storage has less free space than this.
+    min_free_disk_mb: int = Field(default=500, ge=0)
     # Staff invitations
     invitation_days: int = Field(default=7, ge=1, le=60)
     # Outgoing email (leave smtp_host empty to disable)

@@ -1860,8 +1860,8 @@ tbody tr:last-child td {
   }
 
   .university-account-email {
-    max-width: 76px;
-    font-size: 10px;
+    /* At phone width the address overlapped the product name; the role badge and Sign out stay. */
+    display: none;
   }
 
   .university-role-badge {

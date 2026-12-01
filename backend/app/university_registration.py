@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.dependencies import DbSession, require_platform_admin
+from app.rate_limit import client_ip
 from app.models import (
     AuditEvent,
     Membership,
@@ -85,7 +86,9 @@ def submit_registration(
     request: Request,
     db: DbSession,
 ) -> UniversityRegistrationReceived:
-    _enforce_rate_limit(request.client.host if request.client else "unknown")
+    # Same proxy-aware address as sign-in: behind a reverse proxy every visitor would otherwise
+    # share the proxy's address and one bucket of 5 requests per hour.
+    _enforce_rate_limit(client_ip(request))
 
     email = payload.contact_email.lower()
     known_user = db.scalar(select(User.id).where(func.lower(User.email) == email))

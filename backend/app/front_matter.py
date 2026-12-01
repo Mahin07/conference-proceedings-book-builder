@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -142,12 +143,32 @@ def _asset_storage() -> FrontMatterAssetStorage:
 def _book(db: Session, conference: Conference, book_type: str, user_id: str) -> Book:
     if book_type not in VALID_BOOK_TYPES:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
-    book = db.scalar(select(Book).where(Book.conference_id == conference.id, Book.kind == book_type, Book.version == 1))
+    statement = select(Book).where(Book.conference_id == conference.id, Book.kind == book_type, Book.version == 1)
+    book = db.scalar(statement)
     if book is None:
-        book = Book(conference_id=conference.id, kind=book_type, version=1, status="draft", created_by_user_id=user_id)
-        db.add(book)
-        db.flush()
+        book = insert_or_reuse(
+            db,
+            Book(conference_id=conference.id, kind=book_type, version=1, status="draft", created_by_user_id=user_id),
+            statement,
+        )
     return book
+
+
+def insert_or_reuse(db: Session, new_row, existing_statement):
+    """Insert *new_row*; if a request running at the same time already inserted the same unique
+    row (two people opening a new book at once), return that row instead of failing with 500.
+
+    The insert runs in a savepoint so a lost race does not roll back the caller's other work.
+    """
+    try:
+        with db.begin_nested():
+            db.add(new_row)
+        return new_row
+    except IntegrityError:
+        existing = db.scalar(existing_statement)
+        if existing is None:
+            raise
+        return existing
 
 
 def _asset_response(asset: FrontMatterAsset) -> FrontMatterAssetResponse:
@@ -183,9 +204,7 @@ def _record(db: Session, conference: Conference, book_type: str, user_id: str) -
         metadata_json=initial.meta.model_dump(mode="json"), content_json=initial.fm.model_dump(mode="json"),
         created_by_user_id=user_id, updated_by_user_id=user_id,
     )
-    db.add(record)
-    db.flush()
-    return record
+    return insert_or_reuse(db, record, select(FrontMatterRecord).where(FrontMatterRecord.book_id == book.id))
 
 
 @router.get(
@@ -310,12 +329,39 @@ def upload_committee_image(conference_id: str, db: DbSession, current: OwnerMemb
     record = _record(db, conference, book_type, current.user.id)
     try: saved = _asset_storage().store_image(file.file, file.filename, file.content_type)
     except PaperUploadError as exc: raise HTTPException(status_code=422, detail=str(exc)) from exc
-    for asset in list(record.assets):
-        if asset.section == "committee" and asset.kind == "optional_image": db.delete(asset)
+    old_keys = _remove_committee_assets(db, record)
+    db.flush()  # delete the old row first: the new one takes the same (record, section, position) slot
     asset = FrontMatterAsset(record_id=record.id, section="committee", position=10_000, kind="optional_image", original_filename=saved.original_filename, storage_key=saved.storage_key, content_type=saved.content_type, sha256=saved.sha256, file_size=saved.file_size)
     content = FrontMatterContent.model_validate(record.content_json); content.committee_image_enabled = True; record.content_json = content.model_dump(mode="json")
-    db.add(asset); db.commit(); db.refresh(asset)
+    db.add(asset)
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        _delete_asset_files([saved.storage_key])
+        raise
+    db.refresh(asset)
+    _delete_asset_files(old_keys)
     return _asset_response(asset)
+
+
+def _remove_committee_assets(db: Session, record: FrontMatterRecord) -> list[str]:
+    keys: list[str] = []
+    for asset in list(record.assets):
+        if asset.section == "committee" and asset.kind == "optional_image":
+            keys.append(asset.storage_key)
+            db.delete(asset)
+    return keys
+
+
+def _delete_asset_files(keys: list[str]) -> None:
+    """Remove stored files whose records are already gone (called after a successful commit)."""
+    storage = _asset_storage()
+    for key in keys:
+        try:
+            storage.delete(key)
+        except (OSError, ValueError):
+            logger.exception("Front-matter asset record removed, but its file %s could not be deleted", key)
 
 
 @router.delete(
@@ -325,9 +371,9 @@ def upload_committee_image(conference_id: str, db: DbSession, current: OwnerMemb
 )
 def remove_committee_image(conference_id: str, db: DbSession, current: OwnerMembership, book_type: str = "research-paper") -> None:
     conference = _require_conference(db, conference_id, current.membership.university_id); record = _record(db, conference, book_type, current.user.id)
-    for asset in list(record.assets):
-        if asset.section == "committee" and asset.kind == "optional_image": db.delete(asset)
+    old_keys = _remove_committee_assets(db, record)
     content = FrontMatterContent.model_validate(record.content_json); content.committee_image_enabled = False; record.content_json = content.model_dump(mode="json"); db.commit()
+    _delete_asset_files(old_keys)
 
 
 @router.get("/conferences/{conference_id}/front-matter/assets/{asset_id}", response_class=FileResponse)

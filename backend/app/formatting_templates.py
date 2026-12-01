@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.dependencies import CurrentMembership, DbSession, current_membership, require_roles
-from app.front_matter import VALID_BOOK_TYPES, _book, _require_conference
+from app.front_matter import VALID_BOOK_TYPES, _book, _require_conference, insert_or_reuse
 from app.models import AuditEvent, Document, FormattingTemplateRecord, Role
 from app.schemas import FormattingTemplateResponse, FormattingTemplateSettings
 from app.front_matter_storage import FrontMatterAssetStorage
@@ -43,8 +43,7 @@ def _record(db: Session, conference, book_type: str, user_id: str) -> Formatting
             settings_json=_defaults(conference).model_dump(mode="json"),
             created_by_user_id=user_id, updated_by_user_id=user_id,
         )
-        db.add(record)
-        db.flush()
+        record = insert_or_reuse(db, record, select(FormattingTemplateRecord).where(FormattingTemplateRecord.book_id == book.id))
     return record
 
 

@@ -141,6 +141,11 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
     }
 
     setPapers((current) => [...current.filter((item) => item.id !== uploaded.id), uploaded]);
+    if (uploaded.duplicate_of) {
+      showNotice(
+        `“${entry.file.name}” is identical to “${uploaded.duplicate_of.original_filename}”, which is already in this book. Delete one copy if it was uploaded twice by mistake.`,
+      );
+    }
     setPending((current) =>
       current.map((item) =>
         item.id === entry.id ? { ...item, status: "processing", error: undefined } : item,

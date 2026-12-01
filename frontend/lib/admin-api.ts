@@ -54,6 +54,8 @@ export type ResearchPaper = {
   extracted_metadata: PaperMetadata | null;
   reviewed_metadata: PaperMetadata | null;
   created_at: string;
+  /** Present on an upload response when the identical file is already in this conference. */
+  duplicate_of?: { id: string; original_filename: string } | null;
 };
 
 export type PaperReview = {
@@ -173,12 +175,25 @@ export async function apiRequest<T>(
     }
 
     if (response.status === 401 && token) clearAdminSession();
+    const serverDetail =
+      payload && typeof payload === "object" && "detail" in payload && typeof payload.detail === "string" ? payload.detail : "";
+    if (response.status === 503 && serverDetail) {
+      // Deliberate "busy, try again" answers (for example while another book is being generated).
+      throw new ApiError(serverDetail, response.status);
+    }
     if (response.status >= 500) {
       throw new ApiError("The server could not complete this request. Try again later.", response.status);
     }
 
     const fields: Record<string, string> = {};
-    let message = response.status === 401 ? "Invalid email or password." : "The request was not accepted.";
+    let message =
+      response.status === 401
+        ? token
+          ? "Your session has expired. Sign in again."
+          : "Invalid email or password."
+        : response.status === 403
+          ? forbiddenMessage(serverDetail)
+          : "The request was not accepted.";
     if (payload && typeof payload === "object" && "detail" in payload) {
       const detail = payload.detail;
       if (typeof detail === "string" && response.status !== 401 && response.status !== 403) {
@@ -222,6 +237,13 @@ export async function apiRequest<T>(
     payload = null;
   }
   return payload as T;
+}
+
+/** Plain-language text for a 403. Server details here never contain sensitive data. */
+export function forbiddenMessage(detail: string): string {
+  if (detail === "Insufficient role") return "Your role does not allow this action. Ask your university's owner.";
+  if (detail === "Platform administrator required") return "This area is only for platform administrators.";
+  return detail || "You do not have permission to do this.";
 }
 
 function conferencePapersPath(conferenceId: string): string {

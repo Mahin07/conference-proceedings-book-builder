@@ -15,7 +15,7 @@ from app.front_matter import _book
 from app.models import Conference, Document, Role
 from app.paper_extraction import ExtractionResult, extract_paper
 from app.paper_storage import PaperStorage, PaperStorageError, PaperUploadError, StoredPaperFile
-from app.schemas import PaperResponse, PaperReviewRequest
+from app.schemas import DuplicatePaperRef, PaperResponse, PaperReviewRequest
 from app.schemas import PaperOrderRequest
 
 logger = logging.getLogger(__name__)
@@ -159,6 +159,17 @@ def upload_paper(
             or 0
         ) + 1
 
+    duplicate = db.scalar(
+        select(Document)
+        .where(
+            Document.conference_id == conference_id,
+            Document.university_id == current.membership.university_id,
+            Document.kind == "research_paper",
+            Document.sha256 == stored.sha256,
+        )
+        .order_by(Document.created_at)
+        .limit(1)
+    )
     paper = Document(
         university_id=current.membership.university_id,
         conference_id=conference_id,
@@ -185,7 +196,11 @@ def upload_paper(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The paper could not be saved. Try again later.",
         ) from exc
-    return PaperResponse.model_validate(paper)
+    response = PaperResponse.model_validate(paper)
+    if duplicate is not None:
+        # Kept (an identical upload may be intentional), but the user is told straight away.
+        response.duplicate_of = DuplicatePaperRef(id=duplicate.id, original_filename=duplicate.original_filename)
+    return response
 
 
 @router.post(

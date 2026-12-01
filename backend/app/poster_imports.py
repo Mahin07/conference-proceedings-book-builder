@@ -303,12 +303,7 @@ def delete_poster(conference_id: str, poster_id: str, db: DbSession, current: Ow
     )
     if poster is None:
         raise HTTPException(status_code=404, detail="Poster not found")
-    try:
-        path = _staging().final_path(poster.storage_key)
-        if path.exists():
-            path.unlink()
-    except Exception:
-        logger.exception("Could not remove poster image file")
+    storage_key = poster.storage_key
     title = (poster.reviewed_metadata or {}).get("title") or poster.original_filename
     db.delete(poster)
     db.add(
@@ -322,6 +317,18 @@ def delete_poster(conference_id: str, poster_id: str, db: DbSession, current: Ow
         )
     )
     db.commit()
+    # The file goes only after the record is gone: a failed commit must not leave a poster
+    # whose image has already been deleted.
+    _remove_poster_files([storage_key])
+
+
+def _remove_poster_files(storage_keys: list[str]) -> None:
+    staging = _staging()
+    for key in storage_keys:
+        try:
+            staging.final_path(key).unlink(missing_ok=True)
+        except (OSError, StagingError):
+            logger.exception("Poster record removed, but its image file %s could not be deleted", key)
 
 
 @router.delete(
@@ -338,14 +345,8 @@ def clear_all_posters(conference_id: str, db: DbSession, current: OwnerMembershi
             Document.kind == "poster",
         )
     ))
-    staging = _staging()
+    storage_keys = [poster.storage_key for poster in posters]
     for poster in posters:
-        try:
-            path = staging.final_path(poster.storage_key)
-            if path.exists():
-                path.unlink()
-        except Exception:
-            pass
         db.delete(poster)
     if posters:
         db.add(
@@ -359,6 +360,7 @@ def clear_all_posters(conference_id: str, db: DbSession, current: OwnerMembershi
             )
         )
     db.commit()
+    _remove_poster_files(storage_keys)
 
 
 # ---------------------------------------------------------------- editing and ordering

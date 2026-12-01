@@ -267,3 +267,25 @@ def test_new_book_front_matter_invents_nothing(client: TestClient, db: Session) 
         assert data["fm"]["org"]["text"] == data["fm"]["tpc"]["text"] == data["fm"]["preface"]["text"] == ""
         for invented in ("Pune", "Global Institute", "Deshpande", "first edition", "Computer Engineering"):
             assert invented not in res.text
+
+
+def test_committee_image_can_be_replaced_and_removed_without_leaving_files(client: TestClient, db: Session, tmp_path, monkeypatch) -> None:
+    from app.config import get_settings
+
+    monkeypatch.setenv("PAPER_STORAGE_DIR", str(tmp_path / "files"))
+    get_settings.cache_clear()
+    token = register_university(client, "committee")
+    conference = create_conference(db, university_id=university_id_for(client, token), external_id="committee-1")
+    url = f"/conferences/{conference.id}/front-matter/committee-image"
+    stored = lambda: sorted(p.name for p in (tmp_path / "files").rglob("*") if p.is_file())  # noqa: E731
+    first = client.post(url, headers=auth_headers(token), files={"file": ("a.png", _real_png(), "image/png")})
+    assert first.status_code == 200, first.text
+    assert len(stored()) == 1
+    second = client.post(url, headers=auth_headers(token), files={"file": ("b.png", _real_png(), "image/png")})
+    assert second.status_code == 200, second.text  # replacing reuses the same slot
+    assert len(stored()) == 1  # the replaced file is removed
+    assets = client.get(f"/conferences/{conference.id}/front-matter", headers=auth_headers(token)).json()["assets"]
+    assert [a["original_filename"] for a in assets] == ["b.png"]
+    assert client.delete(url, headers=auth_headers(token)).status_code == 204
+    assert stored() == []
+    get_settings.cache_clear()

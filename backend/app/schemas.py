@@ -244,6 +244,11 @@ class PaperReviewRequest(BaseModel):
         return self
 
 
+class DuplicatePaperRef(BaseModel):
+    id: str
+    original_filename: str
+
+
 class PaperResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -259,6 +264,8 @@ class PaperResponse(BaseModel):
     extracted_metadata: PaperMetadataResponse | None
     reviewed_metadata: PaperMetadataResponse | None
     created_at: datetime
+    # Set only on the upload response when the same file (by SHA-256) is already in this conference.
+    duplicate_of: DuplicatePaperRef | None = None
 
 
 class PaperOrderRequest(BaseModel):

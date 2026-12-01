@@ -68,7 +68,7 @@
   position: relative;
   flex: 1;
   padding-top: 16px;
-  color: var(--gray-5);
+  color: #6b6b67; /* steps not yet reached: was --gray-5, below WCAG AA contrast */
   font-size: 12.5px;
 }
 

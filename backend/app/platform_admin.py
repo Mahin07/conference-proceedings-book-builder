@@ -3,12 +3,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.dependencies import DbSession, require_platform_admin
-from app.models import AuditEvent, Conference, University, User
+from app.models import AuditEvent, Conference, Membership, Role, University, User
 from app.schemas import (
     ConferenceCreateRequest,
     ConferenceResponse,
@@ -17,6 +17,7 @@ from app.schemas import (
     UniversityResponse,
     UniversityUpdateRequest,
 )
+from app.security import hash_password
 
 router = APIRouter(prefix="/platform-admin", tags=["platform-admin"])
 PlatformAdmin = Annotated[User, Depends(require_platform_admin())]
@@ -92,6 +93,12 @@ def create_university(
     if db.scalar(select(University.id).where(University.slug == payload.slug)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="University slug already exists")
 
+    owner_email = payload.owner_email.lower() if payload.owner_email is not None else None
+    if owner_email is not None and db.scalar(
+        select(User.id).where(func.lower(User.email) == owner_email)
+    ) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User email already exists")
+
     university = University(
         name=payload.name,
         slug=payload.slug,
@@ -99,6 +106,20 @@ def create_university(
     )
     db.add(university)
     _flush_or_conflict(db, "University slug already exists")
+    if owner_email is not None and payload.owner_password is not None:
+        owner = User(
+            email=owner_email,
+            password_hash=hash_password(payload.owner_password),
+        )
+        db.add(owner)
+        _flush_or_conflict(db, "User email already exists")
+        db.add(
+            Membership(
+                university_id=university.id,
+                user_id=owner.id,
+                role=Role.OWNER.value,
+            )
+        )
     _record_audit(
         db,
         university_id=university.id,
@@ -106,9 +127,12 @@ def create_university(
         action="platform_admin.university.create",
         entity_type="university",
         entity_id=university.id,
-        details={"slug": university.slug},
+        details={
+            "slug": university.slug,
+            "owner_account_created": owner_email is not None,
+        },
     )
-    _commit_or_conflict(db, "University slug already exists")
+    _commit_or_conflict(db, "University or owner account conflicts with an existing record")
     db.refresh(university)
     return university
 

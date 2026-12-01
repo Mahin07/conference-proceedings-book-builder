@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useState } from "react";
+import { ApiError, apiRequest, MeResponse, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
+import { isUniversityRole } from "../../../lib/roles";
+
+function UniversityLoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    const trimmedEmail = email.trim();
+    const emailValid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail);
+    const passwordValid = password.length > 0;
+
+    let hasValidationError = false;
+    if (!emailValid) {
+      setEmailError("Enter a valid institutional email address.");
+      hasValidationError = true;
+    } else {
+      setEmailError("");
+    }
+
+    if (!passwordValid) {
+      setPasswordError("Enter your password.");
+      hasValidationError = true;
+    } else {
+      setPasswordError("");
+    }
+
+    if (hasValidationError) {
+      return;
+    }
+
+    setSubmitting(true);
+    let credentialsAccepted = false;
+    try {
+      const result = await apiRequest<{ access_token: string; token_type: string }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: trimmedEmail, password }),
+      });
+      credentialsAccepted = true;
+      const identity = await apiRequest<MeResponse>("/auth/me", {}, result.access_token);
+      if (identity.is_platform_admin || !identity.university_id || !isUniversityRole(identity.role)) {
+        setError("This account does not have university access.");
+        return;
+      }
+      window.sessionStorage.setItem(UNIVERSITY_SESSION_KEY, result.access_token);
+      const redirectParam = searchParams.get("redirect");
+      const destination = redirectParam && redirectParam.startsWith("/university") ? redirectParam : "/university";
+      router.replace(destination);
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 401) {
+        setError(
+          credentialsAccepted
+            ? "Your sign-in session could not be verified. Please try again."
+            : "Invalid email or password.",
+        );
+      } else if (requestError instanceof ApiError && requestError.status === 403) {
+        setError("This account does not have active university access.");
+      } else {
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Sign in could not be completed. Try again.",
+        );
+      }
+    } finally {
+      setPassword("");
+      setSubmitting(false);
+    }
+  }
+
+  const reason = searchParams.get("reason");
+  const notice =
+    reason === "session"
+      ? "Your session has expired. Sign in again to continue."
+      : reason === "forbidden"
+        ? "This account does not have university access."
+        : "";
+
+  return (
+    <main className="login university-login">
+      <section className="lg-art login-aside" aria-label="ConferenceBookManager introduction">
+        <p className="lbl">Academic publishing studio</p>
+        <div>
+          <div className="lg-word">Conference<br />Book<br />Manager</div>
+          <p className="lg-line">Turn conference submissions into a professionally typeset proceedings book.</p>
+        </div>
+        <div className="lg-foot login-aside-footer">
+          <span>Research paper edition</span>
+          <span>For faculty and editorial teams</span>
+        </div>
+      </section>
+
+      <section className="lg-form login-panel">
+        <div>
+          <p className="lbl">Editorial desk</p>
+          <h1>Sign in</h1>
+          {notice && <div className="notice" role="status" aria-live="polite">{notice}</div>}
+          {error && <div className="error-panel form-error" role="alert" aria-live="polite">{error}</div>}
+          <form className="form-stack" noValidate onSubmit={submit}>
+            <label className="field" htmlFor="lgEmail">
+              <span className="lbl">Email</span>
+              <input
+                aria-describedby={emailError ? "lgEmailMsg" : undefined}
+                aria-invalid={emailError ? "true" : undefined}
+                autoComplete="username"
+                className={`inp ${emailError ? "bad" : ""}`}
+                id="lgEmail"
+                name="email"
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (emailError) setEmailError("");
+                }}
+                placeholder="name@institution.edu"
+                required
+                type="email"
+                value={email}
+              />
+              {emailError && (
+                <div className="msg field-error" id="lgEmailMsg" role="alert">
+                  {emailError}
+                </div>
+              )}
+            </label>
+
+            <label className="field" htmlFor="lgPw">
+              <span className="lbl">Password</span>
+              <span className="pwrow">
+                <input
+                  aria-describedby={passwordError ? "lgPwMsg" : undefined}
+                  aria-invalid={passwordError ? "true" : undefined}
+                  autoComplete="current-password"
+                  className={`inp ${passwordError ? "bad" : ""}`}
+                  id="lgPw"
+                  name="password"
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (passwordError) setPasswordError("");
+                  }}
+                  required
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                />
+                <button
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  id="lgShow"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  type="button"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </span>
+              {passwordError && (
+                <div className="msg field-error" id="lgPwMsg" role="alert">
+                  {passwordError}
+                </div>
+              )}
+            </label>
+
+            <div className="opts">
+              <Link href="/forgot-password">Forgot password?</Link>
+            </div>
+
+            <button
+              className="btn primary button button-primary"
+              disabled={submitting}
+              id="lgGo"
+              type="submit"
+            >
+              {submitting ? "Signing in…" : "Sign in"}
+            </button>
+            <p className="fine">Sign in with an approved university account.</p>
+          </form>
+          <p className="login-footnote" style={{ marginTop: "24px" }}>
+            New university? <Link href="/university/register">Request access</Link>
+          </p>
+          <p className="login-footnote">
+            Platform administrator? <Link href="/admin/login">Sign in to platform administration</Link>
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export default function UniversityLoginPage() {
+  return (
+    <Suspense fallback={<main className="center-state">Loading sign in…</main>}>
+      <UniversityLoginForm />
+    </Suspense>
+  );
+}

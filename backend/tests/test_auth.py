@@ -227,6 +227,27 @@ def test_login_rejects_inactive_user(client: TestClient, db: Session) -> None:
     assert response.status_code == 401
 
 
+def test_inactive_university_rejects_login_and_existing_access(
+    client: TestClient, db: Session
+) -> None:
+    token = register_university(client, "inactive")
+    user_id = client.get("/auth/me", headers=auth_headers(token)).json()["user_id"]
+    user = db.get(User, user_id)
+    assert user is not None
+    university = db.scalar(select(University).join(Membership).where(Membership.user_id == user_id))
+    assert university is not None
+    university.is_active = False
+    db.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={"email": email_for("inactive"), "password": DEFAULT_PASSWORD},
+    )
+    assert login_response.status_code == 403
+    assert login_response.json()["detail"] == "Active university membership required"
+    assert client.get("/conferences", headers=auth_headers(token)).status_code == 403
+
+
 def test_login_rejects_user_without_a_membership(client: TestClient, db: Session) -> None:
     from app.security import hash_password
 
@@ -326,6 +347,10 @@ def test_me_rejects_an_expired_token(client: TestClient, db: Session) -> None:
     response = client.get("/auth/me", headers=auth_headers(_expired_token(user_id)))
 
     assert response.status_code == 401
+    assert client.get(
+        "/conferences",
+        headers=auth_headers(_expired_token(user_id)),
+    ).status_code == 401
 
 
 def test_me_rejects_a_token_signed_with_the_wrong_secret(client: TestClient) -> None:

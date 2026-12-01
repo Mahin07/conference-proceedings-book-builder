@@ -3,31 +3,27 @@
 A multi-tenant web application for universities and conference organizers to build conference
 books from the conference data their institution already maintains.
 
-This repository contains **Phase 1: the secure backend foundation**. The original standalone UI
-prototype is preserved unchanged at `ConferenceBookManager-screens-2.html` and is design reference
-material only — it is not served by the application.
+This repository contains a secure FastAPI foundation and the initial Platform Admin web
+application. The original standalone UI prototype is preserved unchanged at
+`ConferenceBookManager-screens-2.html` and is design reference material only — it is not served
+by the application.
 
-## Phase 1 scope
+## Implemented scope
 
-Delivered:
+- FastAPI authentication, role authorization and tenant-scoped APIs.
+- Platform administration for universities, registrations and conferences.
+- University conference selection and separate Research Paper and Poster Book workflows.
+- Paper upload, extraction, review, ordering and server-side PDF generation.
+- Poster staging, import, editing, ordering and server-side PDF generation.
+- Formatting templates, front matter, preview, history and generated-PDF downloads.
+- PostgreSQL schema managed through Alembic migrations.
+- Docker Compose local development environment.
+- Automated backend and frontend test suites.
 
-- FastAPI service with health, authentication and tenant-scoped read endpoints.
-- Interactive first-Platform-Admin bootstrap and Platform-Admin-only university and conference management APIs.
-- PostgreSQL schema (via SQLAlchemy models + Alembic migrations) covering universities, users,
-  memberships and roles, source-linked conferences, books, documents and document versions, and
-  audit events.
-- Password hashing, server-side authentication, server-side role authorization, and tenant
-  isolation enforced on every protected query.
-- A `pytest` suite (60 tests) covering migrations, authentication, roles and cross-university access.
-- Docker Compose local development environment (PostgreSQL + API + web shell).
-
-Deliberately **not** implemented in this phase:
-
-- Manual conference creation by university users. Only Platform Admins can create or reassign
-  conference records; source integrations remain future work.
-- Paper extraction, file uploads, PDF generation and Poster Book workflows.
-- Any real university API or database integration. No university schema or authorization model was
-  supplied, so none was invented.
+The external conference-source adapter contract is prepared, but a real institution adapter
+cannot be implemented safely until the university database schema and read-only credentials are
+provided. Platform Admin conference records remain available for local and controlled
+administration.
 
 ## Repository layout
 
@@ -48,7 +44,9 @@ backend/
   tests/                  pytest suite
   pytest.ini              pytest configuration
 frontend/
-  app/                    Minimal Next.js App Router shell
+  app/                    Next.js App Router pages and monochrome admin interface
+  components/             Shared admin navigation and status components
+  lib/                    Backend API contracts and browser request helper
 docker-compose.yml        Local PostgreSQL + API + web
 .env.example              Development placeholders only
 ```
@@ -60,6 +58,11 @@ docker-compose.yml        Local PostgreSQL + API + web
 - To build the frontend without Docker: Node.js 20 or newer.
 
 ## Start the development environment
+
+The frontend uses `NEXT_PUBLIC_API_BASE_URL` when set and otherwise calls
+`http://127.0.0.1:8000`. Configure this to the FastAPI origin for your local setup; it is a public
+API address, not a secret. Local development supports the frontend at either
+`http://localhost:3001` or `http://127.0.0.1:3001`.
 
 1. Create your local environment file and replace the placeholder secret:
 
@@ -82,9 +85,9 @@ docker-compose.yml        Local PostgreSQL + API + web
 
    | Service | URL |
    | --- | --- |
-   | API health | http://localhost:8000/health |
-   | API interactive docs | http://localhost:8000/docs |
-   | Web shell | http://localhost:3000 |
+   | API health | http://127.0.0.1:8000/health |
+   | API interactive docs (development only; disabled in production) | http://127.0.0.1:8000/docs |
+   | Web shell | http://localhost:3001 |
 
 Stop the stack with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the PostgreSQL
 volume (this destroys all local data).
@@ -100,10 +103,14 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `JWT_SECRET` | Signing key for access tokens. Must be replaced with a long random value. |
 | `JWT_ALGORITHM` | JWT signing algorithm. Defaults to `HS256`. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime. Defaults to `30`. |
-| `FRONTEND_ORIGIN` | The single origin allowed by CORS. Defaults to `http://localhost:3000`. |
+| `FRONTEND_ORIGIN` | Frontend origin allowed by CORS. Defaults to `http://localhost:3001`; the equivalent localhost/127.0.0.1 origin is also allowed for local development. |
 | `APP_ENVIRONMENT` | Must be `development` for local public registration; defaults to `production`. |
 | `PUBLIC_REGISTRATION_ENABLED` | Explicit development-only registration opt-in; defaults to `false`. |
+| `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_HOPS` | Honour `X-Forwarded-For` only when true; the client address is then the Nth entry from the right (default 1 proxy), so a client-supplied value cannot dodge login rate limits. |
 | `PLATFORM_ADMIN_BOOTSTRAP_ENABLED` | Explicit opt-in required by the interactive first-admin bootstrap command; defaults to `false`. |
+| `PAPER_STORAGE_DIR` | Local directory for uploaded paper files. Defaults to `var/papers` relative to the API process working directory. |
+| `PAPER_MAX_UPLOAD_BYTES` | Maximum upload size per file in bytes. Defaults to 20 MiB. |
+| `HEADER_LOGO_MAX_UPLOAD_BYTES` | Maximum uploaded header-logo image size. Defaults to 5 MiB; only valid PNG and JPEG images are accepted. |
 
 To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
 for the command, then run `python -m app.bootstrap_platform_admin` from `backend`. The command
@@ -140,12 +147,47 @@ Always review a generated revision before applying it.
 | `memberships` | Joins `users` to `universities` with a `role` of `owner`, `editor` or `viewer`. Unique per `(university_id, user_id)`. |
 | `conferences` | Belongs to one university and has an active status. Source metadata is nullable for Platform-Admin-managed records; source-linked records remain unique per `(university_id, source_system, source_external_id)`. |
 | `books` | Belongs to a conference; unique per `(conference_id, kind, version)`. |
-| `documents` | Belongs to a university; optionally linked to a conference and/or book. Stores storage reference, content type and SHA-256 plus the uploading user. |
+| `documents` | Belongs to a university; optionally linked to a conference and/or book. Stores file references, checksums, paper extraction state, suggested metadata and reviewed metadata. |
 | `document_versions` | Belongs to a document; unique per `(document_id, version)`. |
 | `audit_events` | Belongs to a university, with an optional actor user, action, entity reference and JSON details. |
 
 Deleting a university cascades to its memberships, conferences, books, documents, document versions
 and audit events.
+
+## Research paper import
+
+University owners can upload PDF and DOCX files from the conference's Research Paper Book route.
+The API validates and stores each source file under a generated key in `PAPER_STORAGE_DIR` with
+an `uploaded` status. An owner starts local extraction from that record; selectable PDF or DOCX
+text is then extracted. Extracted title, author, affiliation, abstract and keyword values are
+suggestions; owners must save the review form to persist reviewed metadata.
+The existing `documents` table stores the file reference, extraction state, suggestions and
+reviewed values. Migration `0004_paper_import` adds these fields without creating a separate paper
+table.
+
+The default `var/papers` directory is suitable for local development. Keep it on persistent
+storage for deployments and restrict filesystem access to the API process. Uploaded documents are
+not sent to an external service. Scanned/image-only PDFs are identified as having no selectable
+text; OCR and final book-generation workflows are not part of this import workflow.
+
+## Formatting templates and book preview
+
+Formatting settings are persisted per book. The book preview reads the saved front matter and only
+the papers assigned to that selected book, ordered by their saved position. Header logos are
+optional PNG/JPEG files (5 MiB maximum by default), stored under `PAPER_STORAGE_DIR` and referenced
+from the per-book template. Owners can upload, replace or remove the logo independently for each
+header position. The interactive preview uses the saved order and renders each uploaded PDF's
+original pages, including figures and tables, through the protected paper-file route. It presents
+those pages in a responsive, page-turning book; drag or click a page corner to turn, or use the
+navigation, search, page-jump, zoom and fullscreen controls. DOCX papers continue to use the
+available extracted-text projection because the application does not currently paginate DOCX
+files. The **Generate / Save PDF** action opens the browser's print dialog; it is not a
+server-side PDF-generation service. That print layout remains the existing A4 metadata/text
+projection and does not embed the original uploaded PDF pages. Before printing, the browser checks
+the hidden A4 layout for overflow and blocks output when content would spill onto another sheet or
+a paper's saved extraction is marked as truncated. Typography may be reduced down to 65% of the
+selected size to fit without changing the saved template. Paper typography and cover typography
+settings are persisted with the per-book template.
 
 ## Running the tests
 
@@ -174,6 +216,8 @@ cd backend
 | File | Coverage |
 | --- | --- |
 | `tests/test_health.py` | Health endpoint is public and reports `ok`. |
+| `tests/test_cors.py` | Authenticated API preflights work from both local frontend loopback aliases. |
+| `tests/test_papers.py` | Upload, extraction, review, listing, and tenant isolation for research papers. |
 | `tests/test_password_hashing.py` | bcrypt output, salting, rejection of wrong and malformed input, passwords longer than bcrypt's 72-byte limit, unicode passwords. |
 | `tests/test_auth.py` | Registration, duplicate email/slug conflicts, input validation, login success/failure, inactive users, membership-less users, Platform Admin identity, multi-membership denial and `/auth/me` token checks. |
 | `tests/test_platform_admin_api.py` | Global-admin authorization, university and conference management, validation, status changes, audit events and tenant isolation. |
@@ -197,6 +241,13 @@ cd backend
 | `GET` | `/auth/me` | Bearer | Returns the caller's user id, email, university and role. |
 | `GET` | `/conferences` | Bearer | Conferences belonging to the caller's university. |
 | `GET` | `/conferences/{conference_id}` | Bearer | `404` for another university's record or an unknown id. |
+| `GET`, `POST` | `/conferences/{conference_id}/papers` | Bearer, `owner` | List papers or upload one PDF/DOCX file. |
+| `GET`, `PATCH`, `DELETE` | `/conferences/{conference_id}/papers/{paper_id}` | Bearer, `owner` | Retrieve a paper, save reviewed metadata, or remove its record and file. |
+| `POST` | `/conferences/{conference_id}/papers/{paper_id}/process` | Bearer, `owner` | Extract text from a newly uploaded paper. |
+| `POST` | `/conferences/{conference_id}/papers/{paper_id}/retry` | Bearer, `owner` | Retry text extraction for a stored paper. |
+| `GET`, `PUT` | `/conferences/{conference_id}/formatting-template` | Bearer; `owner` for `PUT` | Read or update the selected book's template (`book_type` query parameter). |
+| `GET`, `POST`, `DELETE` | `/conferences/{conference_id}/formatting-template/header-logo/{position}` | Bearer; `owner` for writes | Retrieve, upload/replace, or remove a left, center or right logo. |
+| `GET` | `/conferences/{conference_id}/books/{book_type}/preview` | Bearer | Read saved front matter, template settings and book-scoped paper data for preview. |
 | `GET` | `/audit-events` | Bearer, `owner` | The caller's university audit trail, newest first, capped at 100 rows. |
 | `GET`, `POST` | `/platform-admin/universities` | Bearer, Platform Admin | List all universities or create one. |
 | `GET`, `PATCH` | `/platform-admin/universities/{university_id}` | Bearer, Platform Admin | Retrieve or update university details and active status. |
@@ -281,32 +332,33 @@ Known gaps to close before any production use:
   university cannot choose which tenant a request applies to; there is no tenant-switching mechanism.
 - `GET /audit-events` returns the stored `details` JSON verbatim. Do not place secrets in audit
   details.
-- Documents record only storage references and SHA-256 metadata. There is no upload, extraction,
-  PDF generation or Poster Book feature in this phase.
-- CORS permits exactly one origin (`FRONTEND_ORIGIN`) and only `GET`/`POST`.
+- Paper and logo source files are stored on the API host and require persistent, access-controlled
+  storage in deployments. OCR, server-side PDF generation and Poster Book workflows are not
+  implemented.
+- CORS permits `FRONTEND_ORIGIN` and its localhost/127.0.0.1 alias when it is a loopback origin.
 
 ## Frontend
 
-A minimal Next.js App Router shell; the production UI is a later phase.
+The Next.js App Router contains the University workspace and monochrome Platform Admin interface.
 
 ```powershell
 cd frontend
 npm install
-npm run dev        # http://localhost:3000
+npm run dev -- --port 3001
 npm run typecheck  # tsc --noEmit
 npm run build      # production build
 ```
 
-Next.js is pinned to **15.1.12** and React to **19.0.1**. These are the patched releases for
-CVE-2025-66478 / CVE-2025-55182, the CVSS 10.0 React Server Components remote code execution
-vulnerability that affects Next.js 15 App Router applications. Do not downgrade them.
+Next.js is pinned to **16.4.6** and React to **19.2.4** (see `frontend/package.json`, the source of
+truth). Earlier 15.x/19.0.x releases were affected by CVE-2025-66478 / CVE-2025-55182, a CVSS 10.0
+React Server Components remote code execution vulnerability. Do not downgrade below these versions.
 
 ## Troubleshooting
 
 - **`alembic` cannot connect.** `DATABASE_URL` must point at `db:5432` inside Compose and at
   `localhost:5432` when running from the host machine.
 - **Port already in use.** Change the published port in `docker-compose.yml`, or stop whatever is
-  bound to 5432 / 8000 / 3000.
+  bound to 5432 / 8000 / 3001.
 - **`401` on every request.** The token is expired, was signed with a different `JWT_SECRET`, or the
   `Authorization` header is not `Bearer <token>`.
 - **`422` on registration.** Passwords must be at least 12 characters, and the email must be a real,

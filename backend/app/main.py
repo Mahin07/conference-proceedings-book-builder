@@ -1,5 +1,10 @@
-from fastapi import Depends, FastAPI, HTTPException, status
+from urllib.parse import urlsplit, urlunsplit
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.config import get_settings
@@ -19,20 +24,90 @@ from app.schemas import (
     MeResponse,
     RegisterRequest,
     TokenResponse,
+    UniversityConferenceDetailResponse,
 )
-from app.security import create_access_token, hash_password, verify_password
+from app.auth_sessions import router as auth_sessions_router
+from app.book_generation import router as book_generation_router
+from app.password_reset import router as password_reset_router
+from app.rate_limit import client_ip, limiters
+from app.security import create_access_token, dummy_password_hash, hash_password, verify_password
+from app.formatting_templates import router as formatting_templates_router
 from app.platform_admin import router as platform_admin_router
+from app.papers import router as papers_router
+from app.front_matter import router as front_matter_router
+from app.book_preview import router as book_preview_router
+from app.poster_imports import router as poster_imports_router
+from app.history import router as history_router
+from app.university_registration import public_router as registration_public_router
+from app.university_registration import router as registration_admin_router
 
 settings = get_settings()
-app = FastAPI(title="ConferenceBookManager API", version="0.1.0")
+# The interactive docs publish the whole API surface; keep them for development only.
+_docs_enabled = settings.app_environment.lower() != "production"
+app = FastAPI(
+    title="ConferenceBookManager API",
+    version="0.1.0",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
+frontend_origins = [settings.frontend_origin]
+frontend_origin_parts = urlsplit(settings.frontend_origin)
+frontend_origin_alias = {"localhost": "127.0.0.1", "127.0.0.1": "localhost"}.get(
+    frontend_origin_parts.hostname
+)
+if settings.app_environment.lower() == "development" and frontend_origin_alias is not None:
+    alias_netloc = frontend_origin_parts.netloc.replace(
+        frontend_origin_parts.hostname or "", frontend_origin_alias, 1
+    )
+    frontend_origins.append(
+        urlunsplit(
+            (
+                frontend_origin_parts.scheme,
+                alias_netloc,
+                frontend_origin_parts.path,
+                frontend_origin_parts.query,
+                frontend_origin_parts.fragment,
+            )
+        )
+    )
+if settings.app_environment.lower() == "development":
+    for _extra in ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001", "http://127.0.0.1:3001"]:
+        if _extra not in frontend_origins:
+            frontend_origins.append(_extra)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin],
+    allow_origins=frontend_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Accept-Ranges", "Content-Range", "Content-Length", "ETag"],
 )
 app.include_router(platform_admin_router)
+app.include_router(registration_admin_router)
+app.include_router(registration_public_router)
+app.include_router(papers_router)
+app.include_router(front_matter_router)
+app.include_router(formatting_templates_router)
+app.include_router(book_preview_router)
+app.include_router(poster_imports_router)
+app.include_router(history_router)
+app.include_router(password_reset_router)
+app.include_router(auth_sessions_router)
+app.include_router(book_generation_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_response(
+    _: Request, exc: RequestValidationError
+) -> JSONResponse:
+    errors = exc.errors()
+    for error in errors:
+        error.pop("input", None)
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"detail": jsonable_encoder(errors)},
+    )
 
 
 @app.get("/health", tags=["system"])
@@ -85,24 +160,42 @@ def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
         )
     )
     db.commit()
-    return TokenResponse(access_token=create_access_token(user.id))
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version))
 
 
 @app.post("/auth/login", response_model=TokenResponse, tags=["auth"])
-def login(payload: LoginRequest, db: DbSession) -> TokenResponse:
-    user = db.scalar(select(User).where(User.email == payload.email.lower()))
-    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
+def login(payload: LoginRequest, request: Request, db: DbSession) -> TokenResponse:
+    email = payload.email.lower()
+    ip = client_ip(request)
+    account_key = f"{email}|{ip}"
+    limits = limiters()
+    wait = max(limits.login_account.retry_after(account_key), limits.login_ip.retry_after(ip))
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+    user = db.scalar(select(User).where(User.email == email))
+    # Always run one bcrypt check so an unknown email takes as long as a wrong password.
+    password_ok = verify_password(payload.password, user.password_hash if user is not None else dummy_password_hash())
+    if user is None or not user.is_active or not password_ok:
+        limits.login_account.record_failure(account_key)
+        limits.login_ip.record_failure(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+    limits.login_account.reset(account_key)
     has_membership = db.scalar(select(Membership.id).where(Membership.user_id == user.id))
     if has_membership is None and not user.is_platform_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No university membership",
         )
-    return TokenResponse(access_token=create_access_token(user.id))
+    if not user.is_platform_admin:
+        resolve_current_membership(user, db)
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version))
 
 
 @app.get("/auth/me", response_model=MeResponse, tags=["auth"])
@@ -123,11 +216,36 @@ def me(db: DbSession, user: User = Depends(current_user)) -> MeResponse:
     )
 
 
-@app.get("/conferences", response_model=list[ConferenceResponse], tags=["conferences"])
+def _extract_conference_detail(conference: Conference) -> UniversityConferenceDetailResponse:
+    source_payload = conference.source_payload
+
+    def source_value(*keys: str) -> str | None:
+        if not isinstance(source_payload, dict):
+            return None
+        normalized = {key.casefold(): value for key, value in source_payload.items() if isinstance(key, str)}
+        for key in keys:
+            value = normalized.get(key.casefold())
+            if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+                text = str(value).strip()
+                if text:
+                    return text
+        return None
+
+    return UniversityConferenceDetailResponse(
+        **ConferenceResponse.model_validate(conference).model_dump(),
+        organization=source_value("organization", "organization_name", "institution", "institution_name", "org"),
+        location=source_value("location", "venue"),
+        dates=source_value("dates", "date_range", "conference_dates"),
+        start_date=source_value("start_date", "date_start"),
+        end_date=source_value("end_date", "date_end"),
+    )
+
+
+@app.get("/conferences", response_model=list[UniversityConferenceDetailResponse], tags=["conferences"])
 def list_conferences(
     db: DbSession,
     current: CurrentMembership = Depends(current_membership),
-) -> list[Conference]:
+) -> list[UniversityConferenceDetailResponse]:
     """List conferences for the caller's university only.
 
     The tenant filter is applied server-side from the authenticated membership; it is
@@ -141,19 +259,19 @@ def list_conferences(
         )
         .order_by(Conference.year.desc(), Conference.title)
     )
-    return list(db.scalars(statement))
+    return [_extract_conference_detail(conf) for conf in db.scalars(statement)]
 
 
 @app.get(
     "/conferences/{conference_id}",
-    response_model=ConferenceResponse,
+    response_model=UniversityConferenceDetailResponse,
     tags=["conferences"],
 )
 def get_conference(
     conference_id: str,
     db: DbSession,
     current: CurrentMembership = Depends(current_membership),
-) -> Conference:
+) -> UniversityConferenceDetailResponse:
     """Fetch one conference, scoped to the caller's university.
 
     A record owned by another tenant returns 404 (not 403) so the endpoint cannot be
@@ -167,7 +285,8 @@ def get_conference(
     conference = db.scalar(statement)
     if conference is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conference not found")
-    return conference
+
+    return _extract_conference_detail(conference)
 
 
 @app.get("/audit-events", response_model=list[AuditEventResponse], tags=["audit"])

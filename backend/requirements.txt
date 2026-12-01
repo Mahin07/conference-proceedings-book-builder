@@ -8,6 +8,11 @@ pydantic-settings==2.7.1
 bcrypt==5.0.0
 PyJWT==2.10.1
 email-validator==2.2.0
+python-multipart==0.0.20
+python-docx==1.1.2
+pypdf==5.3.0
+Pillow==11.2.1
+reportlab==4.2.5
 
 # Tests
 # Kept in this file (not a separate dev-requirements) because `docker compose run --rm api

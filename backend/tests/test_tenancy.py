@@ -7,8 +7,10 @@ another tenant's identifier must never return that tenant's data.
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.bootstrap_platform_admin import create_first_platform_admin
 from app.models import Conference, Role
 from factories import (
+    DEFAULT_PASSWORD,
     add_member,
     auth_headers,
     create_conference,
@@ -93,6 +95,35 @@ def test_direct_id_lookup_across_universities_is_hidden(client: TestClient, db: 
     assert foreign.status_code == 404
 
 
+def test_conference_details_return_allowlisted_source_metadata(
+    client: TestClient, db: Session
+) -> None:
+    seeded = _seed_two_universities(client, db)
+    conference = db.get(Conference, seeded["alpha_conference_id"])
+    assert conference is not None
+    conference.source_payload = {
+        "institution_name": "Alpha University",
+        "venue": "Main Hall",
+        "start_date": "2026-10-20",
+        "end_date": "2026-10-22",
+        "private_note": "must not be exposed",
+    }
+    db.commit()
+
+    response = client.get(
+        f"/conferences/{conference.id}",
+        headers=auth_headers(seeded["alpha_token"]),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["organization"] == "Alpha University"
+    assert response.json()["location"] == "Main Hall"
+    assert response.json()["start_date"] == "2026-10-20"
+    assert response.json()["end_date"] == "2026-10-22"
+    assert "source_payload" not in response.json()
+    assert "private_note" not in response.json()
+
+
 def test_a_client_cannot_supply_its_own_tenant_filter(client: TestClient, db: Session) -> None:
     seeded = _seed_two_universities(client, db)
 
@@ -153,3 +184,70 @@ def test_an_editor_of_another_university_cannot_read_a_conference(
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Conference not found"
+
+
+def test_provisioned_university_owners_cannot_access_other_tenants(
+    client: TestClient, db: Session
+) -> None:
+    create_first_platform_admin(db, "platform-admin@example.com", DEFAULT_PASSWORD)
+    admin_login = client.post(
+        "/auth/login",
+        json={"email": "platform-admin@example.com", "password": DEFAULT_PASSWORD},
+    )
+    assert admin_login.status_code == 200
+    admin_headers = auth_headers(admin_login.json()["access_token"])
+
+    provisioned = {}
+    for slug in ("provisioned-alpha", "provisioned-beta"):
+        response = client.post(
+            "/platform-admin/universities",
+            headers=admin_headers,
+            json={
+                "name": f"University {slug}",
+                "slug": slug,
+                "owner_email": email_for(slug),
+                "owner_password": DEFAULT_PASSWORD,
+            },
+        )
+        assert response.status_code == 201, response.text
+        owner_login = client.post(
+            "/auth/login",
+            json={"email": email_for(slug), "password": DEFAULT_PASSWORD},
+        )
+        assert owner_login.status_code == 200, owner_login.text
+        identity = client.get(
+            "/auth/me",
+            headers=auth_headers(owner_login.json()["access_token"]),
+        )
+        assert identity.status_code == 200
+        provisioned[slug] = {
+            "token": owner_login.json()["access_token"],
+            "university_id": identity.json()["university_id"],
+        }
+
+    alpha_conference = create_conference(
+        db,
+        university_id=provisioned["provisioned-alpha"]["university_id"],
+        external_id="alpha-1",
+        title="Alpha Conference",
+    )
+    beta_conference = create_conference(
+        db,
+        university_id=provisioned["provisioned-beta"]["university_id"],
+        external_id="beta-1",
+        title="Beta Conference",
+    )
+
+    alpha_headers = auth_headers(provisioned["provisioned-alpha"]["token"])
+    assert [
+        item["id"] for item in client.get("/conferences", headers=alpha_headers).json()
+    ] == [alpha_conference.id]
+    own_conference = client.get(
+        f"/conferences/{alpha_conference.id}",
+        headers=alpha_headers,
+    )
+    assert own_conference.status_code == 200
+    assert own_conference.json()["id"] == alpha_conference.id
+    assert client.get(
+        f"/conferences/{beta_conference.id}", headers=alpha_headers
+    ).status_code == 404

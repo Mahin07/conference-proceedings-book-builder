@@ -26,8 +26,17 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.rate_limit import reset_limiters  # noqa: E402
 
 IN_MEMORY_SQLITE = "sqlite+pysqlite:///:memory:"
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits() -> Iterator[None]:
+    """Failed-login counters live in memory, so every test starts with clean ones."""
+    reset_limiters()
+    yield
+    reset_limiters()
 
 
 @pytest.fixture()

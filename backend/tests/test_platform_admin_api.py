@@ -6,8 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.bootstrap_platform_admin import create_first_platform_admin
-from app.models import AuditEvent
-from factories import DEFAULT_PASSWORD, auth_headers, register_university, university_id_for
+from app.models import AuditEvent, Membership, Role, University, User
+from factories import (
+    DEFAULT_PASSWORD,
+    auth_headers,
+    email_for,
+    register_university,
+    university_id_for,
+)
 
 ADMIN_PREFIX = "/platform-admin"
 UNIVERSITIES = f"{ADMIN_PREFIX}/universities"
@@ -102,6 +108,185 @@ def test_platform_admin_can_create_list_retrieve_and_update_universities(
     )
     assert "platform_admin.university.create" in actions
     assert "platform_admin.university.update" in actions
+
+
+def test_platform_admin_can_create_a_university_owner_account(
+    client: TestClient,
+    db: Session,
+    platform_admin_token: str,
+) -> None:
+    email = email_for("provisioned")
+    openapi = client.get("/openapi.json").json()
+    operation = openapi["paths"][UNIVERSITIES]["post"]
+    request_schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    schema_name = request_schema["$ref"].rsplit("/", maxsplit=1)[-1]
+    create_fields = openapi["components"]["schemas"][schema_name]["properties"]
+    assert {"owner_email", "owner_password"} <= create_fields.keys()
+
+    response = client.post(
+        UNIVERSITIES,
+        headers=auth_headers(platform_admin_token),
+        json={
+            "name": "Provisioned University",
+            "slug": "provisioned",
+            "owner_email": email,
+            "owner_password": DEFAULT_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    university = db.scalar(select(University).where(University.slug == "provisioned"))
+    user = db.scalar(select(User).where(User.email == email))
+    assert university is not None and user is not None
+    assert user.password_hash != DEFAULT_PASSWORD
+    assert user.password_hash.startswith("$2b$")
+    membership = db.scalar(select(Membership).where(Membership.user_id == user.id))
+    assert membership is not None
+    assert membership.university_id == university.id
+    assert membership.role == Role.OWNER.value
+    assert "password_hash" not in response.text
+    assert DEFAULT_PASSWORD not in response.text
+
+    login_response = client.post(
+        "/auth/login",
+        json={"email": email, "password": DEFAULT_PASSWORD},
+    )
+    assert login_response.status_code == 200, login_response.text
+    identity = client.get(
+        "/auth/me",
+        headers=auth_headers(login_response.json()["access_token"]),
+    )
+    assert identity.status_code == 200
+    assert identity.json()["university_id"] == university.id
+    assert identity.json()["role"] == Role.OWNER.value
+    assert "password" not in identity.text
+
+
+def test_university_create_rejects_unrelated_extra_fields(
+    client: TestClient,
+    db: Session,
+    platform_admin_token: str,
+) -> None:
+    response = client.post(
+        UNIVERSITIES,
+        headers=auth_headers(platform_admin_token),
+        json={
+            "name": "Strict University",
+            "slug": "strict-university",
+            "owner_email": email_for("strict-university"),
+            "owner_password": DEFAULT_PASSWORD,
+            "unexpected": "not permitted",
+        },
+    )
+
+    assert response.status_code == 422
+    assert db.scalar(
+        select(University.id).where(University.slug == "strict-university")
+    ) is None
+    assert db.scalar(
+        select(User.id).where(User.email == email_for("strict-university"))
+    ) is None
+
+
+def test_duplicate_owner_email_does_not_create_a_university(
+    client: TestClient,
+    db: Session,
+    platform_admin_token: str,
+) -> None:
+    headers = auth_headers(platform_admin_token)
+    original = client.post(
+        UNIVERSITIES,
+        headers=headers,
+        json={
+            "name": "Original University",
+            "slug": "original",
+            "owner_email": "Owner@Example.com",
+            "owner_password": DEFAULT_PASSWORD,
+        },
+    )
+    assert original.status_code == 201, original.text
+
+    duplicate = client.post(
+        UNIVERSITIES,
+        headers=headers,
+        json={
+            "name": "Duplicate University",
+            "slug": "duplicate",
+            "owner_email": "owner@example.com",
+            "owner_password": DEFAULT_PASSWORD,
+        },
+    )
+
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "User email already exists"
+    assert db.scalar(select(University.id).where(University.slug == "duplicate")) is None
+    assert db.scalar(select(User.id).where(User.email == "owner@example.com")) is not None
+    assert db.scalar(select(Membership.id).join(User).where(User.email == "owner@example.com")) is not None
+
+
+def test_platform_admin_can_create_a_university_without_owner_credentials(
+    client: TestClient,
+    db: Session,
+    platform_admin_token: str,
+) -> None:
+    response = client.post(
+        UNIVERSITIES,
+        headers=auth_headers(platform_admin_token),
+        json={"name": "Without Owner", "slug": "without-owner"},
+    )
+
+    assert response.status_code == 201, response.text
+    assert db.scalar(select(Membership.id)) is None
+    assert db.scalar(select(User.id).where(User.email == "owner@without-owner.example.com")) is None
+
+
+@pytest.mark.parametrize(
+    "credentials",
+    [
+        {"owner_email": "owner@incomplete.example.com"},
+        {"owner_password": DEFAULT_PASSWORD},
+    ],
+)
+def test_owner_credentials_must_be_provided_together(
+    client: TestClient,
+    platform_admin_token: str,
+    credentials: dict[str, str],
+) -> None:
+    response = client.post(
+        UNIVERSITIES,
+        headers=auth_headers(platform_admin_token),
+        json={
+            "name": "Incomplete Owner",
+            "slug": "incomplete-owner",
+            **credentials,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "provided together" in response.text
+    if "owner_password" in credentials:
+        assert credentials["owner_password"] not in response.text
+
+
+def test_invalid_temporary_password_is_not_echoed(
+    client: TestClient,
+    platform_admin_token: str,
+) -> None:
+    password = "secretword"
+    response = client.post(
+        UNIVERSITIES,
+        headers=auth_headers(platform_admin_token),
+        json={
+            "name": "Invalid Password University",
+            "slug": "invalid-password",
+            "owner_email": "owner@invalid-password.example.com",
+            "owner_password": password,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "owner_password" in response.text
+    assert password not in response.text
 
 
 def test_university_validation_duplicate_conflicts_and_missing_ids(

@@ -13,7 +13,7 @@ class SourceConference:
 
 
 class ConferenceSourceAdapter(ABC):
-    """Future adapter contract; no university API/schema is assumed in Phase 1."""
+    """Adapter contract for retrieving conferences from an institution-owned source."""
     source_system: str
 
     @abstractmethod

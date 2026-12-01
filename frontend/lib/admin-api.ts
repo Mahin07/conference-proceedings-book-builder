@@ -1,0 +1,611 @@
+export type MeResponse = {
+  user_id: string;
+  email: string;
+  is_platform_admin: boolean;
+  university_id: string | null;
+  role: string | null;
+};
+
+export type University = {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  created_at: string;
+};
+
+export type Conference = {
+  id: string;
+  university_id: string;
+  source_system: string | null;
+  source_external_id: string | null;
+  title: string;
+  year: number;
+  is_active: boolean;
+  organization?: string | null;
+  location?: string | null;
+  dates?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+};
+
+export type PaperMetadata = {
+  title: string | null;
+  authors: string[];
+  author_emails: string[];
+  author_affiliations: string[];
+  affiliations: string[];
+  abstract: string | null;
+  keywords: string[];
+  body_text: string | null;
+  body_truncated: boolean;
+};
+
+export type ResearchPaper = {
+  id: string;
+  conference_id: string | null;
+  book_position: number;
+  original_filename: string;
+  content_type: string;
+  file_size: number;
+  processing_status: "processing" | "needs_review" | "reviewed" | "failed" | string;
+  extraction_status: "complete" | "no_text" | "failed" | string | null;
+  extraction_error: string | null;
+  extracted_metadata: PaperMetadata | null;
+  reviewed_metadata: PaperMetadata | null;
+  created_at: string;
+};
+
+export type PaperReview = {
+  title: string;
+  authors: string[];
+  author_emails: string[];
+  author_affiliations: string[];
+  affiliations: string[];
+  abstract: string;
+  keywords: string[];
+};
+
+export type PosterChanges = Partial<{ title: string; authors: string; department: string; abstract: string }> & { page?: number | null };
+
+export const updatePoster = (conferenceId: string, posterId: string, changes: PosterChanges, token: string) =>
+  apiRequest<Poster>(`/conferences/${encodeURIComponent(conferenceId)}/posters/${encodeURIComponent(posterId)}`, { method: "PATCH", body: JSON.stringify(changes) }, token);
+
+export const reorderPosters = (conferenceId: string, posterIds: string[], token: string) =>
+  apiRequest<Poster[]>(`/conferences/${encodeURIComponent(conferenceId)}/posters/order`, { method: "PUT", body: JSON.stringify({ poster_ids: posterIds }) }, token);
+
+export type GeneratedDownload = {
+  id: string;
+  book_type: string;
+  filename: string;
+  size_bytes: number;
+  page_count: number;
+  created_at: string | null;
+  created_by: string | null;
+  options: { include_front_matter?: boolean; include_covers?: boolean; stamp_page_numbers?: boolean; posters?: number; papers?: number };
+};
+
+const conferencePath = (conferenceId: string) => `/conferences/${encodeURIComponent(conferenceId)}`;
+
+export type GenerateOptions = { include_front_matter: boolean; include_covers: boolean; stamp_page_numbers?: boolean };
+
+export const generateBook = (conferenceId: string, bookType: "poster" | "research-paper", options: GenerateOptions, token: string) =>
+  apiRequest<GeneratedDownload & { warnings?: string[] }>(
+    `${conferencePath(conferenceId)}/books/${bookType}/generate`,
+    { method: "POST", body: JSON.stringify(options) },
+    token,
+  );
+
+export const generatePosterBook = (conferenceId: string, options: GenerateOptions, token: string) => generateBook(conferenceId, "poster", options, token);
+
+export const listDownloads = (conferenceId: string, token: string, bookType = "poster") =>
+  apiRequest<GeneratedDownload[]>(`${conferencePath(conferenceId)}/downloads?book_type=${encodeURIComponent(bookType)}`, {}, token);
+
+export const downloadGeneratedFile = (conferenceId: string, downloadId: string, token: string) =>
+  apiRequest<Blob>(`${conferencePath(conferenceId)}/downloads/${encodeURIComponent(downloadId)}`, {}, token, "blob");
+
+export const deleteDownload = (conferenceId: string, downloadId: string, token: string) =>
+  apiRequest<void>(`${conferencePath(conferenceId)}/downloads/${encodeURIComponent(downloadId)}`, { method: "DELETE" }, token);
+
+/** Ends the session on the server. Best effort: the caller clears the local session either way. */
+export async function revokeSession(token: string, everywhere = false): Promise<void> {
+  try {
+    await apiRequest<void>(everywhere ? "/auth/logout-all" : "/auth/logout", { method: "POST" }, token);
+  } catch {
+    // The token may already be expired or revoked; there is nothing more to do.
+  }
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fields?: Record<string, string>,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const apiBase =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
+
+export const UNIVERSITY_SESSION_KEY = "cbm.university.session";
+export const ADMIN_SESSION_KEY = "cbm.admin.session";
+export const SESSION_KEY = UNIVERSITY_SESSION_KEY;
+
+export function clearAdminSession(): void {
+  window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  window.dispatchEvent(new Event("cbm:session-expired"));
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  token?: string,
+  responseType: "json" | "blob" = "json",
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body !== undefined && !isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase}${path}`, { ...init, headers, cache: "no-store" });
+  } catch {
+    throw new ApiError(
+      "The API request could not reach the server. Check the API address and that CORS allows this frontend origin.",
+      0,
+    );
+  }
+
+  if (response.status === 204) return undefined as T;
+
+  if (!response.ok) {
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    if (response.status === 401 && token) clearAdminSession();
+    if (response.status >= 500) {
+      throw new ApiError("The server could not complete this request. Try again later.", response.status);
+    }
+
+    const fields: Record<string, string> = {};
+    let message = response.status === 401 ? "Invalid email or password." : "The request was not accepted.";
+    if (payload && typeof payload === "object" && "detail" in payload) {
+      const detail = payload.detail;
+      if (typeof detail === "string" && response.status !== 401 && response.status !== 403) {
+        message = detail;
+      } else if (
+        detail &&
+        typeof detail === "object" &&
+        !Array.isArray(detail) &&
+        "message" in detail &&
+        typeof (detail as { message: unknown }).message === "string" &&
+        response.status !== 401 &&
+        response.status !== 403
+      ) {
+        message = (detail as { message: string }).message;
+      } else if (Array.isArray(detail)) {
+        for (const issue of detail) {
+          if (
+            issue &&
+            typeof issue === "object" &&
+            "loc" in issue &&
+            "msg" in issue &&
+            Array.isArray(issue.loc)
+          ) {
+            const field = issue.loc.at(-1);
+            if (typeof field === "string" && typeof issue.msg === "string") {
+              fields[field] = issue.msg;
+            }
+          }
+        }
+        if (Object.keys(fields).length > 0) message = "Check the highlighted fields.";
+      }
+    }
+    throw new ApiError(message, response.status, fields);
+  }
+
+  if (responseType === "blob") return (await response.blob()) as T;
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  return payload as T;
+}
+
+function conferencePapersPath(conferenceId: string): string {
+  return `/conferences/${encodeURIComponent(conferenceId)}/papers`;
+}
+
+export function listResearchPapers(
+  conferenceId: string,
+  token: string,
+): Promise<ResearchPaper[]> {
+  return apiRequest(conferencePapersPath(conferenceId), {}, token);
+}
+
+export function getResearchPaper(
+  conferenceId: string,
+  paperId: string,
+  token: string,
+): Promise<ResearchPaper> {
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}`,
+    {},
+    token,
+  );
+}
+
+export function getResearchPaperFile(
+  conferenceId: string,
+  paperId: string,
+  token: string,
+): Promise<Blob> {
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/file`,
+    {},
+    token,
+    "blob",
+  );
+}
+
+export function getResearchPaperFileUrl(
+  conferenceId: string,
+  paperId: string,
+): string {
+  return `${apiBase}${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/file`;
+}
+
+export function uploadResearchPaper(
+  conferenceId: string,
+  file: File,
+  token: string,
+  options?: { insertAfterId?: string; bookPosition?: number },
+): Promise<ResearchPaper> {
+  const form = new FormData();
+  form.append("file", file);
+  const params = new URLSearchParams();
+  if (options?.insertAfterId) params.set("insert_after_id", options.insertAfterId);
+  if (options?.bookPosition !== undefined) params.set("book_position", String(options.bookPosition));
+  const queryString = params.toString() ? `?${params.toString()}` : "";
+  return apiRequest(`${conferencePapersPath(conferenceId)}${queryString}`, { method: "POST", body: form }, token);
+}
+
+export function replaceResearchPaper(
+  conferenceId: string,
+  paperId: string,
+  file: File,
+  token: string,
+): Promise<ResearchPaper> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/replace`,
+    { method: "POST", body: form },
+    token,
+  );
+}
+
+export function savePaperOrder(
+  conferenceId: string,
+  bookType: string,
+  paperIds: string[],
+  token: string,
+): Promise<ResearchPaper[]> {
+  return apiRequest(
+    `/conferences/${encodeURIComponent(conferenceId)}/books/${encodeURIComponent(bookType)}/papers/order`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ paper_ids: paperIds }),
+    },
+    token,
+  );
+}
+
+export function savePaperReview(
+  conferenceId: string,
+  paperId: string,
+  review: PaperReview,
+  token: string,
+): Promise<ResearchPaper> {
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}`,
+    { method: "PATCH", body: JSON.stringify(review) },
+    token,
+  );
+}
+
+export function retryPaperExtraction(
+  conferenceId: string,
+  paperId: string,
+  token: string,
+): Promise<ResearchPaper> {
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/retry`,
+    { method: "POST" },
+    token,
+  );
+}
+
+export function processUploadedPaper(
+  conferenceId: string,
+  paperId: string,
+  token: string,
+): Promise<ResearchPaper> {
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/process`,
+    { method: "POST" },
+    token,
+  );
+}
+
+export function deleteResearchPaper(
+  conferenceId: string,
+  paperId: string,
+  token: string,
+): Promise<void> {
+  return apiRequest(
+    `${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}`,
+    { method: "DELETE" },
+    token,
+  );
+}
+
+export function fieldErrors(error: unknown): Record<string, string> {
+  return error instanceof ApiError ? error.fields ?? {} : {};
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong. Try again.";
+}
+
+export type FrontMatterMetadata = {
+  name: string;
+  yearEd: string;
+  isbn: string;
+  publisher: string;
+  venue: string;
+  date: string;
+  editors: string;
+};
+
+export type FrontMatterCover = {
+  title: string;
+  year: string;
+  org: string;
+};
+
+export type FrontMatterTitle = {
+  pre: string;
+  title: string;
+  year: string;
+  by: string;
+  org: string;
+};
+
+export type FrontMatterText = {
+  text: string;
+};
+
+export type FrontMatterToc = {
+  heading: string;
+  ovr: Record<string, string>;
+};
+
+export type FrontMatterContent = {
+  cover: FrontMatterCover;
+  title: FrontMatterTitle;
+  org: FrontMatterText;
+  tpc: FrontMatterText;
+  preface: FrontMatterText;
+  toc: FrontMatterToc;
+  imported_sections: Record<string, Record<string, unknown>[]>;
+  committee_image_enabled: boolean;
+};
+
+export type FrontMatterAsset = { id: string; section: string; position: number; kind: string; original_filename: string; content_type: string };
+
+export type FrontMatterResponse = {
+  meta: FrontMatterMetadata;
+  fm: FrontMatterContent;
+  updated_at?: string | null;
+  assets: FrontMatterAsset[];
+};
+
+export type FrontMatterPayload = {
+  meta: FrontMatterMetadata;
+  fm: FrontMatterContent;
+};
+
+export function getFrontMatter(
+  conferenceId: string,
+  token: string,
+  bookType = "research-paper",
+): Promise<FrontMatterResponse> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/front-matter?book_type=${encodeURIComponent(bookType)}`, {}, token);
+}
+
+export function saveFrontMatter(
+  conferenceId: string,
+  payload: FrontMatterPayload,
+  token: string,
+  bookType = "research-paper",
+): Promise<FrontMatterResponse> {
+  return apiRequest(
+    `/conferences/${encodeURIComponent(conferenceId)}/front-matter?book_type=${encodeURIComponent(bookType)}`,
+    { method: "PUT", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function importFrontMatterSection(conferenceId: string, section: string, file: File, token: string, bookType = "research-paper") {
+  const body = new FormData(); body.append("file", file);
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/front-matter/import/${encodeURIComponent(section)}?book_type=${encodeURIComponent(bookType)}`, { method: "POST", body }, token);
+}
+
+export function uploadCommitteeImage(conferenceId: string, file: File, token: string, bookType = "research-paper") {
+  const body = new FormData(); body.append("file", file);
+  return apiRequest<FrontMatterAsset>(`/conferences/${encodeURIComponent(conferenceId)}/front-matter/committee-image?book_type=${encodeURIComponent(bookType)}`, { method: "POST", body }, token);
+}
+
+export function removeCommitteeImage(conferenceId: string, token: string, bookType = "research-paper"): Promise<void> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/front-matter/committee-image?book_type=${encodeURIComponent(bookType)}`, { method: "DELETE" }, token);
+}
+
+
+export type FormattingTemplateSettings = {
+  page_top: number; page_bottom: number; page_side: number;
+  paper_font_family: "serif" | "sans"; paper_title_size: number; paper_body_size: number; paper_line_spacing: number;
+  header_on: boolean; header_conf: string; header_org: string; header_year: string; header_rule: boolean;
+  header_logos: boolean; header_left_logo: boolean; header_center_logo: boolean; header_right_logo: boolean; header_logo_size: number;
+  header_left_logo_asset_id: string | null; header_left_logo_asset_name: string; header_left_logo_asset_content_type: string;
+  header_center_logo_asset_id: string | null; header_center_logo_asset_name: string; header_center_logo_asset_content_type: string;
+  header_right_logo_asset_id: string | null; header_right_logo_asset_name: string; header_right_logo_asset_content_type: string;
+  footer_on: boolean; footer_text: string; footer_position: "left" | "center" | "right" | "outer"; footer_rule: boolean;
+  toc_leaders: boolean; toc_numbers: boolean; toc_size: number; cover_title_size: number; cover_text_size: number; cover_text_align: "left" | "center"; cover_overlay: number; cover_image_id: string | null; cover_image_name: string; cover_image_content_type: string;
+};
+export type FormattingTemplateResponse = { name: string; settings: FormattingTemplateSettings; updated_at: string | null };
+export function getFormattingTemplate(conferenceId: string, token: string, bookType = "research-paper"): Promise<FormattingTemplateResponse> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template?book_type=${encodeURIComponent(bookType)}`, {}, token);
+}
+export function saveFormattingTemplate(conferenceId: string, settings: FormattingTemplateSettings, token: string, bookType = "research-paper"): Promise<FormattingTemplateResponse> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template?book_type=${encodeURIComponent(bookType)}`, { method: "PUT", body: JSON.stringify(settings) }, token);
+}export function uploadFormattingCoverImage(conferenceId: string, file: File, token: string, bookType = "research-paper"): Promise<FormattingTemplateResponse> {
+  const body = new FormData(); body.append("file", file);
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template/cover-image?book_type=${encodeURIComponent(bookType)}`, { method: "POST", body }, token);
+}
+export function getFormattingCoverImage(conferenceId: string, token: string, bookType = "research-paper"): Promise<Blob> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template/cover-image?book_type=${encodeURIComponent(bookType)}`, {}, token, "blob");
+}
+export function removeFormattingCoverImage(conferenceId: string, token: string, bookType = "research-paper"): Promise<void> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template/cover-image?book_type=${encodeURIComponent(bookType)}`, { method: "DELETE" }, token);
+}
+export type HeaderLogoPosition = "left" | "center" | "right";
+export function uploadFormattingHeaderLogo(conferenceId: string, position: HeaderLogoPosition, file: File, token: string, bookType = "research-paper"): Promise<FormattingTemplateResponse> {
+  const body = new FormData(); body.append("file", file);
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template/header-logo/${position}?book_type=${encodeURIComponent(bookType)}`, { method: "POST", body }, token);
+}
+export function getFormattingHeaderLogo(conferenceId: string, position: HeaderLogoPosition, token: string, bookType = "research-paper"): Promise<Blob> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template/header-logo/${position}?book_type=${encodeURIComponent(bookType)}`, {}, token, "blob");
+}
+export function removeFormattingHeaderLogo(conferenceId: string, position: HeaderLogoPosition, token: string, bookType = "research-paper"): Promise<void> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/formatting-template/header-logo/${position}?book_type=${encodeURIComponent(bookType)}`, { method: "DELETE" }, token);
+}
+export type BookPreview = { book_id:string; book_type:string; conference:Conference; front_matter:FrontMatterResponse; template:FormattingTemplateSettings; papers:ResearchPaper[] };
+export function getBookPreview(conferenceId:string, bookType:string, token:string):Promise<BookPreview>{return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/books/${encodeURIComponent(bookType)}/preview`,{},token);}
+
+export type RegistrationStatus = "pending" | "approved" | "rejected";
+export type RegistrationRequest = {
+  id: string;
+  university_name: string;
+  requested_slug: string;
+  contact_name: string;
+  contact_email: string;
+  status: RegistrationStatus;
+  decision_reason: string | null;
+  reviewed_by_user_id: string | null;
+  reviewed_at: string | null;
+  university_id: string | null;
+  created_at: string;
+};
+export type RegistrationSubmission = {
+  university_name: string;
+  contact_name: string;
+  contact_email: string;
+  password: string;
+};
+export function submitUniversityRegistration(payload: RegistrationSubmission): Promise<{ message: string }> {
+  return apiRequest("/university-registrations", { method: "POST", body: JSON.stringify(payload) });
+}
+export function listRegistrationRequests(token: string, status?: RegistrationStatus): Promise<RegistrationRequest[]> {
+  const query = status ? `?status=${status}` : "";
+  return apiRequest(`/platform-admin/university-registrations${query}`, {}, token);
+}
+export function approveRegistrationRequest(id: string, token: string, slug?: string): Promise<RegistrationRequest> {
+  return apiRequest(
+    `/platform-admin/university-registrations/${encodeURIComponent(id)}/approve`,
+    { method: "POST", body: JSON.stringify(slug ? { slug } : {}) },
+    token,
+  );
+}
+export function rejectRegistrationRequest(id: string, reason: string, token: string): Promise<RegistrationRequest> {
+  return apiRequest(
+    `/platform-admin/university-registrations/${encodeURIComponent(id)}/reject`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+    token,
+  );
+}
+
+export type PosterIssue = { code: string; message: string; row: number | null; field: string | null };
+export type PosterImportSummary = {
+  rows_total: number; rows_accepted: number; rows_rejected: number; rows_skipped: number;
+  errors: number; warnings: number; unreferenced_images: number; can_import: boolean;
+};
+export type PosterImportReport = {
+  summary: PosterImportSummary; errors: PosterIssue[]; warnings: PosterIssue[]; unreferenced_images: string[];
+};
+export type PosterImportState = {
+  batch_id: string;
+  images: { name: string; size: number; width: number; height: number }[];
+  csv_uploaded: boolean;
+  report: PosterImportReport | null;
+  accepted_files?: string[];
+  rejected_files?: { name: string; reason: string }[];
+};
+export type Poster = {
+  id: string; position: number; title: string; authors: string; filename: string;
+  page: number | null; abstract: string; department: string;
+};
+const posterImportPath = (conferenceId: string) => `/conferences/${encodeURIComponent(conferenceId)}/poster-imports`;
+export function createPosterImport(conferenceId: string, token: string): Promise<{ batch_id: string }> {
+  return apiRequest(posterImportPath(conferenceId), { method: "POST" }, token);
+}
+export function getPosterImport(conferenceId: string, batchId: string, token: string): Promise<PosterImportState> {
+  return apiRequest(`${posterImportPath(conferenceId)}/${batchId}`, {}, token);
+}
+export function uploadPosterImages(conferenceId: string, batchId: string, files: File[], token: string): Promise<PosterImportState> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file, file.name);
+  return apiRequest(`${posterImportPath(conferenceId)}/${batchId}/images`, { method: "POST", body: form }, token);
+}
+export function uploadPosterCsv(conferenceId: string, batchId: string, file: File, token: string): Promise<PosterImportState> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest(`${posterImportPath(conferenceId)}/${batchId}/csv`, { method: "POST", body: form }, token);
+}
+export function discardPosterImport(conferenceId: string, batchId: string, token: string): Promise<void> {
+  return apiRequest(`${posterImportPath(conferenceId)}/${batchId}`, { method: "DELETE" }, token);
+}
+export function commitPosterImport(conferenceId: string, batchId: string, token: string): Promise<{ summary: PosterImportSummary & { posters_created: number } }> {
+  return apiRequest(`${posterImportPath(conferenceId)}/${batchId}/commit`, { method: "POST" }, token);
+}
+export function listPosters(conferenceId: string, token: string): Promise<Poster[]> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/posters`, {}, token);
+}
+export function getPosterImage(conferenceId: string, posterId: string, token: string): Promise<Blob> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/posters/${encodeURIComponent(posterId)}/image`, {}, token, "blob");
+}
+
+export function deletePoster(conferenceId: string, posterId: string, token: string): Promise<void> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/posters/${encodeURIComponent(posterId)}`, { method: "DELETE" }, token);
+}
+
+export function clearAllPosters(conferenceId: string, token: string): Promise<void> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/posters`, { method: "DELETE" }, token);
+}
+export type HistoryEvent = { id: string; at: string | null; label: string; area: string; book_type: string; actor: string | null; posters: number | null };
+export type ConferenceHistory = { events: HistoryEvent[]; downloads: { id: string; label: string }[] };
+export function getConferenceHistory(conferenceId: string, bookType: string, token: string): Promise<ConferenceHistory> {
+  return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/history?book_type=${encodeURIComponent(bookType)}`, {}, token);
+}

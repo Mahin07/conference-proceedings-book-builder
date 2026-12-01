@@ -31,6 +31,10 @@ EXPECTED_TABLES = {
     "documents",
     "document_versions",
     "audit_events",
+    "university_registration_requests",
+    "password_reset_tokens",
+    "revoked_tokens",
+    "generated_books",
 }
 
 
@@ -184,6 +188,16 @@ def test_upgrade_preserves_existing_sample_records(
                     "'Existing Conference', 2025, '{}')"
                 )
             )
+            connection.execute(
+                text(
+                    "INSERT INTO documents "
+                    "(id, university_id, conference_id, kind, original_filename, storage_key, "
+                    "content_type, sha256, created_by_user_id) "
+                    "VALUES ('document-1', 'univ-1', 'conference-1', 'research_paper', "
+                    "'existing.pdf', 'existing-file.pdf', 'application/pdf', 'sha256-existing', "
+                    "'user-1')"
+                )
+            )
     finally:
         engine.dispose()
 
@@ -212,6 +226,129 @@ def test_upgrade_preserves_existing_sample_records(
                 2025,
                 True,
             )
+            document = connection.execute(
+                text(
+                    "SELECT university_id, conference_id, original_filename, storage_key, "
+                    "file_size, processing_status, extraction_status, reviewed_metadata "
+                    "FROM documents WHERE id = 'document-1'"
+                )
+            ).one()
+            assert tuple(document) == (
+                "univ-1",
+                "conference-1",
+                "existing.pdf",
+                "existing-file.pdf",
+                0,
+                "uploaded",
+                None,
+                None,
+            )
+    finally:
+        engine.dispose()
+        get_settings.cache_clear()
+
+
+def test_paper_book_order_migration_preserves_links_and_orders_within_each_book(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database_path = tmp_path / "paper_book_order.db"
+    database_url = f"sqlite+pysqlite:///{database_path.as_posix()}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = _alembic_config()
+
+    command.upgrade(config, "0006_formatting_template_records")
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO universities (id, name, slug) "
+                    "VALUES ('univ-1', 'Sample University', 'sample')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO users (id, email, password_hash, is_active) "
+                    "VALUES ('user-1', 'sample@example.com', 'hash', 1)"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO conferences "
+                    "(id, university_id, source_system, source_external_id, title, year, source_payload) "
+                    "VALUES "
+                    "('conference-1', 'univ-1', NULL, NULL, 'Existing', 2025, '{}'), "
+                    "('conference-2', 'univ-1', NULL, NULL, 'New', 2026, '{}'), "
+                    "('conference-3', 'univ-1', NULL, NULL, 'Already linked', 2027, '{}')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO books "
+                    "(id, conference_id, kind, version, status, created_by_user_id) "
+                    "VALUES "
+                    "('book-v1', 'conference-1', 'research-paper', 1, 'draft', 'user-1'), "
+                    "('book-v2', 'conference-1', 'research-paper', 2, 'draft', 'user-1'), "
+                    "('book-v2-only', 'conference-3', 'research-paper', 2, 'draft', 'user-1')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO documents "
+                    "(id, university_id, conference_id, book_id, kind, original_filename, "
+                    "storage_key, content_type, sha256, created_by_user_id, created_at) "
+                    "VALUES "
+                    "('linked-v1', 'univ-1', 'conference-1', 'book-v1', 'research_paper', "
+                    "'v1.pdf', 'v1.pdf', 'application/pdf', 'sha-v1', 'user-1', '2025-01-01'), "
+                    "('linked-v2', 'univ-1', 'conference-1', 'book-v2', 'research_paper', "
+                    "'v2.pdf', 'v2.pdf', 'application/pdf', 'sha-v2', 'user-1', '2025-01-02'), "
+                    "('unlinked', 'univ-1', 'conference-1', NULL, 'research_paper', "
+                    "'unlinked.pdf', 'unlinked.pdf', 'application/pdf', 'sha-unlinked', "
+                    "'user-1', '2025-01-03'), "
+                    "('needs-book', 'univ-1', 'conference-2', NULL, 'research_paper', "
+                    "'needs-book.pdf', 'needs-book.pdf', 'application/pdf', 'sha-new', "
+                    "'user-1', '2025-01-01'), "
+                    "('already-linked', 'univ-1', 'conference-3', 'book-v2-only', "
+                    "'research_paper', 'linked.pdf', 'linked.pdf', 'application/pdf', "
+                    "'sha-linked', 'user-1', '2025-01-01')"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = create_engine(database_url)
+    try:
+        with engine.connect() as connection:
+            papers = {
+                row.id: (row.book_id, row.book_position)
+                for row in connection.execute(
+                    text(
+                        "SELECT id, book_id, book_position FROM documents "
+                        "WHERE kind = 'research_paper'"
+                    )
+                )
+            }
+            assert papers["linked-v1"] == ("book-v1", 1)
+            assert papers["linked-v2"] == ("book-v2", 0)
+            assert papers["unlinked"] == ("book-v1", 0)
+            assert papers["already-linked"] == ("book-v2-only", 0)
+            assert connection.scalar(
+                text(
+                    "SELECT COUNT(*) FROM books WHERE conference_id = 'conference-3' "
+                    "AND kind = 'research-paper' AND version = 1"
+                )
+            ) == 0
+
+            new_book_id = connection.scalar(
+                text(
+                    "SELECT id FROM books WHERE conference_id = 'conference-2' "
+                    "AND kind = 'research-paper' AND version = 1"
+                )
+            )
+            assert new_book_id is not None
+            assert papers["needs-book"] == (new_book_id, 0)
     finally:
         engine.dispose()
         get_settings.cache_clear()

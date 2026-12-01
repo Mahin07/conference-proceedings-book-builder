@@ -5,9 +5,9 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.config import get_settings
 from app.database import get_db
-from app.models import Membership, Role, User
+from app.models import Membership, RevokedToken, Role, User
+from app.security import decode_access_token
 
 bearer = HTTPBearer(auto_error=False)
 DbSession = Annotated[Session, Depends(get_db)]
@@ -26,7 +26,7 @@ def current_user(
     if credentials is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     try:
-        payload = jwt.decode(credentials.credentials, get_settings().jwt_secret, algorithms=[get_settings().jwt_algorithm])
+        payload = decode_access_token(credentials.credentials)
         user_id = payload.get("sub")
     except jwt.PyJWTError:
         user_id = None
@@ -35,6 +35,13 @@ def current_user(
     user = db.scalar(select(User).where(User.id == user_id, User.is_active.is_(True)))
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Active user required")
+    # Tokens issued before "sign out everywhere" or a password reset carry an older version number.
+    # Tokens without the claim (issued before this check existed) count as version 0.
+    if int(payload.get("ver", 0)) != user.token_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is no longer valid")
+    jti = payload.get("jti")
+    if jti and db.scalar(select(RevokedToken.jti).where(RevokedToken.jti == jti)) is not None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is no longer valid")
     return user
 
 
@@ -73,6 +80,7 @@ def require_roles(*roles: Role) -> Callable:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient role")
         return current
     return dependency
+
 
 
 def require_platform_admin() -> Callable:

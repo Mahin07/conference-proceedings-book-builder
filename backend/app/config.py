@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,11 +8,46 @@ class Settings(BaseSettings):
     jwt_secret: str = "development-only-secret-change-before-use-123456"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
-    frontend_origin: str = "http://localhost:3000"
+    frontend_origin: str = "http://localhost:3001"
     app_environment: str = "production"
     public_registration_enabled: bool = False
     platform_admin_bootstrap_enabled: bool = False
+    paper_storage_dir: str = "var/papers"
+    paper_max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
+    header_logo_max_upload_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
+    # Book generation
+    generate_max_posters: int = Field(default=500, ge=1)
+    generate_max_papers: int = Field(default=300, ge=1)
+    generated_keep_count: int = Field(default=10, ge=1)
+    # Sign-in protection (counts failed attempts)
+    login_max_failures: int = Field(default=5, ge=1)
+    login_max_failures_per_ip: int = Field(default=30, ge=1)
+    login_window_seconds: int = Field(default=15 * 60, gt=0)
+    login_lockout_seconds: int = Field(default=15 * 60, gt=0)
+    trust_proxy_headers: bool = False  # set true only behind a reverse proxy you control
+    trusted_proxy_hops: int = Field(default=1, ge=1, le=10)  # proxies in front of the API; client = Nth entry from the right
+    # Password reset
+    password_reset_token_minutes: int = Field(default=30, gt=0)
+    password_reset_max_requests: int = Field(default=5, ge=1)
+    password_reset_window_seconds: int = Field(default=60 * 60, gt=0)
+    # Outgoing email (leave smtp_host empty to disable)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    smtp_from: str = "ConferenceBookManager <no-reply@localhost>"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> "Settings":
+        if self.app_environment.lower() == "production":
+            normalized_secret = self.jwt_secret.strip().lower()
+            if len(self.jwt_secret.strip()) < 32:
+                raise ValueError("JWT_SECRET must contain at least 32 characters in production")
+            if normalized_secret.startswith(("development-", "replace-with-", "change-me")):
+                raise ValueError("JWT_SECRET must be replaced with a secure random value in production")
+        return self
 
 
 @lru_cache

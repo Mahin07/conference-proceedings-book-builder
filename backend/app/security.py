@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import base64
 import hashlib
+from functools import lru_cache
+from uuid import uuid4
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
@@ -64,9 +66,32 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: str) -> str:
-    """Issue a short-lived signed bearer token identifying *user_id*."""
+@lru_cache
+def dummy_password_hash() -> str:
+    """A throwaway hash, verified when an email is unknown so response time does not reveal it."""
+    return hash_password("not-a-real-password-used-only-for-timing")
+
+
+def create_access_token(user_id: str, token_version: int = 0) -> str:
+    """Issue a short-lived signed bearer token identifying *user_id*.
+
+    ``jti`` names this one token so it can be revoked on sign-out. ``ver`` is the user's
+    ``token_version`` at issue time; raising the version on the user (password reset, "sign out
+    everywhere") makes every older token stop working.
+    """
     settings = get_settings()
-    expires_at = datetime.now(UTC) + timedelta(minutes=settings.access_token_expire_minutes)
-    claims = {_TOKEN_SUBJECT_CLAIM: user_id, "exp": expires_at}
+    now = datetime.now(UTC)
+    claims = {
+        _TOKEN_SUBJECT_CLAIM: user_id,
+        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
+        "iat": now,
+        "jti": uuid4().hex,
+        "ver": token_version,
+    }
     return jwt.encode(claims, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_access_token(token: str) -> dict:
+    """Verify a bearer token and return its claims. Raises ``jwt.PyJWTError`` when it is not valid."""
+    settings = get_settings()
+    return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])

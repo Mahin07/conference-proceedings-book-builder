@@ -1,0 +1,283 @@
+.wrap {
+  --ink: #111;
+  --rule: #d1d1cc;
+  --muted: #5f5f5b;
+  display: grid;
+  gap: 22px;
+  color: var(--ink);
+  font: 400 14px/1.5 "Hanken Grotesk", Arial, sans-serif;
+}
+
+.wrap button:focus-visible,
+.wrap a:focus-visible,
+.wrap input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 24px 28px;
+  border: 1px solid var(--ink);
+  border-left-width: 8px;
+  background: #fafaf9;
+}
+
+.verdict span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.verdict h2 {
+  margin: 4px 0;
+  font: 400 34px/1.1 "Newsreader", Georgia, serif;
+}
+
+.verdict p {
+  margin: 0;
+  color: #333;
+}
+
+.ok {
+  border-left-color: #4d8a5b;
+}
+
+.warn {
+  border-left-color: #c27c0e;
+}
+
+.bad {
+  border-left-color: #a32020;
+}
+
+.run {
+  border-left-color: #8d8d89;
+}
+
+.verdictActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.progress {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: #e4e4e0;
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width .2s;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  border: 1px solid var(--rule);
+  background: #fafaf9;
+}
+
+.stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 14px 20px;
+  border-right: 1px solid var(--rule);
+}
+
+.stats > div:last-child {
+  border-right: 0;
+}
+
+.stats b {
+  font: 400 28px/1.15 "Newsreader", Georgia, serif;
+}
+
+.stats span {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 22px 28px;
+  border: 1px solid var(--rule);
+  background: #fafaf9;
+}
+
+.panel h2 {
+  margin: 0;
+  font: 400 24px/1.15 "Newsreader", Georgia, serif;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items > li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e0e0dc;
+}
+
+.items > li:last-child {
+  border-bottom: 0;
+}
+
+.items p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #8d8d89;
+}
+
+.pass .dot {
+  background: #4d8a5b;
+}
+
+.warning .dot {
+  background: #c27c0e;
+}
+
+.blocker .dot {
+  background: #a32020;
+}
+
+.tag {
+  border: 1px solid #cfcfca;
+  padding: 2px 9px;
+  color: #555;
+  font-size: 11px;
+}
+
+.warning .tag {
+  border-color: #c27c0e;
+  color: #7a4d00;
+}
+
+.blocker .tag {
+  border-color: #a32020;
+  background: #a32020;
+  color: #fff;
+}
+
+.affected {
+  display: grid;
+  gap: 2px;
+  max-height: 220px;
+  margin: 8px 0 4px;
+  overflow: auto;
+  padding-left: 18px;
+  color: #333;
+  font-size: 12.5px;
+}
+
+.link {
+  display: inline-block;
+  margin: 4px 14px 0 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  border: 1px solid var(--ink);
+  background: transparent;
+  padding: 0 16px;
+  color: var(--ink);
+  cursor: pointer;
+  font: 500 12.5px "Hanken Grotesk", Arial, sans-serif;
+  text-decoration: none;
+}
+
+.btn:hover:not(:disabled) {
+  background: #e7e7e3;
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  background: #fff;
+}
+
+.state p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .verdict {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+
+  .panel {
+    padding: 18px 14px;
+  }
+
+  .stats > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+}

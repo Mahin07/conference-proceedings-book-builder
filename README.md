@@ -1,10 +1,11 @@
-`# ConferenceBookManager
+# ConferenceBookManager
 
 A multi-tenant web application for universities and conference organizers to build conference
 books from the conference data their institution already maintains.
 
-This repository contains a secure FastAPI foundation and the initial Platform Admin web
-application. The original standalone UI prototype is preserved unchanged at
+It contains a FastAPI backend, a Next.js web app and a PostgreSQL schema managed by Alembic,
+with Docker setups for local development (`docker-compose.yml`) and production
+(`docker-compose.prod.yml`, see "Production deployment"). The original standalone UI prototype is preserved unchanged at
 `ConferenceBookManager-screens-2.html` and is design reference material only — it is not served
 by the application.
 
@@ -111,6 +112,12 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `PAPER_STORAGE_DIR` | Local directory for uploaded paper files. Defaults to `var/papers` relative to the API process working directory. |
 | `PAPER_MAX_UPLOAD_BYTES` | Maximum upload size per file in bytes. Defaults to 20 MiB. |
 | `HEADER_LOGO_MAX_UPLOAD_BYTES` | Maximum uploaded header-logo image size. Defaults to 5 MiB; only valid PNG and JPEG images are accepted. |
+| `GENERATE_MAX_POSTERS`, `GENERATE_MAX_PAPERS` | Largest book that can be generated (defaults 500 posters, 300 papers). |
+| `GENERATED_KEEP_COUNT` | Generated PDFs kept per conference and book; older ones are deleted when a new one is made (default 10). |
+| `GENERATE_MAX_CONCURRENT`, `GENERATE_WAIT_SECONDS` | Books generated at the same time per API process (default 1); further requests wait this many seconds, then get 503 "try again". |
+| `PDF_FONT_DIR` | Optional folder with DejaVu fonts. Not needed normally: the fonts are bundled in `backend/app/fonts`. |
+| `LOGIN_*`, `PASSWORD_RESET_*` | Sign-in lockout and password-reset limits (see `.env.example`). |
+| `SMTP_*` | Outgoing email for password-reset links. Without `SMTP_HOST` no email is sent. |
 
 To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
 for the command, then run `python -m app.bootstrap_platform_admin` from `backend`. The command
@@ -156,109 +163,95 @@ and audit events.
 
 ## Research paper import
 
-University owners can upload PDF and DOCX files from the conference's Research Paper Book route.
-The API validates and stores each source file under a generated key in `PAPER_STORAGE_DIR` with
-an `uploaded` status. An owner starts local extraction from that record; selectable PDF or DOCX
-text is then extracted. Extracted title, author, affiliation, abstract and keyword values are
-suggestions; owners must save the review form to persist reviewed metadata.
-The existing `documents` table stores the file reference, extraction state, suggestions and
-reviewed values. Migration `0004_paper_import` adds these fields without creating a separate paper
-table.
+Owners upload PDF and DOCX files from the Research Paper Book. Each file is validated and stored
+under a generated name in `PAPER_STORAGE_DIR`; selectable text is then extracted locally (no
+external service) and title, authors, affiliations, abstract and keywords are offered as
+suggestions. Owners review and save the details, and can mark a paper as **finalized**; saving
+the details again reopens it. Uploading a file identical to one already in the conference is
+allowed but flagged in the response (`duplicate_of`) and in the workspace. Scanned/image-only
+PDFs are reported as having no selectable text; OCR is not performed.
 
-The default `var/papers` directory is suitable for local development. Keep it on persistent
-storage for deployments and restrict filesystem access to the API process. Uploaded documents are
-not sent to an external service. Scanned/image-only PDFs are identified as having no selectable
-text; OCR and final book-generation workflows are not part of this import workflow.
+## Poster import
 
-## Formatting templates and book preview
+Owners stage PNG/JPEG poster images and a CSV (`title, authors, filename, page, abstract,
+department`), review the validation report and import all-or-nothing. Every image is fully
+decoded when it is staged, so damaged files are refused straight away. Importing again requires
+clearing the existing posters first (imports never append, replace or delete by themselves).
 
-Formatting settings are persisted per book. The book preview reads the saved front matter and only
-the papers assigned to that selected book, ordered by their saved position. Header logos are
-optional PNG/JPEG files (5 MiB maximum by default), stored under `PAPER_STORAGE_DIR` and referenced
-from the per-book template. Owners can upload, replace or remove the logo independently for each
-header position. The interactive preview uses the saved order and renders each uploaded PDF's
-original pages, including figures and tables, through the protected paper-file route. It presents
-those pages in a responsive, page-turning book; drag or click a page corner to turn, or use the
-navigation, search, page-jump, zoom and fullscreen controls. DOCX papers continue to use the
-available extracted-text projection because the application does not currently paginate DOCX
-files. The **Generate / Save PDF** action opens the browser's print dialog; it is not a
-server-side PDF-generation service. That print layout remains the existing A4 metadata/text
-projection and does not embed the original uploaded PDF pages. Before printing, the browser checks
-the hidden A4 layout for overflow and blocks output when content would spill onto another sheet or
-a paper's saved extraction is marked as truncated. Typography may be reduced down to 65% of the
-selected size to fit without changing the saved template. Paper typography and cover typography
-settings are persisted with the per-book template.
+## Front matter, formatting and preview
+
+Front matter (cover, title page, committees, preface, contents) and the formatting template are
+saved per book. A new book starts only from the conference record (title, year and, when the
+source provides them, organization, venue and dates); everything else starts empty. Empty
+committee and preface sections are left out of the book. The preview shows the saved order and,
+for PDF papers, their original pages.
+
+## Generating the book PDF
+
+**Generate Book → Create PDF** builds the finished A4 PDF on the server, stores it and lists it
+for download by every member of the university (the newest `GENERATED_KEEP_COUNT` are kept).
+Research books keep original PDF pages (scaled to A4; optionally page-numbered) and typeset Word
+papers from their text; poster books lay out each poster as a spread. Generation returns
+warnings for anything that needs attention before printing: unreadable images or PDFs,
+characters the font cannot draw, and front matter still containing the sample text that older
+versions filled in automatically.
+
+Fonts: DejaVu Sans/Serif are bundled (Bitstream Vera licence, `backend/app/fonts`), covering
+Latin, Greek and Cyrillic. Scripts such as Devanagari or Chinese are not covered and are reported
+as a warning.
+
+Memory: a book is assembled in memory, roughly 4× the size of its images and papers (measured:
+40 distinct 6.5 MB posters → 263 MB PDF, about 1.1 GB peak). Size the server accordingly; only
+`GENERATE_MAX_CONCURRENT` books are built at once.
 
 ## Running the tests
 
-The suite needs no running database: connection-dependent tests use an in-memory SQLite database
-and the migration tests apply the real Alembic script to a throwaway SQLite file. `tests/conftest.py`
-sets `DATABASE_URL` before the application is imported, so running the tests can never touch your
-development PostgreSQL data.
-
-With Docker:
+The backend suite needs no running database: it uses in-memory SQLite, and every test writes
+files to its own temporary folder (never to `var/papers`). `tests/conftest.py` sets
+`DATABASE_URL` before the application is imported.
 
 ```powershell
 docker compose run --rm api pytest -q
+# or, from backend/ in a Python 3.12 virtual environment:
+python -m pytest -q
 ```
 
-Without Docker, from a virtual environment:
+PostgreSQL migration test (optional, recommended in CI): point `CBM_TEST_POSTGRES_URL` at an
+**empty, disposable, local** database whose name contains `test`. The test refuses anything else.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-cd backend
-..\.venv\Scripts\python.exe -m pytest -q
+$env:CBM_TEST_POSTGRES_URL = "postgresql+psycopg://postgres:pw@localhost:55432/cbm_mig_test"
+python -m pytest tests/test_migrations.py -q
 ```
 
-### What the suite covers
+Frontend: `npm test` (Vitest), `npm run typecheck`, `npm run build`.
 
-| File | Coverage |
-| --- | --- |
-| `tests/test_health.py` | Health endpoint is public and reports `ok`. |
-| `tests/test_cors.py` | Authenticated API preflights work from both local frontend loopback aliases. |
-| `tests/test_papers.py` | Upload, extraction, review, listing, and tenant isolation for research papers. |
-| `tests/test_password_hashing.py` | bcrypt output, salting, rejection of wrong and malformed input, passwords longer than bcrypt's 72-byte limit, unicode passwords. |
-| `tests/test_auth.py` | Registration, duplicate email/slug conflicts, input validation, login success/failure, inactive users, membership-less users, Platform Admin identity, multi-membership denial and `/auth/me` token checks. |
-| `tests/test_platform_admin_api.py` | Global-admin authorization, university and conference management, validation, status changes, audit events and tenant isolation. |
-| `tests/test_roles.py` | Owner-only audit access, read access for all roles, anonymous rejection, and that a client cannot elevate its own role by sending headers or parameters. |
-| `tests/test_tenancy.py` | Conference listing and direct-ID lookup are scoped to the caller's university; cross-tenant IDs return `404`; a client-supplied `university_id` is ignored; audit events do not leak between tenants. |
-| `tests/test_migrations.py` | `alembic upgrade head` against an empty database, then compares tables, columns, nullability, unique constraints and foreign keys against the models; single migration head; `downgrade base` removes every table. |
-
-### Last recorded result
+### Last recorded result (2026-12-01)
 
 ```
-83 passed in 76.20s
+backend:  254 passed, 1 skipped (PostgreSQL test; passes when CBM_TEST_POSTGRES_URL is set)
+frontend: 49 passed; typecheck and production build succeed
 ```
 
 ## API reference
 
-| Method | Path | Auth | Notes |
-| --- | --- | --- | --- |
-| `GET` | `/health` | Public | Liveness probe. Does not touch the database. |
-| `POST` | `/auth/register` | Public | **Development bootstrap only.** Creates one university and its owner. |
-| `POST` | `/auth/login` | Public | Returns a bearer token; `401` for bad credentials, `403` when the user has no membership. |
-| `GET` | `/auth/me` | Bearer | Returns the caller's user id, email, university and role. |
-| `GET` | `/conferences` | Bearer | Conferences belonging to the caller's university. |
-| `GET` | `/conferences/{conference_id}` | Bearer | `404` for another university's record or an unknown id. |
-| `GET`, `POST` | `/conferences/{conference_id}/papers` | Bearer, `owner` | List papers or upload one PDF/DOCX file. |
-| `GET`, `PATCH`, `DELETE` | `/conferences/{conference_id}/papers/{paper_id}` | Bearer, `owner` | Retrieve a paper, save reviewed metadata, or remove its record and file. |
-| `POST` | `/conferences/{conference_id}/papers/{paper_id}/process` | Bearer, `owner` | Extract text from a newly uploaded paper. |
-| `POST` | `/conferences/{conference_id}/papers/{paper_id}/retry` | Bearer, `owner` | Retry text extraction for a stored paper. |
-| `GET`, `PUT` | `/conferences/{conference_id}/formatting-template` | Bearer; `owner` for `PUT` | Read or update the selected book's template (`book_type` query parameter). |
-| `GET`, `POST`, `DELETE` | `/conferences/{conference_id}/formatting-template/header-logo/{position}` | Bearer; `owner` for writes | Retrieve, upload/replace, or remove a left, center or right logo. |
-| `GET` | `/conferences/{conference_id}/books/{book_type}/preview` | Bearer | Read saved front matter, template settings and book-scoped paper data for preview. |
-| `GET` | `/audit-events` | Bearer, `owner` | The caller's university audit trail, newest first, capped at 100 rows. |
-| `GET`, `POST` | `/platform-admin/universities` | Bearer, Platform Admin | List all universities or create one. |
-| `GET`, `PATCH` | `/platform-admin/universities/{university_id}` | Bearer, Platform Admin | Retrieve or update university details and active status. |
-| `GET`, `POST` | `/platform-admin/conferences` | Bearer, Platform Admin | List all conferences (optionally filter by `university_id`) or create one for an existing university. |
-| `GET`, `PATCH` | `/platform-admin/conferences/{conference_id}` | Bearer, Platform Admin | Retrieve or update conference details, university assignment and active status. |
+Interactive documentation is served at `/docs` when `APP_ENVIRONMENT=development` (disabled in
+production). Main groups, all under the API origin:
 
-Interactive documentation is served at `/docs` while the API is running.
+| Area | Endpoints |
+| --- | --- |
+| System | `GET /health` |
+| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/logout-all`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/register` (development only) |
+| Registration | `POST /university-registrations`; Platform Admin: `GET /platform-admin/university-registrations`, `POST …/{id}/approve`, `POST …/{id}/reject` |
+| Platform Admin | `GET/POST /platform-admin/universities`, `GET/PATCH …/{id}`; `GET/POST /platform-admin/conferences`, `GET/PATCH …/{id}` |
+| Conferences | `GET /conferences`, `GET /conferences/{id}`, `GET /conferences/{id}/history`, `GET /audit-events` (owner) |
+| Papers (owner) | `GET/POST /conferences/{id}/papers`, `GET/PATCH/DELETE …/papers/{paper_id}`, `GET …/file`, `POST …/process`, `…/retry`, `…/replace`, `…/finalize`, `PUT /conferences/{id}/books/research-paper/papers/order` |
+| Posters | `POST /conferences/{id}/poster-imports`, `GET/DELETE …/{batch}`, `POST …/{batch}/images`, `…/csv`, `…/commit`; `GET/DELETE /conferences/{id}/posters`, `PATCH/DELETE …/{poster_id}`, `GET …/{poster_id}/image`, `PUT …/posters/order` |
+| Front matter | `GET/PUT /conferences/{id}/front-matter`, `POST …/import/{section}`, `POST/DELETE …/committee-image`, `GET …/assets/{asset_id}` |
+| Formatting | `GET/PUT /conferences/{id}/formatting-template`, `GET/POST/DELETE …/header-logo/{position}`, `GET/POST/DELETE …/cover-image` |
+| Books | `GET /conferences/{id}/books/{book_type}/preview`, `POST …/generate` (owner); `GET /conferences/{id}/downloads`, `GET/DELETE …/downloads/{download_id}` |
 
-`GET /auth/me` includes `is_platform_admin`. Platform Admins without memberships receive null
-university and role values; normal users with multiple memberships are denied until membership
-selection is supported.
+Writes require the `owner` role; reads are open to every member of the university.
 
 ## Authentication and tenant isolation
 
@@ -317,25 +310,54 @@ No concrete adapter ships in this phase. Implementing one requires the universit
 API or database schema **and** its authorization model; neither was provided, so neither was
 guessed at.
 
-## Security limitations
+## Security notes and known limits
 
-Known gaps to close before any production use:
+In place: bcrypt password hashing, short-lived JWTs with sign-out and "sign out everywhere"
+revocation, sign-in lockout and password-reset limits, tenant isolation in every query (404 for
+other tenants), owner-only writes, upload validation (type, size, decodability, archive bombs,
+pixel bombs), security headers on the web app (CSP) and the API, API docs disabled in production.
 
-- `POST /auth/register` is an unauthenticated development bootstrap. It must be replaced by an
-  approved invitation or SSO onboarding flow.
-- No rate limiting or account lockout on authentication endpoints.
-- No email verification, password reset, or refresh-token rotation.
-- JWTs cannot be revoked before expiry; there is no token version column or deny-list.
-- Tenant isolation is enforced in application queries. PostgreSQL row-level security is not enabled
-  yet, so a future bug in a query could cross tenants.
-- `current_membership` selects the user's oldest membership. A user who belongs to more than one
-  university cannot choose which tenant a request applies to; there is no tenant-switching mechanism.
-- `GET /audit-events` returns the stored `details` JSON verbatim. Do not place secrets in audit
-  details.
-- Paper and logo source files are stored on the API host and require persistent, access-controlled
-  storage in deployments. OCR, server-side PDF generation and Poster Book workflows are not
-  implemented.
-- CORS permits `FRONTEND_ORIGIN` and its localhost/127.0.0.1 alias when it is a loopback origin.
+Known limits:
+
+- Rate limits and the generation limit are kept in memory per API process. Run one API process
+  (the production image does), or move them to a shared store such as Redis before scaling out.
+- Tokens are kept in the browser's `sessionStorage`; the CSP limits scripts to this site.
+- Tenant isolation is enforced by the application, not by PostgreSQL row-level security.
+- A user who belongs to more than one university is refused; there is no tenant switcher.
+- `editor` and `viewer` roles exist, but there is no screen or API yet to invite members; owners
+  are created by a Platform Admin or through approved registration.
+- `GET /audit-events` returns stored `details` verbatim; never put secrets in audit details.
+
+## Production deployment
+
+`docker-compose.prod.yml` runs PostgreSQL (not reachable from outside), a one-shot migration,
+the API and the web app behind Caddy, which serves HTTPS (automatic certificates for a real
+domain) and routes `/api` to the API on the same origin.
+
+```bash
+cp .env.production.example .env.production      # fill in every value
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.production exec -it \
+    -e PLATFORM_ADMIN_BOOTSTRAP_ENABLED=true api python -m app.bootstrap_platform_admin
+```
+
+Requirements: Docker, ports 80/443, a DNS name pointing at the server, and RAM for book
+generation (see "Generating the book PDF"). Configure SMTP for password-reset emails.
+
+### Backups and restore
+
+`sh deploy/backup.sh /path/to/backups` writes a database dump and an archive of all stored
+files (uploads, logos, generated PDFs). Run it daily (cron) and copy the results off the server.
+Restore into a fresh stack:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d db
+docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db \
+    sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < cbm-db-STAMP.dump
+docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps \
+    -v "$PWD":/backup --entrypoint sh api -c "tar -xzf /backup/cbm-files-STAMP.tar.gz -C /data"
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+```
 
 ## Frontend
 
@@ -355,6 +377,8 @@ React Server Components remote code execution vulnerability. Do not downgrade be
 
 ## Troubleshooting
 
+- **`value too long for type character varying(32)` during `alembic upgrade`.** Fixed: `alembic/env.py`
+  widens `alembic_version.version_num` on PostgreSQL before migrating. Pull the latest code and rerun.
 - **`alembic` cannot connect.** `DATABASE_URL` must point at `db:5432` inside Compose and at
   `localhost:5432` when running from the host machine.
 - **Port already in use.** Change the published port in `docker-compose.yml`, or stop whatever is

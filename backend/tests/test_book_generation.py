@@ -168,3 +168,46 @@ def test_research_book_stops_when_a_paper_file_is_missing(client, db, paper_stor
 def test_unknown_book_type_is_not_found(client, db, paper_storage_dir) -> None:
     token, cid = _seed_conference(client, db, "gen-research-type")
     assert client.post(f"/conferences/{cid}/books/magazine/generate", headers=auth_headers(token), json={}).status_code == 404
+
+
+def test_a_second_concurrent_generation_is_refused_with_retry_after(client, db, storage, monkeypatch) -> None:
+    """Only GENERATE_MAX_CONCURRENT books are built at once; the next request gets a clear 503."""
+    import threading
+
+    from app import book_generation
+
+    token, conference_id = _poster_book(client, db, "gen-busy")
+    held = threading.BoundedSemaphore(1)
+    held.acquire()  # simulate a book that is already being generated
+    monkeypatch.setattr(book_generation, "_generation_slots", held)
+    monkeypatch.setenv("GENERATE_WAIT_SECONDS", "0")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    busy = client.post(f"/conferences/{conference_id}/books/poster/generate", headers=auth_headers(token), json={})
+    assert busy.status_code == 503 and busy.headers["retry-after"] == "30"
+    held.release()
+    done = client.post(f"/conferences/{conference_id}/books/poster/generate", headers=auth_headers(token), json={})
+    assert done.status_code == 201, done.text
+
+
+def test_generation_warns_about_unreadable_posters_and_old_sample_front_matter(client, db, storage) -> None:
+    token, cid = _poster_book(client, db, "gen-warn")
+    headers = auth_headers(token)
+    # Damage one stored poster image after import (as an older import, or disk damage, could leave it).
+    first = client.get(f"/conferences/{cid}/posters", headers=headers).json()[0]
+    from app.models import Document
+
+    stored = db.get(Document, first["id"])
+    (storage / stored.storage_key).write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+    # Front matter saved by an older version still holds the invented sample committee.
+    fm = client.get(f"/conferences/{cid}/front-matter?book_type=poster", headers=headers).json()
+    fm["fm"]["org"]["text"] = "# Patron\nProf. Leena Deshpande | Director"
+    saved = client.put(f"/conferences/{cid}/front-matter?book_type=poster", headers=headers, json={"meta": fm["meta"], "fm": fm["fm"]})
+    assert saved.status_code == 200, saved.text
+
+    created = _generate(client, token, cid)
+    assert created.status_code == 201, created.text
+    warnings = created.json()["warnings"]
+    assert any("sample text" in w and "organizing committee" in w for w in warnings)
+    assert any("could not be read" in w for w in warnings)

@@ -243,7 +243,11 @@ class _ResearchRenderer(_Renderer):
         merging into a page that is not attached to a writer is deprecated in pypdf 6 and
         removed in pypdf 7.
         """
-        src.transfer_rotation_to_content()
+        if src.rotation % 360:
+            # Bake the /Rotate into the content so scaling below sees the page as displayed. The page
+            # must belong to a writer for this (pypdf 7 removes the unattached form).
+            src = PdfWriter().add_page(src)
+            src.transfer_rotation_to_content()
         box = src.mediabox
         w, h = float(box.width), float(box.height)
         scale = min(PAGE_W / w, PAGE_H / h)

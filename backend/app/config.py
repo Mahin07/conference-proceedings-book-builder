@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     generate_max_posters: int = Field(default=500, ge=1)
     generate_max_papers: int = Field(default=300, ge=1)
     generated_keep_count: int = Field(default=10, ge=1)
+    # PDFs are built in memory (roughly 4x the size of the images/papers in the book), so only this many
+    # books are generated at the same time per API process; other requests get 503 + Retry-After.
+    generate_max_concurrent: int = Field(default=1, ge=1)
+    generate_wait_seconds: float = Field(default=5, ge=0)
     # Sign-in protection (counts failed attempts)
     login_max_failures: int = Field(default=5, ge=1)
     login_max_failures_per_ip: int = Field(default=30, ge=1)

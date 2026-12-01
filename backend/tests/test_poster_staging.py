@@ -20,8 +20,34 @@ def png(width: int = 200, height: int = 150) -> bytes:
 
 
 def jpeg(width: int = 300, height: int = 200) -> bytes:
+    # A real, fully decodable JPEG: staging now decodes the whole image, not only its header.
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), (160, 60, 30)).save(buffer, "JPEG", quality=85)
+    return buffer.getvalue()
+
+
+def header_only_jpeg(width: int = 300, height: int = 200) -> bytes:
+    """Valid JPEG header (SOF with dimensions) but no image data at all."""
     sof = struct.pack(">BHHB", 8, height, width, 1) + b"\x01\x11\x00"
     return b"\xff\xd8" + b"\xff\xe0" + struct.pack(">H", 4) + b"\x00\x00" + b"\xff\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\xff\xd9"
+
+
+@pytest.mark.parametrize(
+    "name, data",
+    [
+        ("truncated.png", png(400, 300)[:80]),
+        ("truncated.jpg", jpeg(400, 300)[:300]),
+        ("header-only.jpg", header_only_jpeg(400, 300)),
+    ],
+)
+def test_damaged_images_are_refused_and_leave_nothing_behind(staging: PosterStaging, name: str, data: bytes) -> None:
+    batch = staging.create_batch("uni", "conf")
+    with pytest.raises(StagingError):
+        staging.add_image(batch, "uni", "conf", name, io.BytesIO(data))
+    assert staging.manifest(batch, "uni", "conf")["images"] == {}
+    assert sorted(p.name for p in (staging.staging_root / batch).iterdir()) == ["manifest.json"]
 
 
 @pytest.fixture()

@@ -251,7 +251,7 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
   const { canEdit } = useUniversityIdentity();
   const [downloads, setDownloads] = useState<GeneratedDownload[]>([]);
   const [serverBusy, setServerBusy] = useState<"" | "generate" | string>("");
-  const [serverMessage, setServerMessage] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
+  const [serverMessage, setServerMessage] = useState<{ text: string; tone: "ok" | "error"; notes?: string[] } | null>(null);
   const [posters, setPosters] = useState<Poster[]>([]);
   const [fm, setFm] = useState<FrontMatterContent | null>(null);
   const [meta, setMeta] = useState<FrontMatterMetadata | null>(null);
@@ -342,7 +342,7 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
     setServerMessage(null);
     try {
       const created = await generatePosterBook(conferenceId, { include_front_matter: includeFront, include_covers: includeCovers }, token);
-      setServerMessage({ text: `PDF created: ${created.page_count} pages, ${formatSize(created.size_bytes)}.`, tone: "ok" });
+      setServerMessage({ text: `PDF created: ${created.page_count} pages, ${formatSize(created.size_bytes)}.`, tone: "ok", notes: created.warnings ?? [] });
       await refreshDownloads();
     } catch (failure) {
       setServerMessage({ text: errorMessage(failure), tone: "error" });
@@ -559,9 +559,14 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
           </label>
         </div>
         {serverMessage && (
-          <p className={serverMessage.tone === "error" ? styles.errorBox : styles.okBox} role={serverMessage.tone === "error" ? "alert" : "status"}>
-            {serverMessage.text}
-          </p>
+          <div className={serverMessage.tone === "error" ? styles.errorBox : styles.okBox} role={serverMessage.tone === "error" ? "alert" : "status"}>
+            <p style={{ margin: 0 }}>{serverMessage.text}</p>
+            {serverMessage.notes?.map((note) => (
+              <p key={note} style={{ margin: "6px 0 0" }}>
+                {note}
+              </p>
+            ))}
+          </div>
         )}
         {downloads.length === 0 ? (
           <p className={styles.hint}>No PDF has been created yet.</p>

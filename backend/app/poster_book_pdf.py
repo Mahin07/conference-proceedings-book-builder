@@ -12,6 +12,7 @@ is added when needed so posters open on a left-hand page and the back cover land
 from __future__ import annotations
 
 import io
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -163,7 +164,21 @@ def build_pages(data: BookData, options: Options) -> list[Page]:
 # ------------------------------------------------------------------ fonts
 
 _FONT_CACHE: dict[str, tuple[str, str, str, bool]] = {}
-_DEJAVU_DIRS = ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu", "/usr/share/fonts/TTF", "/Library/Fonts")
+# Search order: an explicit PDF_FONT_DIR, the DejaVu fonts bundled with the app (so every server
+# and developer machine, including Windows, prints non-Latin text), then common system folders.
+_BUNDLED_FONTS = str(Path(__file__).resolve().parent / "fonts")
+_DEJAVU_DIRS = tuple(
+    folder
+    for folder in (
+        os.environ.get("PDF_FONT_DIR", ""),
+        _BUNDLED_FONTS,
+        "/usr/share/fonts/truetype/dejavu",
+        "/usr/share/fonts/dejavu",
+        "/usr/share/fonts/TTF",
+        "/Library/Fonts",
+    )
+    if folder
+)
 
 
 def _find(names: tuple[str, ...]) -> Path | None:
@@ -201,6 +216,21 @@ def fonts(family: str) -> tuple[str, str, str, bool]:
     return result
 
 
+_GLYPH_CACHE: dict[tuple[str, str], bool] = {}
+
+
+def _has_glyph(font_name: str, char: str) -> bool:
+    """Whether the registered TrueType font *font_name* can draw *char*."""
+    key = (font_name, char)
+    if key not in _GLYPH_CACHE:
+        try:
+            face = pdfmetrics.getFont(font_name).face
+            _GLYPH_CACHE[key] = ord(char) in getattr(face, "charToGlyph", {})
+        except Exception:  # core fonts have no face mapping; safe() already handles them
+            _GLYPH_CACHE[key] = True
+    return _GLYPH_CACHE[key]
+
+
 def safe(text: str, unicode_ok: bool) -> str:
     """Core PDF fonts cannot draw characters outside Windows-1252, so they become '?' instead of broken boxes."""
     text = (text or "").replace("\r", "")
@@ -223,25 +253,46 @@ def _reader(path: Path) -> ImageReader | None:
         return None
 
 
+def _checked_size(path: Path) -> tuple[int, int] | None:
+    """(width, height) if the whole image decodes, else None.
+
+    JPEGs are decoded at 1/8 scale: the full stream is still read (so damage is still caught)
+    at a fraction of the time and memory of a full decode.
+    """
+    try:
+        with Image.open(path) as image:
+            size = image.size
+            if image.format == "JPEG":
+                image.draft("RGB", (max(1, size[0] // 8), max(1, size[1] // 8)))
+            image.load()
+        return size if size[0] > 0 and size[1] > 0 else None
+    except Exception:  # unreadable image: the page is drawn without it rather than failing the whole book
+        return None
+
+
 def draw_image_fit(c, path: Path | None, x: float, y: float, w: float, h: float) -> bool:
-    """Draw an image as large as possible inside the box without cropping, centred."""
-    reader = _reader(path) if path else None
-    if reader is None:
+    """Draw an image as large as possible inside the box without cropping, centred.
+
+    The file path (not an ImageReader) is handed to reportlab: with a reader, reportlab decodes
+    the whole image to raw RGB just to compute a cache key, even though JPEGs are then embedded
+    unchanged. That doubled the time per poster and held ~26 MB of pixels per A4 poster.
+    """
+    size = _checked_size(path) if path else None
+    if size is None:
         return False
-    iw, ih = reader.getSize()
-    if iw <= 0 or ih <= 0:
-        return False
+    iw, ih = size
     scale = min(w / iw, h / ih)
     dw, dh = iw * scale, ih * scale
-    c.drawImage(reader, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, mask="auto")
+    c.drawImage(str(path), x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, mask="auto")
     return True
 
 
 def draw_image_cover(c, path: Path | None, w: float, h: float) -> bool:
-    reader = _reader(path) if path else None
-    if reader is None:
+    size = _checked_size(path) if path else None
+    if size is None:
         return False
-    iw, ih = reader.getSize()
+    iw, ih = size
+    reader = str(path)
     scale = max(w / iw, h / ih)
     dw, dh = iw * scale, ih * scale
     c.saveState()
@@ -337,10 +388,29 @@ class _Renderer:
         self.buffer = io.BytesIO()
         self._logo_readers: dict[Path, ImageReader | None] = {}  # header logos repeat on every page: decode once per book
         self.c = None  # set in render()
+        # Problems that did not stop the book but that the user must know about before printing.
+        self.warnings: list[str] = []
+        self._font_warning_given = False
 
     # -- small utilities
     def s(self, text: str) -> str:
-        return safe(text, self.uni)
+        result = safe(text, self.uni)
+        if not self._font_warning_given:
+            if result != (text or "").replace("\r", ""):
+                self._warn_font("appear as '?' because no Unicode font is available on the server", text)
+            elif self.uni:
+                missing = sorted({ch for ch in (text or "") if ord(ch) > 0x7F and not ch.isspace() and not _has_glyph(self.regular, ch)})
+                if missing:
+                    self._warn_font("are not covered by the book font and print as empty boxes", "".join(missing[:8]))
+        return result
+
+    def _warn_font(self, problem: str, sample: str) -> None:
+        self._font_warning_given = True
+        shown = "".join(ch for ch in sample if ord(ch) > 0x7F)[:8]
+        self.warnings.append(
+            f"Some characters ({shown}) {problem}. The bundled DejaVu fonts cover Latin, Greek and Cyrillic "
+            "text but not scripts such as Devanagari or Chinese. Check those titles and names before printing."
+        )
 
     def ss(self, text: str) -> str:
         return safe(text, self.sans_uni)
@@ -626,6 +696,11 @@ class _Renderer:
             c.setFont(self.sans_regular, 10)
             c.setFillColor(MUTED)
             c.drawCentredString(PAGE_W / 2, (y_top + y_bottom) / 2, "Poster image unavailable")
+            name = (page.poster.title or "Untitled poster") if page.poster else "A poster"
+            self.warnings.append(
+                f"“{name}”: the poster image could not be read, so its page says “Poster image unavailable”. "
+                "Replace the image and generate the book again."
+            )
             c.setFillColor(INK)
 
     def info_page(self, page: Page) -> None:
@@ -738,3 +813,10 @@ class _Renderer:
 def render_poster_book(data: BookData, options: Options | None = None) -> tuple[bytes, int]:
     """Return (pdf_bytes, page_count)."""
     return _Renderer(data, options or Options()).render()
+
+
+def render_poster_book_with_warnings(data: BookData, options: Options | None = None) -> tuple[bytes, int, list[str]]:
+    """Return (pdf_bytes, page_count, warnings): same PDF as render_poster_book, plus problems to show the user."""
+    renderer = _Renderer(data, options or Options())
+    pdf, count = renderer.render()
+    return pdf, count, renderer.warnings

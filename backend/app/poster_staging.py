@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from PIL import Image
+
 from app.poster_import import MAX_CSV_BYTES, bad_filename
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -66,6 +68,23 @@ def inspect_image(path: Path) -> tuple[str, int, int]:
                     return "jpg", width, height
                 source.seek(length - 2, 1)
     raise StagingError("not a readable PNG or JPEG image")
+
+
+def image_decodes(path: Path, ext: str, width: int, height: int) -> bool:
+    """Decode the whole image once, so a file with a valid header but damaged data is refused.
+
+    Only the header was checked before, and a damaged poster then printed as a blank
+    "Poster image unavailable" page. JPEGs are decoded at reduced scale (the whole stream is
+    still read, so truncation is caught) to keep memory and time low.
+    """
+    try:
+        with Image.open(path) as image:
+            if ext == "jpg":
+                image.draft("RGB", (max(1, width // 8), max(1, height // 8)))
+            image.load()
+        return True
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
 
 
 def _write_json_atomic(path: Path, data: dict) -> None:
@@ -179,6 +198,8 @@ class PosterStaging:
                 )
             if width * height > MAX_PIXELS:
                 raise StagingError(f"'{name}' has too many pixels")
+            if not image_decodes(temporary, ext, width, height):
+                raise StagingError(f"'{name}' is damaged or incomplete and cannot be printed; export it again")
             staged = f"{len(images)}-{uuid.uuid4().hex[:8]}.{ext}"
             os.replace(temporary, directory / staged)
         except BaseException:

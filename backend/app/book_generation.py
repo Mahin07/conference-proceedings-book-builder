@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import tempfile
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -30,11 +31,12 @@ from app.config import get_settings
 from app.dependencies import CurrentMembership, DbSession, current_membership, require_roles
 from app.formatting_templates import _record as _template_record
 from app.front_matter import _record as _front_record
+from app.front_matter import legacy_sample_sections
 from app.front_matter_storage import FrontMatterAssetStorage
 from app.models import AuditEvent, Document, GeneratedBook, Role, User
 from app.papers import _require_conference
 from app.paper_storage import PaperStorage
-from app.poster_book_pdf import BookData, Options, PosterRow, render_poster_book
+from app.poster_book_pdf import BookData, Options, PosterRow, render_poster_book_with_warnings
 from app.research_book_pdf import PaperRow, ResearchOptions, render_research_book
 from app.poster_imports import _staging
 from app.poster_staging import StagingError
@@ -45,6 +47,16 @@ router = APIRouter(tags=["downloads"])
 OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER))]
 AnyMembership = Annotated[CurrentMembership, Depends(current_membership)]
 BOOK_TYPES = {"poster", "research-paper"}
+_generation_slots: threading.BoundedSemaphore | None = None
+_slots_guard = threading.Lock()
+
+
+def _slots() -> threading.BoundedSemaphore:
+    global _generation_slots
+    with _slots_guard:
+        if _generation_slots is None:
+            _generation_slots = threading.BoundedSemaphore(get_settings().generate_max_concurrent)
+        return _generation_slots
 
 
 class GenerateRequest(BaseModel):
@@ -242,9 +254,16 @@ def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, 
         logos=logos,
     )
     warnings: list[str] = []
+    slots = _slots()
+    if not slots.acquire(timeout=settings.generate_wait_seconds):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Another book is being generated right now. Try again in a minute.",
+            headers={"Retry-After": "30"},
+        )
     try:
         if book_type == "poster":
-            pdf, page_count = render_poster_book(
+            pdf, page_count, warnings = render_poster_book_with_warnings(
                 data, Options(include_front_matter=payload.include_front_matter, include_covers=payload.include_covers)
             )
         else:
@@ -260,7 +279,17 @@ def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, 
     except Exception as exc:  # the renderer reads user-supplied files, so any failure is reported plainly
         logger.exception("%s PDF generation failed for conference %s", book_type, conference_id)
         raise HTTPException(status_code=500, detail="The PDF could not be generated. No file was saved.") from exc
+    finally:
+        slots.release()
 
+    if payload.include_front_matter:
+        sample_sections = legacy_sample_sections(meta, front)
+        if sample_sections:
+            warnings.insert(
+                0,
+                "The front matter still contains the sample text that older versions filled in automatically "
+                f"({', '.join(sample_sections)}). Review and correct it under Front matter before printing.",
+            )
     count = len(posters) or len(papers)
     row = GeneratedBook(
         university_id=university_id,

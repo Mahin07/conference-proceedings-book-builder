@@ -19,3 +19,4 @@ backend/var/
 *.tsbuildinfo
 frontend/.next/
 coverage/
+!.env.production.example

@@ -31,6 +31,8 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Self-contained server bundle for the production image (Dockerfile.prod); no effect on `next dev`.
+  output: "standalone",
   async headers() {
     return [
       {

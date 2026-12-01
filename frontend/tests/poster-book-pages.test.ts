@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPages, chunkText, toRoman } from "../lib/poster-book-pages";
+import { buildPages, chunkText, MAX_PREFACE_PAGES, toRoman } from "../lib/poster-book-pages";
 import { frontMatter, posters } from "./fixtures";
 
 const kinds = (list: ReturnType<typeof buildPages>) => list.map((page) => page.k);
@@ -14,7 +14,8 @@ describe("toRoman and chunkText", () => {
     const parts = chunkText(Array.from({ length: 10 }, () => "x".repeat(60)).join("\n"), 150);
     expect(parts.length).toBeGreaterThan(1);
     expect(parts.every((part) => part.length <= 150)).toBe(true);
-    expect(chunkText(Array.from({ length: 40 }, () => "y".repeat(80)).join("\n"), 100).length).toBe(8);
+    // Each 80-character paragraph fills a chunk, so 100 paragraphs are capped at MAX_PREFACE_PAGES (60).
+    expect(chunkText(Array.from({ length: 100 }, () => "y".repeat(80)).join("\n"), 100).length).toBe(MAX_PREFACE_PAGES);
   });
 });
 

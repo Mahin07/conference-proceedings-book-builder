@@ -610,7 +610,7 @@ const TAB_ITEMS = [
   "Backup & Export",
 ] as const;
 
-/** Prototype app bar + book tabs. Tabs without a built screen render identically but are not links. */
+/** App bar + book tabs. Tabs with a screen are links; the rest are shown as visibly unavailable. */
 function PreviewChrome({
   conferenceId,
   bookType,
@@ -628,10 +628,13 @@ function PreviewChrome({
   const base = `${conf}/books/${encodeURIComponent(bookType)}`;
   const hrefs: Record<string, string | null> = {
     Book: base,
+    // "Structure" is the book workspace, where papers are arranged and pages checked.
+    Structure: `${base}/workspace`,
     Formatting: `${base}/formatting-template`,
     "Front matter": `${base}/front-matter`,
     "Research papers": `${base}/papers`,
     Preview: `${base}/preview`,
+    Generate: `${base}/generate`,
     History: `${base}/history`,
   };
   return (
@@ -661,8 +664,9 @@ function PreviewChrome({
           const on = item === "Preview";
           if (!href) {
             return (
-              <span key={item} className={styles.tabSoon} aria-disabled="true" title={`${item} is not built yet`}>
+              <span key={item} className={styles.tabSoon} aria-disabled="true" title={`${item}: not available yet`}>
                 {item}
+                <span className={styles.visuallyHidden}> (not available yet)</span>
               </span>
             );
           }

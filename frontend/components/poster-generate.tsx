@@ -502,8 +502,8 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
   return (
     <div className={styles.wrap}>
       <p className={styles.lede}>
-        Produce a print-ready PDF of {conference.title}: the cover, front matter and every poster, laid out on A4 pages with your saved formatting. The PDF is made by
-        your browser from the saved data.
+        Produce a print-ready PDF of {conference.title}: the cover, front matter and every poster, laid out on A4 pages with your saved formatting. Use{" "}
+        <b>Create PDF</b> to build and store it on the server (recommended), or the steps further down to print it from your browser.
       </p>
 
       {notes.map((note) => (

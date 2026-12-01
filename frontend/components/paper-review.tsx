@@ -611,6 +611,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                   </div>
                   <textarea
                     aria-invalid={Boolean(errors.title)}
+                    aria-label="Paper title"
                     className={`${styles.titleInput}${errors.title ? ` ${styles.invalid}` : ""}`}
                     maxLength={500}
                     onChange={(event) => setField("title", event.target.value)}

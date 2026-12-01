@@ -110,13 +110,16 @@ def test_front_matter_get_default(client: TestClient, db: Session) -> None:
     data = res.json()
 
     assert data["meta"]["name"] == "International Conference on Computing and Information Technology"
-    assert data["meta"]["yearEd"] == "2026, first edition"
+    assert data["meta"]["yearEd"] == "2026"
     assert data["meta"]["venue"] == "Pune, India"
     assert data["fm"]["cover"]["title"] == "International Conference on Computing and Information Technology"
     assert data["fm"]["cover"]["year"] == "2026"
     assert data["fm"]["cover"]["org"] == "Global Institute of Technology"
     assert data["fm"]["title"]["pre"] == "Proceedings of the"
-    assert "Organizing Committee" in data["fm"]["org"]["text"] or "# Patron" in data["fm"]["org"]["text"]
+    # Nothing is invented: committee and preface start empty until the editors fill them in.
+    assert data["fm"]["org"]["text"] == ""
+    assert data["fm"]["tpc"]["text"] == ""
+    assert data["fm"]["preface"]["text"] == ""
     assert "Contents" in data["fm"]["toc"]["heading"]
 
 
@@ -248,3 +251,19 @@ def _real_png() -> bytes:
     output = BytesIO()
     Image.new("RGB", (40, 30), (200, 120, 40)).save(output, format="PNG")
     return output.getvalue()
+
+
+def test_new_book_front_matter_invents_nothing(client: TestClient, db: Session) -> None:
+    """A conference with no source details gets empty fields, never sample people or places."""
+    token = register_university(client, "plain")
+    conference = create_conference(db, university_id=university_id_for(client, token), external_id="plain-1", title="Plain Conference")
+    for book_type in ("research-paper", "poster"):
+        res = client.get(f"/conferences/{conference.id}/front-matter?book_type={book_type}", headers=auth_headers(token))
+        assert res.status_code == 200
+        data = res.json()
+        assert data["meta"]["publisher"] == data["meta"]["venue"] == data["meta"]["date"] == ""
+        assert data["fm"]["cover"] == {"title": "Plain Conference", "year": "2026", "org": ""}
+        assert data["fm"]["title"]["by"] == data["fm"]["title"]["org"] == ""
+        assert data["fm"]["org"]["text"] == data["fm"]["tpc"]["text"] == data["fm"]["preface"]["text"] == ""
+        for invented in ("Pune", "Global Institute", "Deshpande", "first edition", "Computer Engineering"):
+            assert invented not in res.text

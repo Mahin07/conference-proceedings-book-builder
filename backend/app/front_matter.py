@@ -36,46 +36,28 @@ OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER)
 VALID_BOOK_TYPES = {"research-paper", "poster"}
 VALID_SECTIONS = {"cover", "title", "committee", "preface"}
 
-DEFAULT_PREF_1 = (
-    "Computing now sits underneath almost every discipline represented in this volume, "
-    "from grid operation and clinical imaging to the study of regional languages. "
-    "The papers collected here were chosen because they do more than apply a method: "
-    "each states clearly what was measured, on what data, and what remains unsolved."
+# Earlier versions seeded every new book with invented sample text (a fictional institute in
+# Pune, named committee members and a sample preface). New books now start from the
+# conference's own data only. These fragments identify that sample text in books created
+# before the change, so book generation can warn instead of silently printing it.
+LEGACY_SAMPLE_MARKERS = (
+    "Computing now sits underneath almost every discipline represented in this volume",
+    "We are grateful to the authors for working within a strict one-page format",
+    "Prof. Leena Deshpande",
+    "Dr. Alvaro Mendes",
 )
 
-DEFAULT_PREF_2 = (
-    "We are grateful to the authors for working within a strict one-page format, "
-    "and to the reviewers who read every submission twice. We thank the Department "
-    "of Computer Engineering and the Global Institute of Technology for hosting the conference in Pune."
-)
 
-DEFAULT_ORG_TEXT = (
-    "# Patron\n"
-    "Prof. Leena Deshpande | Director, Global Institute of Technology\n"
-    "# Conference Chairs\n"
-    "Prof. Anil Joshi | Computer Engineering\n"
-    "Dr. Sunita Rao | Information Technology\n"
-    "# Programme Chairs\n"
-    "Dr. Marcus Feld | Atlantic Technical University\n"
-    "Dr. Priya Raman | Western Institute of Science\n"
-    "Dr. Kiran Bhosale | Global Institute of Technology\n"
-    "Dr. Hana Okafor | Meridian University"
-)
-
-DEFAULT_TPC_TEXT = (
-    "Dr. Alvaro Mendes\n"
-    "Dr. Nandini Hegde\n"
-    "Prof. Samuel Ortiz\n"
-    "Dr. Ritu Banerjee\n"
-    "Dr. Jonas Lindqvist\n"
-    "Prof. Ayesha Khan\n"
-    "Dr. Vikram Sethi\n"
-    "Dr. Elena Petrova\n"
-    "Prof. Mohan Pillai\n"
-    "Dr. Sara Haddad\n"
-    "Dr. Tarun Gupta\n"
-    "Prof. Grace Mbeki"
-)
+def legacy_sample_sections(meta: dict, content: dict) -> list[str]:
+    """Names of front-matter sections that still contain the old sample text."""
+    found: list[str] = []
+    for name, value in (("book details", meta), ("cover", content.get("cover")), ("title page", content.get("title")),
+                        ("organizing committee", content.get("org")), ("programme committee", content.get("tpc")),
+                        ("preface", content.get("preface"))):
+        text = repr(value)
+        if any(marker in text for marker in LEGACY_SAMPLE_MARKERS):
+            found.append(name)
+    return found
 
 
 def _require_conference(db: Session, conference_id: str, university_id: str) -> Conference:
@@ -105,27 +87,24 @@ def _source_value(source_payload: dict, *keys: str) -> str | None:
 
 
 def _default_front_matter(conference: Conference) -> FrontMatterResponse:
+    """Initial front matter for a new book, built only from the conference record.
+
+    Anything the conference record does not provide is left empty for the editors to fill
+    in; nothing is invented. Empty committee and preface sections are left out of the book.
+    """
     source_payload = conference.source_payload if isinstance(conference.source_payload, dict) else {}
-    org = _source_value(source_payload, "organization", "organization_name", "institution", "institution_name", "org") or "Global Institute of Technology"
-    venue = _source_value(source_payload, "location", "venue") or "Pune, India"
-    date_val = _source_value(source_payload, "dates", "date_range", "conference_dates") or f"November {conference.year}"
+    org = _source_value(source_payload, "organization", "organization_name", "institution", "institution_name", "org") or ""
+    venue = _source_value(source_payload, "location", "venue") or ""
+    date_val = _source_value(source_payload, "dates", "date_range", "conference_dates") or ""
 
     meta = FrontMatterMetadata(
         name=conference.title,
-        yearEd=f"{conference.year}, first edition",
+        yearEd=str(conference.year),
         isbn="",
-        publisher=f"Department of Computer Engineering, {org}",
+        publisher=org,
         venue=venue,
         date=date_val,
         editors="",
-    )
-
-    preface_text = (
-        f"{DEFAULT_PREF_1}\n\n"
-        f"This volume gathers papers presented at the {conference.title}. "
-        "Every contribution appears as a single standardized page so that readers can compare "
-        "work across areas at a glance, and so that the proceedings stay a book that can be "
-        f"read from front to back.\n\n{DEFAULT_PREF_2}\n\nThe Editors\nPune, November {conference.year}"
     )
 
     fm = FrontMatterContent(
@@ -138,12 +117,12 @@ def _default_front_matter(conference: Conference) -> FrontMatterResponse:
             pre="Proceedings of the",
             title=conference.title,
             year=str(conference.year),
-            by="Edited by the Programme Committee",
-            org=f"Department of Computer Engineering\n{org}, Pune, India",
+            by="",
+            org="\n".join(part for part in (org, venue) if part),
         ),
-        org=FrontMatterText(text=DEFAULT_ORG_TEXT),
-        tpc=FrontMatterText(text=DEFAULT_TPC_TEXT),
-        preface=FrontMatterText(text=preface_text),
+        org=FrontMatterText(text=""),
+        tpc=FrontMatterText(text=""),
+        preface=FrontMatterText(text=""),
         toc=FrontMatterToc(heading="Contents", ovr={}),
     )
 

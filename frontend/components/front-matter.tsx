@@ -992,7 +992,7 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     <div className={styles.cb}>
                       <div className={styles.cy}>{fm.cover.year || conference.year}</div>
                       <div className={styles.co}>
-                        {fm.cover.org || conference.organization || "Global Institute of Technology"}
+                        {fm.cover.org || conference.organization || ""}
                       </div>
                     </div>
                   </div>

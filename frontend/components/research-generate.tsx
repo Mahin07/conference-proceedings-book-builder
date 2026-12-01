@@ -22,7 +22,7 @@ function formatSize(bytes: number): string {
 
 /** Creates the Research Paper Book PDF on the server and lists the saved files. */
 export function ResearchGenerate({ conference, conferenceId }: { conference: Conference; conferenceId: string }) {
-  const { canEdit } = useUniversityIdentity();
+  const { canEdit, canDelete } = useUniversityIdentity();
   const [book, setBook] = useState<BookPreview | null>(null);
   const [downloads, setDownloads] = useState<GeneratedDownload[]>([]);
   const [loading, setLoading] = useState(true);
@@ -241,7 +241,7 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
                   <button className={styles.btn} disabled={Boolean(busy)} onClick={() => void save(item)} type="button">
                     {busy === item.id ? "Working…" : "Download"}
                   </button>
-                  {canEdit && (
+                  {canDelete && (
                     <button className={styles.btn} disabled={Boolean(busy)} onClick={() => void remove(item)} type="button">
                       Delete
                     </button>

@@ -250,7 +250,7 @@ function formatSize(bytes: number): string {
 }
 
 export function PosterGenerate({ conference, conferenceId }: { conference: Conference; conferenceId: string }) {
-  const { canEdit } = useUniversityIdentity();
+  const { canEdit, canDelete } = useUniversityIdentity();
   const [downloads, setDownloads] = useState<GeneratedDownload[]>([]);
   const [serverBusy, setServerBusy] = useState<"" | "generate" | string>("");
   const [serverMessage, setServerMessage] = useState<{ text: string; tone: "ok" | "error"; notes?: string[] } | null>(null);
@@ -610,7 +610,7 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
                   <button className={styles.btn} disabled={Boolean(serverBusy)} onClick={() => void saveFile(item)} type="button">
                     {serverBusy === item.id ? "Working…" : "Download"}
                   </button>
-                  {canEdit && (
+                  {canDelete && (
                     <button className={styles.btn} disabled={Boolean(serverBusy)} onClick={() => void removeFile(item)} type="button">
                       Delete
                     </button>

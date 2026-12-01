@@ -41,7 +41,7 @@ function metadataFor(paper: ResearchPaper) {
 
 export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
   const [papers, setPapers] = useState<ResearchPaper[]>([]);
-  const { canEdit } = useUniversityIdentity();
+  const { canEdit, canDelete } = useUniversityIdentity();
   const [pending, setPending] = useState<PendingUpload[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -441,6 +441,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                 onDragStart={() => onDragStartItem(paper.id)}
                 onDrop={() => onDropItem(paper.id)}
                 canEdit={canEdit}
+                canDelete={canDelete}
                 conferenceId={conferenceId}
               />
             ))}
@@ -737,6 +738,7 @@ type PaperRecordProps = {
   onDragStart: () => void;
   onDrop: () => void;
   canEdit: boolean;
+  canDelete: boolean;
 };
 
 function PaperRecord({
@@ -753,6 +755,7 @@ function PaperRecord({
   onDragStart,
   onDrop,
   canEdit,
+  canDelete,
 }: PaperRecordProps) {
   const metadata = metadataFor(paper);
   const authors = metadata?.authors.length ? metadata.authors.join(", ") : "Authors not yet extracted";
@@ -812,7 +815,7 @@ function PaperRecord({
               {!isLast && <button onClick={onMoveDown} type="button">Move down</button>}
               <button onClick={onReplace} type="button">Replace</button>
               <button onClick={onInsert} type="button">Insert after</button>
-              <button onClick={onRemove} type="button">Delete</button>
+              {canDelete && <button onClick={onRemove} type="button">Delete</button>}
             </>
           )}
         </div>

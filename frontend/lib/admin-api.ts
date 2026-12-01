@@ -678,3 +678,59 @@ export type ConferenceHistory = { events: HistoryEvent[]; downloads: { id: strin
 export function getConferenceHistory(conferenceId: string, bookType: string, token: string): Promise<ConferenceHistory> {
   return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/history?book_type=${encodeURIComponent(bookType)}`, {}, token);
 }
+
+// ---------------------------------------------------------------- staff management (owners)
+
+export type StaffRole = "owner" | "editor" | "viewer";
+
+export type StaffMember = {
+  user_id: string;
+  email: string;
+  role: StaffRole;
+  active: boolean;
+  joined_at: string | null;
+  is_you: boolean;
+};
+
+export type StaffInvitation = {
+  id: string;
+  email: string;
+  role: StaffRole;
+  invited_by: string | null;
+  created_at: string | null;
+  expires_at: string;
+};
+
+export type StaffOverview = { members: StaffMember[]; invitations: StaffInvitation[] };
+
+export type CreatedInvitation = { invitation: StaffInvitation; invite_url: string; email_queued: boolean };
+
+export type InvitationInfo = { university: string; email: string; role: StaffRole; account_exists: boolean; expires_at: string };
+
+export function listStaff(token: string): Promise<StaffOverview> {
+  return apiRequest<StaffOverview>("/staff", {}, token);
+}
+
+export function inviteStaff(email: string, role: StaffRole, token: string): Promise<CreatedInvitation> {
+  return apiRequest<CreatedInvitation>("/staff/invitations", { method: "POST", body: JSON.stringify({ email, role }) }, token);
+}
+
+export function revokeStaffInvitation(invitationId: string, token: string): Promise<void> {
+  return apiRequest<void>(`/staff/invitations/${encodeURIComponent(invitationId)}`, { method: "DELETE" }, token);
+}
+
+export function changeStaffRole(userId: string, role: StaffRole, token: string): Promise<{ user_id: string; role: StaffRole }> {
+  return apiRequest(`/staff/members/${encodeURIComponent(userId)}`, { method: "PATCH", body: JSON.stringify({ role }) }, token);
+}
+
+export function removeStaffMember(userId: string, token: string): Promise<void> {
+  return apiRequest<void>(`/staff/members/${encodeURIComponent(userId)}`, { method: "DELETE" }, token);
+}
+
+export function inspectInvitation(invitationToken: string): Promise<InvitationInfo> {
+  return apiRequest<InvitationInfo>("/invitations/inspect", { method: "POST", body: JSON.stringify({ token: invitationToken }) });
+}
+
+export function acceptInvitation(invitationToken: string, password: string): Promise<{ access_token: string }> {
+  return apiRequest("/invitations/accept", { method: "POST", body: JSON.stringify({ token: invitationToken, password }) });
+}

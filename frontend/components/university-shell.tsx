@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiRequest, MeResponse, revokeSession, UNIVERSITY_SESSION_KEY } from "../lib/admin-api";
-import { isUniversityRole, roleLabel } from "../lib/roles";
+import { canManageStaff, isUniversityRole, roleLabel } from "../lib/roles";
 import { UniversityIdentityProvider } from "../lib/university-identity";
 import { Breadcrumbs } from "./breadcrumbs";
 import { JumpMenu } from "./jump-menu";
@@ -13,6 +13,7 @@ const links = [
   { href: "/university", label: "Conferences", match: (path: string) => path === "/university" || (path.startsWith("/university/conferences/") && path !== "/university/conferences") },
   { href: "/university/conferences", label: "Records", match: (path: string) => path === "/university/conferences" },
 ];
+const staffLink = { href: "/university/staff", label: "Staff", match: (path: string) => path === "/university/staff" };
 
 export default function UniversityShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -112,7 +113,7 @@ export default function UniversityShell({ children }: { children: React.ReactNod
             ConferenceBookManager
           </Link>
           <nav aria-label="University workspace" className="university-nav">
-            {links.map((link) => (
+            {(canManageStaff(user.role) ? [...links, staffLink] : links).map((link) => (
               <Link
                 aria-current={link.match(pathname) ? "page" : undefined}
                 className="university-nav-link"
@@ -146,9 +147,9 @@ export default function UniversityShell({ children }: { children: React.ReactNod
         </header>
       )}
       {!isResearchPaperPreview && !pathname.startsWith("/university/login") && !pathname.startsWith("/university/register") && <Breadcrumbs />}
-      {user.role !== "owner" && (
+      {user.role === "viewer" && (
         <div className="university-readonly-banner" role="status">
-          {roleLabel(user.role)} access: you can view conference books, but only university owners can make changes.
+          Viewer access: you can view conference books and download PDFs, but owners and editors make changes.
         </div>
       )}
       <main

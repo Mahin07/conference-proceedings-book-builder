@@ -7,12 +7,22 @@ export function isUniversityRole(value: string | null | undefined): value is Uni
 }
 
 /**
- * The backend grants every university member read access, but only OWNERs may change data
- * (uploads, front matter, formatting, deletes). The UI mirrors that so non-owners see a clear
- * read-only workspace instead of controls that would fail with 403. The server remains the
- * authority; this is a usability layer only.
+ * Mirrors the server's permission matrix (backend/app/permissions.py) so people only see
+ * controls they may use. The server remains the authority; this is a usability layer only.
+ *
+ * - Viewer: read and download.
+ * - Editor: also upload, review, edit, reorder and generate.
+ * - Owner: also delete papers, posters and saved PDFs, and manage staff.
  */
 export function canEditBooks(role: string | null | undefined): boolean {
+  return role === "owner" || role === "editor";
+}
+
+export function canDeleteContent(role: string | null | undefined): boolean {
+  return role === "owner";
+}
+
+export function canManageStaff(role: string | null | undefined): boolean {
   return role === "owner";
 }
 

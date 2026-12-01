@@ -30,7 +30,7 @@ type Busy = "" | "images" | "csv" | "commit" | "discard" | "delete" | "clear" | 
 type Toast = { text: string; tone: "ok" | "error" } | null;
 
 export function PosterWorkspace({ conference, conferenceId }: Props) {
-  const { canEdit } = useUniversityIdentity();
+  const { canEdit, canDelete } = useUniversityIdentity();
   const [posters, setPosters] = useState<Poster[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -422,16 +422,20 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
         </div>
 
         {!canEdit ? (
-          <p className={styles.hint}>Your role is read-only. Only the university owner can import posters.</p>
+          <p className={styles.hint}>Your role is read-only. Owners and editors import posters.</p>
         ) : hasPosters ? (
           <div className={styles.paused}>
             <p className={styles.hint}>
               {conference.title} already has {posters.length} poster{posters.length === 1 ? "" : "s"}. Import is paused: it never adds to, replaces or
               deletes existing posters by itself.
             </p>
-            <button className={`${styles.button} ${styles.quiet}`} disabled={Boolean(busy)} onClick={() => setConfirmClear(true)} type="button">
-              Clear all posters to re-import
-            </button>
+            {canDelete ? (
+              <button className={`${styles.button} ${styles.quiet}`} disabled={Boolean(busy)} onClick={() => setConfirmClear(true)} type="button">
+                Clear all posters to re-import
+              </button>
+            ) : (
+              <p className={styles.hint}>Only a university owner can clear posters.</p>
+            )}
           </div>
         ) : (
           <>
@@ -715,9 +719,11 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
                           <button className={styles.textBtn} disabled={Boolean(busy)} onClick={() => openEdit(poster)} type="button">
                             Edit
                           </button>
-                          <button className={styles.textBtn} disabled={Boolean(busy)} onClick={() => setDeleteTarget(poster)} type="button">
-                            Delete
-                          </button>
+                          {canDelete && (
+                            <button className={styles.textBtn} disabled={Boolean(busy)} onClick={() => setDeleteTarget(poster)} type="button">
+                              Delete
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>

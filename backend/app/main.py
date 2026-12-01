@@ -105,7 +105,7 @@ async def validation_error_response(
     for error in errors:
         error.pop("input", None)
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={"detail": jsonable_encoder(errors)},
     )
 

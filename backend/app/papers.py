@@ -109,7 +109,7 @@ def upload_paper(
     try:
         stored = storage.store(file.file, file.filename)
     except PaperUploadError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     except OSError as exc:
         logger.exception("Could not store uploaded research paper")
         raise HTTPException(
@@ -205,7 +205,7 @@ def replace_paper(
     try:
         stored = storage.store(file.file, file.filename)
     except PaperUploadError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     except OSError as exc:
         logger.exception("Could not store replacement research paper")
         raise HTTPException(
@@ -302,7 +302,7 @@ def save_paper_order(
     by_id = {paper.id: paper for paper in papers}
     if len(payload.paper_ids) != len(by_id) or set(payload.paper_ids) != set(by_id):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Order must contain every paper in this book exactly once.",
         )
 

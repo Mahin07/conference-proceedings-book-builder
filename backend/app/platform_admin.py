@@ -272,7 +272,7 @@ def update_conference(
     source_external_id = changes.get("source_external_id", conference.source_external_id)
     if (source_system is None) != (source_external_id is None):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Source system and external ID must be provided together",
         )
 

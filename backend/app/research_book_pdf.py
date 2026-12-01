@@ -236,14 +236,20 @@ class _ResearchRenderer(_Renderer):
         return PdfReader(io.BytesIO(buffer.getvalue())).pages[0]
 
     @staticmethod
-    def _fit(src: PageObject) -> PageObject:
+    def _fit(writer: PdfWriter, src: PageObject) -> PageObject:
+        """Append a blank A4 page to *writer* and draw *src* scaled to fit inside it.
+
+        The blank page is created through the writer (not as a free-standing PageObject):
+        merging into a page that is not attached to a writer is deprecated in pypdf 6 and
+        removed in pypdf 7.
+        """
         src.transfer_rotation_to_content()
         box = src.mediabox
         w, h = float(box.width), float(box.height)
         scale = min(PAGE_W / w, PAGE_H / h)
         dx = (PAGE_W - w * scale) / 2 - float(box.left) * scale
         dy = (PAGE_H - h * scale) / 2 - float(box.bottom) * scale
-        page = PageObject.create_blank_page(width=PAGE_W, height=PAGE_H)
+        page = writer.add_blank_page(width=PAGE_W, height=PAGE_H)
         page.merge_transformed_page(src, Transformation().scale(scale, scale).translate(dx, dy))
         return page
 
@@ -285,10 +291,9 @@ class _ResearchRenderer(_Renderer):
                 writer.add_page(drawn.pages[cursor])
                 cursor += 1
             else:
-                fitted = self._fit(self.readers[item.paper].pages[item.pdf_page])
+                fitted = self._fit(writer, self.readers[item.paper].pages[item.pdf_page])
                 if self.opts.stamp_page_numbers:
                     fitted.merge_page(self._stamp(item, sheet))
-                writer.add_page(fitted)
         names = {"cover": "Front cover", "title": "Title page", "committee": "Committee", "preface": "Preface", "contents": "Contents", "back": "Back cover"}
         seen: set[str] = set()
         papers_parent = None

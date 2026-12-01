@@ -97,6 +97,20 @@ app.include_router(auth_sessions_router)
 app.include_router(book_generation_router)
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Baseline hardening for every API response (JSON and file downloads alike)."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if not request.url.path.startswith(("/docs", "/redoc")):  # the development-only API docs need scripts
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+    # Responses carry tenant data and tokens: never store them in shared or browser caches.
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error_response(
     _: Request, exc: RequestValidationError

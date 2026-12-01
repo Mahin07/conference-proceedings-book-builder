@@ -36,3 +36,20 @@ def test_production_settings_rejects_development_jwt_secret() -> None:
 def test_production_settings_rejects_short_jwt_secret() -> None:
     with pytest.raises(ValueError, match="at least 32 characters"):
         Settings(app_environment="production", jwt_secret="too-short")
+
+
+def test_api_responses_carry_security_headers(client) -> None:
+    response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["cache-control"] == "no-store"
+    assert "default-src 'none'" in response.headers["content-security-policy"]
+
+
+def test_cors_preflight_still_works_with_security_headers(client) -> None:
+    response = client.options(
+        "/conferences",
+        headers={"Origin": "http://localhost:3001", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization"},
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3001"

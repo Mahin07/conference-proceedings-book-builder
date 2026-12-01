@@ -204,12 +204,9 @@ export default function UniversityDashboardPage() {
                       Choose a book <span aria-hidden="true">→</span>
                     </Link>
                   </div>
-                  <Link
-                    aria-label={`Open conference: ${conference.title}`}
-                    className="university-book-cover-link"
-                    href={booksUrl}
-                  >
-                    <div aria-hidden="true" className={`university-book-cover cover university-book-cover-${index % 3}`}>
+                  <Link className="university-book-cover-link" href={booksUrl}>
+                    {/* The cover's own text names the link, so speech and voice control match what is shown. */}
+                    <div className={`university-book-cover cover university-book-cover-${index % 3}`}>
                       <span className="university-book-cover-kicker">Proceedings</span>
                       <span className="university-book-cover-title">{conference.title}</span>
                       <span className="university-book-cover-footer">

@@ -3180,14 +3180,30 @@ tbody tr:last-child td {
 }
 
 .research-paper-thumb {
+  position: relative;
   width: 76px;
   min-height: 108px;
   padding: 0;
   border: 1px solid #deded9;
   background: white;
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-  cursor: pointer;
   text-align: left;
+}
+
+.research-paper-thumb-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.research-paper-thumb-hit:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .research-paper-page-preview {
@@ -3210,7 +3226,7 @@ tbody tr:last-child td {
   gap: 4px;
   padding-bottom: 4px;
   border-bottom: 1px solid #deded9;
-  color: #777;
+  color: #666;
   font-size: 4px;
 }
 
@@ -3261,7 +3277,7 @@ tbody tr:last-child td {
   position: absolute;
   right: 7px;
   bottom: 5px;
-  color: #777;
+  color: #666;
   font-size: 5px;
 }
 

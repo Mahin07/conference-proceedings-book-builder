@@ -15,6 +15,7 @@ import {
   uploadResearchPaper,
 } from "../lib/admin-api";
 import type { Conference, ResearchPaper } from "../lib/admin-api";
+import { useModalFocus } from "../lib/use-modal-focus";
 import { useUniversityIdentity } from "../lib/university-identity";
 
 type PendingUpload = {
@@ -93,6 +94,8 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
   useEffect(() => {
     void loadPapers();
   }, [loadPapers]);
+
+  useModalFocus(Boolean(uploadOpen || previewPaper || deletePaper || replacePaper || insertAfterPaper));
 
   useEffect(() => {
     if (!uploadOpen && !previewPaper && !deletePaper && !replacePaper && !insertAfterPaper) return;
@@ -826,11 +829,13 @@ function PaperRecord({
         <div><span className="research-paper-label">Page</span><b>{String(number).padStart(2, "0")}</b></div>
         <div><span className="research-paper-label">Status</span><b>{paper.processing_status.replace("_", " ")}</b></div>
       </div>
-      <button aria-label={`Preview page ${number}`} className="research-paper-thumb" onClick={onPreview} type="button">
+      {/* The miniature page is a picture; the transparent button over it is what assistive tech sees. */}
+      <div className="research-paper-thumb">
         <span aria-hidden="true">
           <PaperPagePreview paper={paper} />
         </span>
-      </button>
+        <button aria-label={`Preview page ${number}`} className="research-paper-thumb-hit" onClick={onPreview} type="button" />
+      </div>
 
       {paper.extraction_error && (
         <p className={`research-paper-extraction-note${paper.extraction_status === "failed" ? " is-error" : ""}`} role="status">

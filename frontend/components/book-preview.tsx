@@ -224,7 +224,8 @@ function PdfPageCanvas({
         <>
           <canvas
             ref={canvas}
-            aria-label={`Original PDF page ${page.pdfPage} of ${page.pdfPageCount}`}
+            role="img"
+            aria-label={`Original PDF page ${page.pdfPage} of ${page.pdfPageCount}${page.paper?.original_filename ? ` from ${page.paper.original_filename}` : ""}`}
           />
           {loading && <span className={styles.pdfLoading}>Loading original paper…</span>}
         </>

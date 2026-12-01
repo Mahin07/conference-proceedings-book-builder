@@ -22,6 +22,7 @@ import type { Conference, Poster, PosterImportState } from "../lib/admin-api";
 import { useUniversityIdentity } from "../lib/university-identity";
 import { buildPosterChanges, CSV_TEMPLATE, departmentsOf, filterPosters, kb, moveId, PAGE_SIZE, readToken } from "../lib/poster-helpers";
 import type { EditForm, SortKey } from "../lib/poster-helpers";
+import { useModalFocus } from "../lib/use-modal-focus";
 import { Thumb } from "./poster-thumb";
 import styles from "./poster-workspace.module.css";
 
@@ -152,6 +153,7 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
   );
 
   const dialogOpen = Boolean(previewPoster || deleteTarget || confirmClear || editTarget);
+  useModalFocus(dialogOpen);
   useEffect(() => {
     if (!dialogOpen) return;
     const onKey = (event: KeyboardEvent) => {

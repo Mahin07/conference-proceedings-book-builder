@@ -6,12 +6,13 @@ import {
   deleteDownload,
   downloadGeneratedFile,
   errorMessage,
-  generateBook,
   getBookPreview,
   listDownloads,
   SESSION_KEY,
 } from "../lib/admin-api";
-import type { BookPreview, Conference, GeneratedDownload } from "../lib/admin-api";
+import type { BookPreview, Conference, GeneratedDownload, GenerationJob } from "../lib/admin-api";
+import { useGenerationJob } from "../lib/use-generation-job";
+import { GenerationProgress } from "./generation-progress";
 import { useUniversityIdentity } from "../lib/university-identity";
 import styles from "./poster-generate.module.css";
 
@@ -65,25 +66,29 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
     };
   }, [conferenceId, reload, refresh]);
 
-  const create = async () => {
-    const token = window.sessionStorage.getItem(SESSION_KEY);
-    if (!token || busy) return;
-    setBusy("generate");
+  const onFinished = useCallback(
+    (finished: GenerationJob) => {
+      if (finished.status === "succeeded" && finished.download) {
+        setMessage({
+          text: `PDF created: ${finished.download.page_count} pages, ${formatSize(finished.download.size_bytes)}.`,
+          tone: "ok",
+          notes: finished.warnings,
+        });
+      } else if (finished.status === "failed") {
+        setMessage({ text: finished.error || "The PDF could not be generated. No file was saved.", tone: "error" });
+      } else if (finished.status === "cancelled") {
+        setMessage({ text: "Generation was cancelled. No file was saved.", tone: "ok" });
+      }
+      void refresh();
+    },
+    [refresh],
+  );
+  const generation = useGenerationJob(conferenceId, "research-paper", onFinished);
+
+  const create = () => {
+    if (busy || generation.active) return;
     setMessage(null);
-    try {
-      const created = await generateBook(
-        conferenceId,
-        "research-paper",
-        { include_front_matter: includeFront, include_covers: includeCovers, stamp_page_numbers: stamp },
-        token,
-      );
-      setMessage({ text: `PDF created: ${created.page_count} pages, ${formatSize(created.size_bytes)}.`, tone: "ok", notes: created.warnings ?? [] });
-      await refresh();
-    } catch (failure) {
-      setMessage({ text: errorMessage(failure), tone: "error" });
-    } finally {
-      setBusy("");
-    }
+    void generation.start({ include_front_matter: includeFront, include_covers: includeCovers, stamp_page_numbers: stamp });
   };
 
   const save = async (item: GeneratedDownload) => {
@@ -175,13 +180,26 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
             <p className={styles.hint}>The file is stored on the server, recorded in History, and available to everyone in your university. The newest 10 files are kept.</p>
           </div>
           {canEdit ? (
-            <button className={`${styles.btn} ${styles.primary}`} disabled={Boolean(busy)} onClick={() => void create()} type="button">
-              {busy === "generate" ? "Creating PDF…" : "Create PDF"}
+            <button
+              className={`${styles.btn} ${styles.primary}`}
+              disabled={Boolean(busy) || generation.starting || generation.active}
+              onClick={create}
+              type="button"
+            >
+              {generation.starting ? "Starting…" : generation.active ? "Creating PDF…" : "Create PDF"}
             </button>
           ) : (
-            <span className={styles.hint}>Only the university owner can create a PDF.</span>
+            <span className={styles.hint}>Your role can view and download PDFs; owners and editors create them.</span>
           )}
         </div>
+        {generation.job && generation.active && (
+          <GenerationProgress canCancel={canEdit} job={generation.job} onCancel={() => void generation.cancel()} />
+        )}
+        {generation.error && (
+          <div className={styles.errorBox} role="alert">
+            <p style={{ margin: 0 }}>{generation.error}</p>
+          </div>
+        )}
         <div className={styles.serverOptions}>
           <label className={styles.toggle}>
             <input checked={includeFront} onChange={(event) => setIncludeFront(event.target.checked)} type="checkbox" />

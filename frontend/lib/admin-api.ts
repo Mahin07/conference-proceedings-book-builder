@@ -98,6 +98,46 @@ export const generateBook = (conferenceId: string, bookType: "poster" | "researc
     token,
   );
 
+export type GenerationJob = {
+  id: string;
+  conference_id: string;
+  book_type: "poster" | "research-paper" | string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  progress: { done: number; total: number; percent: number };
+  cancel_requested: boolean;
+  attempts: number;
+  worker: string | null;
+  error: string | null;
+  warnings: string[];
+  options: Partial<GenerateOptions>;
+  download: GeneratedDownload | null;
+  created_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export const ACTIVE_JOB_STATUSES = ["queued", "running"] as const;
+
+export const startGenerationJob = (conferenceId: string, bookType: string, options: GenerateOptions, token: string) =>
+  apiRequest<GenerationJob>(
+    `${conferencePath(conferenceId)}/books/${encodeURIComponent(bookType)}/generation-jobs`,
+    { method: "POST", body: JSON.stringify(options) },
+    token,
+  );
+
+export const listGenerationJobs = (conferenceId: string, bookType: string, token: string, limit = 1) =>
+  apiRequest<GenerationJob[]>(
+    `${conferencePath(conferenceId)}/generation-jobs?book_type=${encodeURIComponent(bookType)}&limit=${limit}`,
+    {},
+    token,
+  );
+
+export const getGenerationJob = (conferenceId: string, jobId: string, token: string) =>
+  apiRequest<GenerationJob>(`${conferencePath(conferenceId)}/generation-jobs/${encodeURIComponent(jobId)}`, {}, token);
+
+export const cancelGenerationJob = (conferenceId: string, jobId: string, token: string) =>
+  apiRequest<GenerationJob>(`${conferencePath(conferenceId)}/generation-jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" }, token);
+
 export const generatePosterBook = (conferenceId: string, options: GenerateOptions, token: string) => generateBook(conferenceId, "poster", options, token);
 
 export const listDownloads = (conferenceId: string, token: string, bookType = "poster") =>
@@ -123,6 +163,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly fields?: Record<string, string>,
+    /** The parsed error body, for callers that need structured details (e.g. a 409 with the existing job). */
+    readonly payload?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -226,7 +268,7 @@ export async function apiRequest<T>(
         if (Object.keys(fields).length > 0) message = "Check the highlighted fields.";
       }
     }
-    throw new ApiError(message, response.status, fields);
+    throw new ApiError(message, response.status, fields, payload);
   }
 
   if (responseType === "blob") return (await response.blob()) as T;

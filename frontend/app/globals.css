@@ -4511,3 +4511,60 @@ tbody tr:last-child td {
   color: var(--gray-7);
   text-underline-offset: 3px;
 }
+
+/* ---- Background PDF generation progress ---- */
+.generation-progress {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid #d8d8d4;
+  background: #fafaf8;
+  font-size: 13px;
+}
+
+.generation-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.generation-progress-bar {
+  height: 8px;
+  overflow: hidden;
+  background: #e4e4e0;
+}
+
+.generation-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: #111;
+  transition: width .4s ease;
+}
+
+.generation-progress-cancel {
+  padding: 6px 12px;
+  border: 1px solid #111;
+  background: transparent;
+  color: #111;
+  cursor: pointer;
+  font: inherit;
+}
+
+.generation-progress-cancel:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.generation-progress-note {
+  margin: 8px 0 0;
+  color: #575755;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .generation-progress-bar > span {
+    transition: none;
+  }
+}

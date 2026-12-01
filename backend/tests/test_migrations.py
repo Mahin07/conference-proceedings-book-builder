@@ -460,3 +460,68 @@ def test_status_migration_downgrade_refuses_to_discard_inactive_state(
     with pytest.raises(RuntimeError, match="Cannot downgrade"):
         command.downgrade(config, "0002_platform_admin_manual_conferences")
     get_settings.cache_clear()
+
+
+# --------------------------------------------------------------------------------------------
+# PostgreSQL migration test (opt-in).
+#
+# SQLite ignores VARCHAR lengths, which is how the 38-character revision ID of 0002 slipped past
+# the suite above (CBM-002). This test runs the real migrations on PostgreSQL. It is skipped
+# unless CBM_TEST_POSTGRES_URL points at a DISPOSABLE database, and it refuses anything that is
+# not on this machine, not named like a test database, or not empty.
+# --------------------------------------------------------------------------------------------
+import os  # noqa: E402
+
+from sqlalchemy.engine import make_url  # noqa: E402
+
+POSTGRES_TEST_URL = os.environ.get("CBM_TEST_POSTGRES_URL", "")
+
+
+def _guarded_postgres_url() -> str:
+    url = make_url(POSTGRES_TEST_URL)
+    if url.get_backend_name() != "postgresql":
+        pytest.fail("CBM_TEST_POSTGRES_URL must be a PostgreSQL URL")
+    if url.host not in {"localhost", "127.0.0.1", "::1"}:
+        pytest.fail("Refusing to run migration tests against a non-local PostgreSQL server")
+    if "test" not in (url.database or "").lower():
+        pytest.fail("Refusing to run: the database name must contain 'test' to show it is disposable")
+    engine = create_engine(POSTGRES_TEST_URL)
+    try:
+        existing = set(inspect(engine).get_table_names()) - {"alembic_version"}  # left behind by downgrade base
+    finally:
+        engine.dispose()
+    if existing:
+        pytest.fail(f"Refusing to run: the test database is not empty ({len(existing)} tables)")
+    return POSTGRES_TEST_URL
+
+
+@pytest.mark.skipif(not POSTGRES_TEST_URL, reason="set CBM_TEST_POSTGRES_URL to a disposable local PostgreSQL database")
+def test_postgres_upgrade_check_and_downgrade_round_trip(monkeypatch: pytest.MonkeyPatch) -> None:
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    database_url = _guarded_postgres_url()
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    get_settings.cache_clear()
+    config = _alembic_config()
+    engine = create_engine(database_url)
+    try:
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            length = connection.execute(
+                text(
+                    "SELECT character_maximum_length FROM information_schema.columns "
+                    "WHERE table_name = 'alembic_version' AND column_name = 'version_num'"
+                )
+            ).scalar()
+            assert length is not None and length >= 64
+            head = ScriptDirectory.from_config(config).get_current_head()
+            assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar() == head
+            # The migrated schema must match the models exactly.
+            assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        command.upgrade(config, "head")  # idempotent
+        command.downgrade(config, "base")
+        assert set(inspect(engine).get_table_names()) <= {"alembic_version"}
+    finally:
+        engine.dispose()
+        get_settings.cache_clear()

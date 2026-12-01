@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    Index,
     false,
     func,
     true,
@@ -33,7 +34,9 @@ class University(Base):
     __tablename__ = "universities"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True, index=True)
+    # Matches migration 0001: a unique constraint plus a separate (non-unique) lookup index.
+    __table_args__ = (Index("ix_universities_slug", "slug"),)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
@@ -44,7 +47,8 @@ class University(Base):
 class User(Base):
     __tablename__ = "users"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True, index=True)
+    __table_args__ = (Index("ix_users_email", "email"),)  # see University.slug
+    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Raised to sign a user out of every device: older tokens carry the old number.
@@ -65,7 +69,7 @@ class GeneratedBook(Base):
     conference_id: Mapped[str] = mapped_column(ForeignKey("conferences.id", ondelete="CASCADE"), nullable=False, index=True)
     book_type: Mapped[str] = mapped_column(String(30), nullable=False)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
-    storage_key: Mapped[str] = mapped_column(String(1024), nullable=False, unique=True)
+    storage_key: Mapped[str] = mapped_column(String(1024), nullable=False, unique=True, index=True)  # unique index, as in 0011
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     page_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     options_json: Mapped[dict | None] = mapped_column(JSON)
@@ -237,8 +241,9 @@ class FormattingTemplateRecord(Base):
     conference_id: Mapped[str] = mapped_column(ForeignKey("conferences.id", ondelete="CASCADE"), nullable=False, index=True)
     book_id: Mapped[str] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True)
     settings_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    updated_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    # No ON DELETE CASCADE (matches migration 0006): removing a user must never delete a book template.
+    created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    updated_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

@@ -1214,6 +1214,15 @@
 }
 
 @media (max-width: 900px) {
+  /* Let the breadcrumb and the save controls wrap instead of pushing Save off-screen on phones. */
+  .topBreadcrumb {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+  .saveGroup {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
   .fm {
     grid-template-columns: 1fr;
     height: auto;

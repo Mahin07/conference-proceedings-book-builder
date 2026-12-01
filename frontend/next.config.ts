@@ -23,6 +23,8 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`,
   "worker-src 'self' blob:",
+  // The paper review screen shows the original uploaded PDF in a frame from a blob: URL.
+  "frame-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

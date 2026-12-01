@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     Index,
     false,
@@ -356,3 +357,18 @@ class UniversityRegistrationRequest(Base):
         ForeignKey("universities.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ConferenceSyncRun(Base):
+    """One preview-approved synchronisation from the external conference source (for history/monitoring)."""
+
+    __tablename__ = "conference_sync_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_system: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # succeeded | failed
+    counts: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    error: Mapped[str | None] = mapped_column(Text)
+    actor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+

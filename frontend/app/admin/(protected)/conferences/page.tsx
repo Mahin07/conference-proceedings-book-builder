@@ -9,6 +9,7 @@ import {
   University,
 } from "../../../../lib/admin-api";
 import StatusPill from "../../../../components/status-pill";
+import { ConferenceSourcePanel } from "../../../../components/conference-source-panel";
 
 type ConferenceFields = {
   university_id: string;
@@ -213,6 +214,8 @@ export default function ConferencesPage() {
       </div>
 
       {error && <div className="error-panel" role="alert">{error}</div>}
+
+      <ConferenceSourcePanel onSynced={() => void loadRecords()} />
 
       <section className="filter-bar" aria-label="Conference filters">
         <label className="field-label filter-field" htmlFor="university-filter">

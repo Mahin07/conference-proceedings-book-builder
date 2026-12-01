@@ -4628,3 +4628,75 @@ tbody tr:last-child td {
     display: none;
   }
 }
+
+/* Conference source (platform admin) */
+.source-text {
+  margin: 10px 0 0;
+}
+
+.source-preview {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--gray-2);
+}
+
+.source-preview:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.source-preview h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.source-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.source-counts div {
+  padding: 10px;
+  border: 1px solid var(--gray-2);
+  background: var(--white);
+}
+
+.source-counts dt {
+  color: var(--gray-7);
+  font-size: 11px;
+}
+
+.source-counts dd {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.source-warning {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 13px;
+}
+
+.source-preview details {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.source-preview summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.source-preview ul {
+  max-height: 240px;
+  margin: 8px 0;
+  padding-left: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+

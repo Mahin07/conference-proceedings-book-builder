@@ -38,6 +38,17 @@ class Settings(BaseSettings):
     password_reset_token_minutes: int = Field(default=30, gt=0)
     password_reset_max_requests: int = Field(default=5, ge=1)
     password_reset_window_seconds: int = Field(default=60 * 60, gt=0)
+    # External conference source (read-only). Leave the URL empty to manage conferences by hand only.
+    # The query is written by the operator against their own schema and must return the columns
+    # external_id, title, year and university_key (aliases), plus optionally is_active; any other
+    # columns are kept as source details. See docs/CONFERENCE_SOURCE.md.
+    conference_source_url: str = ""
+    conference_source_query: str = ""
+    conference_source_system: str = Field(default="conference-db", min_length=1, max_length=100)
+    # Optional JSON object mapping the source's university_key values to university slugs here.
+    conference_source_university_map: str = ""
+    conference_source_timeout_seconds: int = Field(default=30, ge=1, le=600)
+    conference_source_max_rows: int = Field(default=20000, ge=1)
     # Staff invitations
     invitation_days: int = Field(default=7, ge=1, le=60)
     # Outgoing email (leave smtp_host empty to disable)

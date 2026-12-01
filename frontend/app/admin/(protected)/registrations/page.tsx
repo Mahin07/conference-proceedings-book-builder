@@ -148,7 +148,7 @@ export default function RegistrationsPage() {
                           <input
                             aria-label={`Slug override for ${item.university_name}`}
                             onChange={(event) => setSlugOverrides((old) => ({ ...old, [item.id]: event.target.value }))}
-                            pattern="[a-z0-9-]{2,100}"
+                            pattern="[a-z0-9\-]{2,100}"
                             placeholder="slug (optional)"
                             value={slugOverrides[item.id] ?? ""}
                           />

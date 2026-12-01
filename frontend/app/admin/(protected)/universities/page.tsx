@@ -220,7 +220,7 @@ export default function UniversitiesPage() {
                 id="university-slug"
                 maxLength={100}
                 onChange={(event) => setFields({ ...fields, slug: event.target.value })}
-                pattern="[a-z0-9-]{2,100}"
+                pattern="[a-z0-9\-]{2,100}"
                 required
                 value={fields.slug}
               />

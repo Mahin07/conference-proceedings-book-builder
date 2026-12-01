@@ -404,3 +404,20 @@ def test_delete_removes_only_the_owned_paper_and_file(
     assert response.status_code == 204
     assert db.get(Document, paper_id) is None
     assert not stored_file.exists()
+
+
+def test_finalize_requires_review_and_editing_reopens(client: TestClient, db: Session, paper_storage_dir: Path) -> None:
+    token, conference_id = _seed_conference(client, db, "paper-final")
+    headers = auth_headers(token)
+    uploaded = client.post(
+        f"/conferences/{conference_id}/papers", headers=headers,
+        files={"file": ("a.pdf", _pdf_bytes("Final Paper"), PDF_TYPE)},
+    ).json()
+    base = f"/conferences/{conference_id}/papers/{uploaded['id']}"
+    early = client.post(f"{base}/finalize", headers=headers)
+    assert early.status_code == 409
+    review = {"title": "Final Paper", "authors": ["Ada"], "author_emails": [], "author_affiliations": [], "affiliations": [], "abstract": "", "keywords": []}
+    assert client.patch(base, headers=headers, json=review).json()["processing_status"] == "reviewed"
+    finalized = client.post(f"{base}/finalize", headers=headers)
+    assert finalized.status_code == 200 and finalized.json()["processing_status"] == "finalized"
+    assert client.patch(base, headers=headers, json=review).json()["processing_status"] == "reviewed"

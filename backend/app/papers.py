@@ -414,6 +414,38 @@ def save_reviewed_metadata(
 
 
 @router.post(
+    "/conferences/{conference_id}/papers/{paper_id}/finalize",
+    response_model=PaperResponse,
+)
+def finalize_paper(
+    conference_id: str,
+    paper_id: str,
+    db: DbSession,
+    current: OwnerMembership,
+) -> PaperResponse:
+    """Mark a reviewed paper as final. Saving its details again (PATCH) reopens it as 'reviewed'."""
+    _require_conference(db, conference_id, current.membership.university_id)
+    paper = _require_paper(db, paper_id, conference_id, current.membership.university_id)
+    if paper.reviewed_metadata is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Save the reviewed paper details before finalizing.",
+        )
+    paper.processing_status = "finalized"
+    try:
+        db.commit()
+        db.refresh(paper)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Could not finalize paper")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The paper could not be finalized. Try again.",
+        ) from exc
+    return PaperResponse.model_validate(paper)
+
+
+@router.post(
     "/conferences/{conference_id}/papers/{paper_id}/process",
     response_model=PaperResponse,
 )

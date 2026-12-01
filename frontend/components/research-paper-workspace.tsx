@@ -362,6 +362,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
           >
             <option value="">All statuses</option>
             <option value="reviewed">Reviewed</option>
+            <option value="finalized">Finalized</option>
             <option value="needs_review">Needs review</option>
             <option value="uploaded">Uploaded</option>
             <option value="failed">Failed</option>

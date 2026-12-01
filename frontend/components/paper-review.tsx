@@ -14,6 +14,7 @@ import {
   listResearchPapers,
   processUploadedPaper,
   retryPaperExtraction,
+  finalizeResearchPaper,
   savePaperReview,
   SESSION_KEY,
 } from "../lib/admin-api";
@@ -195,17 +196,20 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
     [conferenceId],
   );
   const extractedComplete = Boolean(paper?.extracted_metadata) || paper?.extraction_status === "complete";
-  const isReviewed = Boolean(paper?.reviewed_metadata) || paper?.processing_status === "reviewed";
+  const isFinalized = paper?.processing_status === "finalized";
+  const isReviewed = Boolean(paper?.reviewed_metadata) || paper?.processing_status === "reviewed" || isFinalized;
+  const [finalizing, setFinalizing] = useState(false);
 
-  const save = async () => {
+  /** Saves the review; resolves to whether it was saved. */
+  const save = async (): Promise<boolean> => {
     const token = window.sessionStorage.getItem(SESSION_KEY);
     if (!token) {
       setError("Your university session is unavailable. Sign in again to continue.");
-      return;
+      return false;
     }
     if (!review.title.trim()) {
       setErrors((current) => ({ ...current, title: "Paper title cannot be blank." }));
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -234,9 +238,11 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
       setSaved(true);
       setNotice("Changes saved. The original upload is unchanged.");
       window.setTimeout(() => setNotice(""), 3200);
+      return true;
     } catch (requestError: unknown) {
       setError(errorMessage(requestError));
       setErrors(fieldErrors(requestError));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -348,13 +354,31 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
     router.push(paperUrl);
   };
 
-  const dismissFinalizationNotice = () => {
+  const finalize = async () => {
     const invalidEmail = review.author_emails.some((email) => email && !EMAIL_PATTERN.test(email));
     if (invalidEmail) {
       setError("Fix the author email before finalizing.");
       return;
     }
-    setError("Paper finalization is not available in the current backend. Save changes to retain reviewed metadata.");
+    const token = window.sessionStorage.getItem(SESSION_KEY);
+    if (!token) {
+      setError("Your university session is unavailable. Sign in again to continue.");
+      return;
+    }
+    // Unsaved edits (or a paper never reviewed) are saved first, so what is finalized is what is shown.
+    if ((isDirty || !paper?.reviewed_metadata) && !(await save())) return;
+    setFinalizing(true);
+    setError("");
+    try {
+      const updated = await finalizeResearchPaper(conferenceId, paperId, token);
+      setPaper(updated);
+      setNotice("Paper finalized. Editing it again reopens it for review.");
+      window.setTimeout(() => setNotice(""), 3200);
+    } catch (requestError: unknown) {
+      setError(errorMessage(requestError));
+    } finally {
+      setFinalizing(false);
+    }
   };
 
   const setStyle = (key: keyof PaperStyle, value: number) => {
@@ -444,7 +468,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
             <li className={stageClass(true, false)}>Uploaded<small>{new Intl.DateTimeFormat(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(paper.created_at))}</small></li>
             <li className={stageClass(extractedComplete, paper.processing_status === "processing")}>Extracted<small>{paper.extraction_status ?? "Automatic"}</small></li>
             <li aria-current={!isReviewed ? "step" : undefined} className={stageClass(isReviewed, !isReviewed)}>Edited<small>{isReviewed ? "Saved" : "You are here"}</small></li>
-            <li>Finalized</li>
+            <li className={stageClass(isFinalized, false)}>Finalized{isFinalized && <small>Done</small>}</li>
             <li>Included in book</li>
           </ol>
           {orderError && <p className={styles.orderNote} role="status">Paper order is unavailable: {orderError}</p>}
@@ -487,8 +511,13 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
             Back to papers
           </button>
           {canEdit && (
-            <button className={`${styles.button} ${styles.quiet}`} onClick={dismissFinalizationNotice} type="button">
-              Mark as finalized
+            <button
+              className={`${styles.button} ${styles.quiet}`}
+              disabled={finalizing || saving || (isFinalized && !isDirty)}
+              onClick={() => void finalize()}
+              type="button"
+            >
+              {finalizing ? "Finalizing…" : isFinalized && !isDirty ? "Finalized" : "Mark as finalized"}
             </button>
           )}
         </div>

@@ -50,6 +50,8 @@ function paperStatus(paper: ResearchPaper): string {
   switch (paper.processing_status) {
     case "reviewed":
       return "Reviewed";
+    case "finalized":
+      return "Finalized";
     case "needs_review":
       return "Needs review";
     case "processing":
@@ -115,7 +117,7 @@ export function BookWorkspace({ conference }: Props) {
   };
 
   const visiblePapers = papers.slice(0, 3);
-  const reviewedCount = papers.filter((paper) => paper.processing_status === "reviewed").length;
+  const reviewedCount = papers.filter((paper) => paper.processing_status === "reviewed" || paper.processing_status === "finalized").length;
   const needsReviewCount = papers.filter(
     (paper) => paper.processing_status === "needs_review",
   ).length;

@@ -48,7 +48,7 @@ export type ResearchPaper = {
   original_filename: string;
   content_type: string;
   file_size: number;
-  processing_status: "processing" | "needs_review" | "reviewed" | "failed" | string;
+  processing_status: "processing" | "needs_review" | "reviewed" | "finalized" | "failed" | string;
   extraction_status: "complete" | "no_text" | "failed" | string | null;
   extraction_error: string | null;
   extracted_metadata: PaperMetadata | null;
@@ -346,6 +346,11 @@ export function savePaperReview(
     { method: "PATCH", body: JSON.stringify(review) },
     token,
   );
+}
+
+/** Marks a reviewed paper as final. Saving its details again reopens it for review. */
+export function finalizeResearchPaper(conferenceId: string, paperId: string, token: string): Promise<ResearchPaper> {
+  return apiRequest(`${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/finalize`, { method: "POST" }, token);
 }
 
 export function retryPaperExtraction(

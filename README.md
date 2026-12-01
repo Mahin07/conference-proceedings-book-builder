@@ -17,14 +17,21 @@ by the application.
 - Paper upload, extraction, review, ordering and server-side PDF generation.
 - Poster staging, import, editing, ordering and server-side PDF generation.
 - Formatting templates, front matter, preview, history and generated-PDF downloads.
+- PDF books are built by a background job queue (progress, cancel, retry, duplicate prevention,
+  crash recovery) in the database; no extra infrastructure.
+- Staff management: owners invite editors and viewers (email or copyable one-time link), change
+  roles and remove access; permissions follow the matrix in `backend/app/permissions.py`.
+- Read-only conference sync from an institution database with preview and "Sync now"
+  ([docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md)); manual conference creation still works.
+- Browser sessions in httpOnly cookies with CSRF protection; bearer tokens for API clients.
+- JSON logs with request IDs, readiness checks, error tracking and webhook alerts.
 - PostgreSQL schema managed through Alembic migrations.
-- Docker Compose local development environment.
-- Automated backend and frontend test suites.
+- Docker Compose for development and for production with HTTPS ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- Automated tests: backend, frontend, API and browser end-to-end, one command (`scripts/test-all.sh`) and CI.
 
-The external conference-source adapter contract is prepared, but a real institution adapter
-cannot be implemented safely until the university database schema and read-only credentials are
-provided. Platform Admin conference records remain available for local and controlled
-administration.
+The conference sync is implemented and tested against a stand-in database. Connecting the real
+institution database needs its read-only connection details and a query mapping its columns,
+which have not been provided yet.
 
 ## Repository layout
 
@@ -38,6 +45,12 @@ backend/
     security.py           Password hashing and JWT issue/verify
     dependencies.py       Authentication and role dependencies
     conference_source.py  ConferenceSourceAdapter integration contract
+    conference_sync.py    Read-only SQL conference source: preview and sync
+    generation_jobs.py    Background PDF generation queue and worker
+    permissions.py        Owner / editor / viewer permission matrix
+    staff.py              Staff invitations, roles and removal
+    session_cookies.py    httpOnly cookie sessions and CSRF checks
+    observability.py      Logging, request IDs, readiness, error tracking, alerts
     main.py               FastAPI application and routes
   alembic/
     env.py                Migration environment (reads DATABASE_URL from settings)
@@ -48,6 +61,11 @@ frontend/
   app/                    Next.js App Router pages and monochrome admin interface
   components/             Shared admin navigation and status components
   lib/                    Backend API contracts and browser request helper
+e2e/                      API and browser end-to-end tests (run against a throwaway stack)
+scripts/                  test-all.sh (whole pipeline), e2e-stack.sh (throwaway Docker stack)
+docs/                     DEPLOYMENT.md, CONFERENCE_SOURCE.md
+deploy/                   Caddyfile, backup.sh, monitor.sh
+.github/workflows/ci.yml  Continuous integration
 docker-compose.yml        Local PostgreSQL + API + web
 .env.example              Development placeholders only
 ```
@@ -117,7 +135,14 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `GENERATE_MAX_CONCURRENT`, `GENERATE_WAIT_SECONDS` | Books generated at the same time per API process (default 1); further requests wait this many seconds, then get 503 "try again". |
 | `PDF_FONT_DIR` | Optional folder with DejaVu fonts. Not needed normally: the fonts are bundled in `backend/app/fonts`. |
 | `LOGIN_*`, `PASSWORD_RESET_*` | Sign-in lockout and password-reset limits (see `.env.example`). |
-| `SMTP_*` | Outgoing email for password-reset links. Without `SMTP_HOST` no email is sent. |
+| `SMTP_*` | Outgoing email for password-reset links and staff invitations. Without `SMTP_HOST` no email is sent (owners can copy invitation links). |
+| `INVITATION_DAYS` | Lifetime of staff invitation links (default 7). |
+| `JOB_WORKER_ENABLED`, `JOB_STALE_SECONDS` | Background PDF worker on/off (default on) and how long a running job may go without a heartbeat before it is treated as interrupted (default 120 s). |
+| `SESSION_COOKIE_SECURE` | Override for the session cookie's Secure flag (default: on in production). |
+| `CONFERENCE_SOURCE_*` | Optional read-only conference database; see [docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md). |
+| `LOG_FORMAT`, `LOG_LEVEL` | `json` (default in production) or `text`; log level (default `INFO`). |
+| `ALERT_WEBHOOK_URL`, `ALERT_THROTTLE_SECONDS` | Optional webhook for operator alerts; the same alert at most once per 900 s by default. |
+| `MIN_FREE_DISK_MB` | Readiness fails when the file storage has less free space (default 500). |
 
 To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
 for the command, then run `python -m app.bootstrap_platform_admin` from `backend`. The command
@@ -226,6 +251,17 @@ python -m pytest tests/test_migrations.py -q
 
 Frontend: `npm test` (Vitest), `npm run typecheck`, `npm run build`.
 
+Everything at once (dependency checks, audits, backend and frontend tests, production build):
+
+```bash
+scripts/test-all.sh           # add --e2e for the API + browser end-to-end tests
+```
+
+`--e2e` runs `scripts/e2e-stack.sh`: it builds the production stack as a separate Compose project
+(`cbm-e2e`), runs `e2e/api_e2e.py` and `e2e/browser_e2e.js` against `https://localhost`, then
+removes that project and its volumes. It never touches another project's data, but it needs
+ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`).
+
 ### Last recorded result (2026-12-01)
 
 ```
@@ -262,13 +298,18 @@ UTF-8 password is SHA-256 digested and base64-encoded, so the value handed to bc
 bytes. This removes bcrypt's 72-byte input truncation, which would otherwise let two different long
 passwords produce the same hash. Plaintext passwords are never stored or logged.
 
-**Tokens.** Login and registration return a short-lived HS256 JWT whose `sub` claim is the user id.
-`security.py` documents that Phase 1 has no revocation list, so a token stays valid until it expires.
+**Sessions.** Sign-in issues a short-lived HS256 JWT (30 minutes). The web app asks for it as an
+httpOnly, `SameSite=Strict` cookie (`Secure` in production), so page scripts never see it; every
+request that changes data must also send the `X-CSRF-Token` header matching the `cbm_csrf` cookie
+(double-submit). API clients can keep using `Authorization: Bearer <token>`. Sign-out revokes the
+token; "sign out everywhere", password resets and removal from a university end all sessions.
 
-**Authorization.** `app/dependencies.py` resolves the bearer token to an active user, then loads that
+**Authorization.** `app/dependencies.py` resolves the session to an active user, then loads that
 user's membership row. Roles are read from the database on every request, so a client cannot assert
 its own role and a role change takes effect immediately. `require_roles(...)` guards owner-only
-routes; the check runs in a FastAPI dependency, never in the frontend.
+routes; the check runs in a FastAPI dependency, never in the frontend. The approved matrix
+(`app/permissions.py`): viewers read and download; editors also upload, review, edit, reorder and
+generate; owners also delete content and manage staff. A university always keeps at least one owner.
 
 **Tenant isolation.** Every protected query constrains rows by the university id taken from the
 authenticated membership — never from a query parameter, path segment or request body. A record
@@ -296,19 +337,11 @@ Source-linked records store the system and identifier they came from, the raw pa
 was last synced, unique per `(university_id, source_system, source_external_id)` so repeat syncs
 can upsert instead of duplicating.
 
-`app/conference_source.py` defines the contract a future integration must implement:
-
-```python
-class ConferenceSourceAdapter(ABC):
-    source_system: str
-
-    @abstractmethod
-    def list_conferences(self, university_external_key: str) -> list[SourceConference]: ...
-```
-
-No concrete adapter ships in this phase. Implementing one requires the university's actual source
-API or database schema **and** its authorization model; neither was provided, so neither was
-guessed at.
+`app/conference_sync.py` reads conferences from an institution database through a read-only
+connection and a SELECT written by the operator (column aliases map their schema, so no table or
+column names are assumed). A platform admin previews the changes and then syncs; conferences are
+never deleted, only deactivated, and manually created ones are never touched. Setup, rules and
+troubleshooting: [docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md).
 
 ## Security notes and known limits
 
@@ -321,11 +354,12 @@ Known limits:
 
 - Rate limits and the generation limit are kept in memory per API process. Run one API process
   (the production image does), or move them to a shared store such as Redis before scaling out.
-- Tokens are kept in the browser's `sessionStorage`; the CSP limits scripts to this site.
+- Error tracking is in-process (recent errors are kept in memory and shown to platform admins);
+  there is no external error service. Alerts go to an optional webhook.
 - Tenant isolation is enforced by the application, not by PostgreSQL row-level security.
 - A user who belongs to more than one university is refused; there is no tenant switcher.
-- `editor` and `viewer` roles exist, but there is no screen or API yet to invite members; owners
-  are created by a Platform Admin or through approved registration.
+- Owners are created by a Platform Admin or through approved registration; owners invite editors
+  and viewers. A person can belong to one university only.
 - `GET /audit-events` returns stored `details` verbatim; never put secrets in audit details.
 
 ## Production deployment
@@ -342,7 +376,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec -it \
 ```
 
 Requirements: Docker, ports 80/443, a DNS name pointing at the server, and RAM for book
-generation (see "Generating the book PDF"). Configure SMTP for password-reset emails.
+generation (see "Generating the book PDF"). Configure SMTP for password-reset and invitation
+emails. The full guide (Windows/Docker Desktop, HTTPS, upgrades, monitoring, troubleshooting) is
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ### Backups and restore
 
@@ -354,8 +390,8 @@ Restore into a fresh stack:
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d db
 docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db \
     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < cbm-db-STAMP.dump
-docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps \
-    -v "$PWD":/backup --entrypoint sh api -c "tar -xzf /backup/cbm-files-STAMP.tar.gz -C /data"
+docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps -T \
+    --entrypoint tar api -xzf - -C /data < cbm-files-STAMP.tar.gz
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 ```
 

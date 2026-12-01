@@ -20,3 +20,7 @@ backend/var/
 frontend/.next/
 coverage/
 !.env.production.example
+
+# End-to-end test output and packages
+e2e/out/
+e2e/node_modules/

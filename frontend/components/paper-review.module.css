@@ -52,7 +52,7 @@
 }
 
 .heading h1 span {
-  color: var(--gray-5);
+  color: var(--gray-7); /* --gray-5 failed WCAG AA contrast on the page background */
   font-size: 18px;
 }
 

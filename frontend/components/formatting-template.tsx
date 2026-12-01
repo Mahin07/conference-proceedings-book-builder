@@ -789,7 +789,7 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
               Next ›
             </button>
           </div>
-          <div className={styles.stage}>
+          <div aria-label="Page preview" className={styles.stage} role="region" tabIndex={0}>
             <div className={styles.pageWrap}>
               <div className={styles.rulerTop} aria-hidden="true">
                 {[0, 50, 100, 150, 200].map((value) => (

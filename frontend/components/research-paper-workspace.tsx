@@ -788,7 +788,7 @@ function PaperRecord({
       }}
     >
       <span
-        aria-label="Drag to reorder"
+        aria-hidden="true"
         className="research-paper-grip"
         style={{ cursor: canEdit ? "grab" : "default" }}
         title="Drag to reorder"
@@ -824,7 +824,9 @@ function PaperRecord({
         <div><span className="research-paper-label">Status</span><b>{paper.processing_status.replace("_", " ")}</b></div>
       </div>
       <button aria-label={`Preview page ${number}`} className="research-paper-thumb" onClick={onPreview} type="button">
-        <PaperPagePreview paper={paper} />
+        <span aria-hidden="true">
+          <PaperPagePreview paper={paper} />
+        </span>
       </button>
 
       {paper.extraction_error && (

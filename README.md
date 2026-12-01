@@ -229,7 +229,7 @@ Frontend: `npm test` (Vitest), `npm run typecheck`, `npm run build`.
 ### Last recorded result (2026-12-01)
 
 ```
-backend:  254 passed, 1 skipped (PostgreSQL test; passes when CBM_TEST_POSTGRES_URL is set)
+backend:  258 passed with CBM_TEST_POSTGRES_URL set (257 passed, 1 skipped without it)
 frontend: 49 passed; typecheck and production build succeed
 ```
 

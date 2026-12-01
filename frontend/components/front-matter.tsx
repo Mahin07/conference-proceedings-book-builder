@@ -962,12 +962,10 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                 <div key={item.k}>
                   {showGroup && <p className={`${styles.lbl} ${styles.glab}`}>{item.g}</p>}
                   <button
-                    aria-selected={isActive}
+                    aria-current={isActive ? "true" : undefined}
                     className={`${styles.fmi} ${isActive ? styles.on : ""}`}
                     data-k={item.k}
                     onClick={() => selectSection(item.k)}
-                    role="tab"
-                    tabIndex={0}
                     type="button"
                   >
                     <span className={styles.pgno}>{item.pg || "—"}</span>

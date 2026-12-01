@@ -209,7 +209,7 @@ export default function UniversityDashboardPage() {
                     className="university-book-cover-link"
                     href={booksUrl}
                   >
-                    <div className={`university-book-cover cover university-book-cover-${index % 3}`}>
+                    <div aria-hidden="true" className={`university-book-cover cover university-book-cover-${index % 3}`}>
                       <span className="university-book-cover-kicker">Proceedings</span>
                       <span className="university-book-cover-title">{conference.title}</span>
                       <span className="university-book-cover-footer">

@@ -3125,7 +3125,8 @@ tbody tr:last-child td {
   display: flex;
   flex-wrap: wrap;
   gap: 20px;
-  opacity: .48;
+  /* Still quieter than on hover, but readable (WCAG AA contrast); was .48. */
+  opacity: .66;
   transition: opacity .2s;
 }
 

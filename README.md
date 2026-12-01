@@ -265,8 +265,9 @@ ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`)
 ### Last recorded result (2026-12-01)
 
 ```
-backend:  258 passed with CBM_TEST_POSTGRES_URL set (257 passed, 1 skipped without it)
-frontend: 49 passed; typecheck and production build succeed
+backend:     301 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
+frontend:    57 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+end-to-end:  API 73/73, browser 75/75 (production Docker stack, scripts/e2e-stack.sh)
 ```
 
 ## API reference

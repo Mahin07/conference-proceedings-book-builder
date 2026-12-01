@@ -1,172 +1,175 @@
 # ConferenceBookManager: Final Project Report
 
-Date: 2026-12-01. Work started from `ConferenceBookManager_0_1_updated_1.zip`; your original files were never modified. All changes are in this project's git history, each with an explanation: run `git log e5faeff..HEAD`. Commit `e5faeff` is a snapshot of your project exactly as received.
+Date: 2026-12-01. Work started from `ConferenceBookManager_0_1_updated_1.zip`; your original files were never modified. Every change is in this project's git history with an explanation: `git log e5faeff..HEAD` (commit `e5faeff` is your project exactly as received). Phase 1 ends at `7d90650`; Phase 2 is `7d90650..HEAD`.
 
-**Short answer:** the application now builds, passes every automated test, runs as a real production deployment (HTTPS, private database, automatic migrations) and survived a full click-through of both book workflows in a real browser. It is **ready for a supervised pilot on one server**. It is **not yet a complete product** for two reasons:
-- Importing conferences from your institution's PostgreSQL database still has to be built, because I don't have that database's design or a read-only login.
-- Inviting extra staff (editor and viewer roles) has no screen yet.
+**Readiness: 8.5 / 10** (was 7 / 10 after Phase 1).
+
+The application is ready for production use on one server. Everything Phase 2 asked for is built and was tested on a real production-mode deployment. The score is not higher for three reasons:
+- the conference sync has not been connected to your real database (I still need its details);
+- nothing was run on Windows or Docker Desktop;
+- there has been no real screen-reader test and no load test.
+
+Section 9 explains the score.
 
 ---
 
-## 1. What I fixed
+## 1. Phase 2: what was built
 
-| # | Problem (audit ID) | What was wrong | Fix |
-|---|---|---|---|
-| 1 | Database setup failed on PostgreSQL (CBM-002) | `alembic upgrade head` crashed at migration 0002 (revision ID too long for Alembic's version column), so `docker compose up` failed on a fresh database | `alembic/env.py` widens the column before migrating. No migration or revision ID changed. Tested on PostgreSQL 16: fresh database, a database stuck at 0001 with data, one already at 0002, a re-run, and a full downgrade/upgrade |
-| 2 | Models disagreed with the database (CBM-010) | Index and constraint shapes differed, and deleting a user would have deleted book templates (cascade) | Models aligned to the real schema; `alembic check` now reports no differences. The cascade was removed in the model, matching the database |
-| 3 | Invented content in real books (CBM-003) | Every new book was pre-filled with a fictional Pune institute, named committee members and a sample preface, which were printed in the PDF | New books start only from the conference's own data; unknown fields start empty. Generation warns if an older book still contains the sample text |
-| 4 | Damaged posters printed silently (CBM-004) | A poster with a valid header but damaged image data was accepted and printed as "Poster image unavailable" with no warning | Every poster is fully checked on upload and damaged ones are rejected with a reason; generation also returns warnings, now shown on the Generate screen |
-| 5 | Non-English text became "?" (CBM-006) | PDF fonts were only found on some Linux machines; the Docker image and Windows had none | DejaVu fonts (free licence) are bundled, so accented, Greek and Cyrillic text prints everywhere. Characters the font can't draw now produce a warning |
-| 6 | Slow, memory-heavy poster books (CBM-005) | Each poster image was decoded twice just to compute a cache key | Fixed (3–4× faster, see section 6). Only one book is built at a time per server process; extra requests get a clear "try again in a minute" |
-| 7 | Vulnerable dependencies | `pip-audit` reported 157 unique advisories in FastAPI/Starlette, PyJWT, python-multipart, pypdf, Pillow and pytest | All upgraded; `pip-audit` and `npm audit` now report 0 |
-| 8 | `npm ci` failed (CBM-009) | `package-lock.json` was out of sync with `package.json` | Lock file repaired (no version changes); `npm ci` works |
-| 9 | Tests polluted your uploads folder | Tests without their own storage wrote into `var/papers` (very likely the source of the 18 unreadable 40-byte PNGs and test DOCX files found in the audit; I left those files untouched) | Every test now uses a private temporary folder; your stored files were byte-for-byte unchanged after every run |
-| 10 | Stale or failing tests (CBM-011) | 3 tests failed because they hadn't been updated after earlier fixes | Updated, and new tests added (section 4) |
-| 11 | Duplicate papers (CBM-013) | Uploading the same file twice gave no warning | Still allowed, but flagged (`duplicate_of` in the API, plus a notice in the workspace) |
-| 12 | Unsafe deletes (CBM-015) | Poster files were deleted before the database save; errors were swallowed; removed committee images left files behind | Files are deleted only after a successful save; failures are logged; replacing a committee image is safe |
-| 13 | Race on first open (CBM-016) | Two people opening a new book at the same moment could cause a server error | Book and settings records are created safely. Tested with 30 simultaneous requests on PostgreSQL: all succeeded, one record each |
-| 14 | Rate limit behind a proxy (CBM-018) | Registration limits would treat every visitor as one person behind a reverse proxy | Uses the same proxy-aware address as sign-in |
-| 15 | Missing security headers (CBM-019) | No Content-Security-Policy or other protective headers | Added to the web app (CSP limited to this site and the API) and to every API response |
-| 16 | Dead tabs and stale text (CBM-017/037) | 5 research preview tabs did nothing; the Generate page described an outdated process | Structure and Generate now link to their screens; the other 3 are visibly marked unavailable; text corrected |
-| 17 | "Mark as finalized" didn't work | The button only showed "not available in the current backend" | Implemented end to end (new owner endpoint; status, filters and counts updated); editing a finalized paper reopens it |
-| 18 | Slug validation ignored by browsers | Chrome rejected the admin form's slug check and skipped it (found by browser testing) | Pattern corrected |
-| 19 | PDF viewer blocked (regression I caused) | My new CSP blocked the original-PDF frame on the paper review screen (caught by browser testing) | Frames from the app's own PDF previews allowed |
-| 20 | Phone layout | The front-matter toolbar pushed Save off-screen at 390px; the e-mail address overlapped the product name | Toolbar wraps; e-mail hidden at phone width |
-| 21 | Accessibility | The paper title and abstract boxes had no accessible names; the front matter section list used invalid ARIA tab roles; some text was too faint | Labelled; ARIA corrected; contrast raised to WCAG AA without changing the design |
-| 22 | No production deployment (CBM-007) | Only development containers (auto-reload, dev server, database exposed) | Production images, `docker-compose.prod.yml` with HTTPS proxy (Caddy), private database, migration step, persistent volumes, backup script |
-| 23 | Outdated README (CBM-012) | Contradicted the code in several places | Rewritten where wrong; documents deployment, backups, settings and tests |
-
-## 2. Features preserved
-
-All 25 pages, 65 original API endpoints, 15 database tables and 11 migrations are kept. One API endpoint was added (paper finalize) and one optional field (`duplicate_of`); nothing was removed or renamed.
-
-The following were re-tested in a real browser after the changes:
-- Sign-in and sign-out, and keyboard-only sign-in.
-- Tenant isolation.
-- Platform admin: universities, conferences, registrations.
-- Public registration and approval.
-- Forgot-password.
-- Paper upload (PDF and Word), duplicate notice, delete, search, reorder, review, finalize.
-- Front matter, formatting template, cover and logo upload.
-- Preview, server PDF generation, download and history.
-- Poster import (images + CSV + validation), thumbnails, filters, edit, reorder.
-- Structure, preflight, poster preview, poster PDF generation, download and delete.
-
-The browser "print to PDF" option on the poster Generate page is still there. Your development setup (`docker-compose.yml`) is unchanged.
-
-## 3. What I improved (beyond bug fixes)
-
-- **Performance:** poster book generation is 3–4× faster with lower peak memory (section 6).
-- **Safety under load:** a per-process limit on simultaneous book generation.
-- **Testing:** an opt-in PostgreSQL migration test (guarded to local, empty, test-named databases), plus a test that fails if the preview's page-count rules drift from the PDF's.
-- **Production readiness:** non-root containers, health checks, `.dockerignore` files, `.env.production.example`, and `deploy/backup.sh` with restore instructions.
-- **PDF robustness:** compatible with the next pypdf major version; rotated, Letter-size and landscape source pages are fitted to A4 correctly.
-
-## 4. Tests I actually executed
-
-| Test | Where |
+| Area | What now exists |
 |---|---|
-| Backend pytest suite | Python 3.12 (same as the Docker image), SQLite plus the PostgreSQL migration test |
-| Frontend Vitest suite, TypeScript check, `next build`, `npm ci` | Node 22 |
-| `pip-audit`, `npm audit` | Dependency vulnerability scans |
-| Migration scenarios on PostgreSQL 16 | Fresh, stuck-at-0001-with-data, stamped-at-0002, re-run, downgrade/upgrade round trip, `alembic check` |
-| Production Docker stack | Built both images, started db + migrate + api + web + Caddy; checked health, HTTPS routing, headers, disabled API docs, private database, non-root user |
-| Browser end-to-end on the production stack | Playwright/Chromium: 53 steps covering admin, registration, both book workflows, uploads and downloads, phone widths, keyboard sign-in and sign-out (listed in section 2) |
-| API end-to-end on the production stack | 72 checks: authentication, lockout, tenant isolation, roles, upload validation, extraction, review, finalize, ordering, templates, preview, generation and download for both books, retention, logout revocation, security headers |
-| Concurrency | 30 simultaneous first-loads of a new book on PostgreSQL |
-| Performance | Poster renderer timed and profiled before and after, with 40 and 200 realistic A4 posters |
-| Accessibility | axe-core (WCAG 2.1 A/AA rules) on 15 main screens, before and after the fixes |
+| **Staff management** | Owners invite editors, viewers or other owners from a new **Staff** page. An invitation is emailed when SMTP is configured, and the owner can always copy a one-time link (shown once, valid 7 days, stored only as a hash). On the same page owners see pending invitations, revoke them, change roles and remove people. Removing someone signs them out on every device at once; their account and work stay. A university always keeps at least one owner. The new person accepts on an `/invitation` page. |
+| **Permissions** | Your approved matrix, enforced on the server (`backend/app/permissions.py`). **Viewer:** read and download. **Editor:** also upload, review, edit, reorder and generate. **Owner:** also delete papers, posters and PDFs, manage staff, and see the audit log. The UI shows only the controls each role can use. All 71 university routes were checked against the matrix. |
+| **Background PDF jobs** | "Create PDF" queues a job instead of holding the request open. You get a live progress bar, Cancel, Retry after failure, and one active job per book (also enforced by the database). Jobs survive page reloads and are picked up by any API process. A job interrupted by a crash is re-queued once, then marked failed. Built on the existing PostgreSQL database: no Redis or other new infrastructure. The old immediate endpoint still works. |
+| **Conference database sync** | A read-only adapter. You configure a connection and one SELECT that maps your columns, so no table or column names are invented. A platform admin clicks **Preview sync**, then **Sync now**; the sync runs only if the source still matches the preview. Conferences are never deleted, only deactivated. Manually created conferences are never touched, and manual creation still works. A sync is refused if the source returns nothing. See `docs/CONFERENCE_SOURCE.md`. |
+| **Security** | Browser sessions moved from `sessionStorage` into httpOnly, SameSite=Strict cookies (Secure in production), with double-submit CSRF protection on every change. Admin and university sessions stay separate. Bearer tokens still work for API clients. New rate limit on invitation-token guessing. |
+| **Monitoring** | JSON logs, with a request ID on every line and in every response. Logs never contain passwords, tokens, cookies, request bodies, query strings or client IPs, and email addresses are masked. Unhandled errors return a generic message with the request ID and are tracked. `/health/ready` checks the database, migrations, storage and job worker. Platform admins get a detailed monitoring endpoint. Optional webhook alerts cover server errors, failed jobs and failed syncs, and `deploy/monitor.sh` provides cron-based outage alerts. |
+| **Test pipeline** | `scripts/test-all.sh` runs everything in one command; `--e2e` adds the end-to-end suites on a throwaway Docker stack. A GitHub Actions workflow runs the same stages. The API and browser end-to-end suites are now part of the project (`e2e/`). |
+| **Deployment docs** | `docs/DEPLOYMENT.md` covers configuration, first start, HTTPS, Windows/Docker Desktop, backups and restore, upgrades, monitoring and troubleshooting. |
+| **Accessibility** | Modal dialogs now take focus, keep Tab inside and return focus when closed. Accessible names match visible text, contrast is fixed, and the PDF preview canvas is labelled as an image. Keyboard checks and axe scans are part of the browser suite. |
 
-## 5. Results
+Compatibility:
+- Nothing was removed.
+- 17 endpoints were added; all 66 existing ones are kept (83 in total).
+- 3 tables were added (18 in total), through migrations 0012–0014, which only add.
+- 2 pages were added (27 in total).
+- The only behaviour change is the approved one: editors gained write access.
 
-| Suite | Before | After |
+## 2. Bugs found and fixed in Phase 2
+
+| Bug | Found by | Fix |
 |---|---|---|
-| Backend tests | 245 passed, 2 failed (247) | **258 passed, 0 failed** |
-| Frontend unit tests | 47 passed, 1 failed (48) | **49 passed, 0 failed** |
-| TypeScript check / production build | pass / pass | **pass / pass** |
-| `npm ci` | **failed** | pass |
-| Known dependency vulnerabilities | 157 unique (Python), 0 (npm) | **0 / 0** |
-| Migrations on PostgreSQL | **failed at 0002** | all 11 pass; schema matches models |
-| Browser end-to-end (production stack) | not possible before (stack couldn't start) | **53 / 53 passed** on the final build (only console error: the deliberate 409 from the duplicate-slug test) |
-| API end-to-end (production stack) | — | **72 / 72** (one check first failed because of a mistake in my test data; re-verified with byte-identical files) |
+| **Backups of uploaded files failed.** `deploy/backup.sh` (Phase 1) couldn't write the file archive into a root-owned backup folder, because the container runs as an unprivileged user. Only the database was backed up. | Backup/restore test on a real stack | The archive is streamed out to the host and checked with `gzip -t`. Restore streams it back. |
+| Upload and other dialogs didn't move keyboard focus into the dialog | Browser keyboard test | Shared focus handling for all modal dialogs |
+| Page thumbnails and cover links had accessible names that didn't match their visible text; thumbnail and ruler text was slightly below the 4.5:1 contrast ratio | axe scan in the browser suite | Fixed in markup and colours (now 5.7:1 and 6.5:1). The thumbnails and rulers were the Phase 1 report's "remaining findings". |
+| The staff table widened the page on phones | Browser test at 375 px | Fixed (and made the shared table container safe) |
+| Sync errors (read-only violation, timeout) were reported as "could not connect" | Live PostgreSQL test | Clear messages for each case |
+| Dates delivered as text ("2026-05-01") were rejected as a year | Sync test | Accepted |
 
-The browser suite took five runs to reach 53/53. The failures in earlier runs were:
-- mistakes in my test script, which I fixed;
-- 3 real app bugs, which are now fixed (items 18–20 in section 1);
-- 1 accessibility gap, now fixed (item 21).
+## 3. Tests run
 
-The accessibility scan (axe-core, WCAG 2.1 A/AA) covered 15 screens:
-- **Before:** violations on 6 screens, including 2 critical (unlabelled fields, invalid tab roles).
-- **After:** no violations on 10 screens and no critical ones anywhere (details in section 7).
+| Suite | Result |
+|---|---|
+| Backend (pytest, SQLite) | **301 passed** (Phase 1 ended at 258). 43 new tests cover staff, jobs, sync, cookies/CSRF, monitoring and the role matrix. |
+| PostgreSQL migration test (0001→0014, models match schema) | **14 passed** |
+| Frontend (Vitest) | **57 passed**; TypeScript check and production build pass |
+| Dependency audits | `pip-audit`: **0** known vulnerabilities; `npm audit` (production): **0** |
+| `scripts/test-all.sh` (all of the above in one command) | **All stages pass** |
+| API end-to-end on the production Docker stack | **73 / 73**: roles, staff, cookies/CSRF, jobs (start, duplicate, progress, cancel), both books, uploads, tenancy, monitoring, logout |
+| Browser end-to-end on the production Docker stack | **75 / 75**, 0 console errors (the 2 deliberate 4xx responses the tests provoke are logged separately). Admin, registration, both book workflows, staff invitations and acceptance, editor and viewer views, removal, keyboard use, axe scans of 11 screens, phone widths |
+| Live job tests (2 API processes, 1 PostgreSQL database) | 8 / 9 as expected. The ninth check was my wrong assumption: the jobs correctly ran one after another. The run covered the multi-process queue, cancel, and crash recovery after killing a process mid-book. |
+| Conference sync on PostgreSQL (stand-in source) | **6 / 6**. A data-deleting `WITH … DELETE` query was blocked by the read-only transaction and the source was unchanged; the timeout was enforced. |
+| Backup → destroy → restore | **Identical**: same row counts and the same SHA-256 over all 26 stored files; sign-in and PDF download work after the restore |
+| Monitoring script | Detects not-ready and down states, alerts once, then throttles; detects recovery |
 
-## 6. Performance (measured)
+The final end-to-end numbers come from a fresh stack built from the final code.
 
-| Measurement | Before | After |
-|---|---|---|
-| Poster book, 40 posters (A4 300-dpi JPEGs, 263 MB PDF) | 9.5 s, 1.56 GB peak | **3.0 s, 1.10 GB** |
-| Poster book, 200 posters | 42 s, 1.71 GB peak | **11.6 s, 1.10 GB** |
-| Concurrent "open new book" (30 requests) | possible server error | all succeed, no duplicates |
+The first end-to-end runs failed for three reasons:
+- Docker could not build in this sandbox, which needed a sandbox-only proxy setting that is not part of the project.
+- My own test mistakes: an empty-file helper, and an exact-text match.
+- The real accessibility bugs listed in section 2.
 
-Output quality is unchanged: JPEG posters are still embedded byte-for-byte.
+## 4. Performance (measured)
 
-Memory is still about 4× the size of a book's images, because the PDF library holds the whole book while writing it. Allow enough RAM on the server (README, "Generating the book PDF").
+| Measurement | Result |
+|---|---|
+| Research book, 150 papers (1,814 pages), background job | 11.1 s, with progress updates throughout |
+| Poster book, 200 posters (from Phase 1) | 11.6 s, 1.10 GB peak (was 42 s, 1.71 GB) |
+| Conference sync, 500 source rows | Preview 0.03 s, sync 0.18 s |
+| Small research book via the API end-to-end test (queue → done) | 0.6 s, including polling |
 
-The research-paper renderer was not changed. An earlier measurement was 300 papers × 12 pages in 22 s using 0.54 GB.
+## 5. Security summary
 
-## 7. Remaining issues
+**In place:**
+- bcrypt passwords;
+- short-lived sessions in httpOnly cookies, with CSRF checks;
+- sign-out, sign-out everywhere, and immediate revocation when someone is removed;
+- login, password-reset and invitation rate limits;
+- tenant isolation (404 for other tenants);
+- a server-side role matrix;
+- upload validation;
+- CSP and security headers;
+- API docs off in production;
+- secrets only in `.env.production`;
+- read-only access to the conference source (credentials never returned or logged);
+- logs free of sensitive data;
+- 0 known dependency vulnerabilities.
 
-**Blocked: needs something from you**
+**Not in place:**
+- no external security audit or penetration test;
+- the CSP allows inline scripts (Next.js);
+- tenant isolation is enforced by the application, not by database row-level security.
 
-1. **External conference import (CBM-001).** Loading conferences from your institution's PostgreSQL database is still not built. The adapter interface exists, but I need the source database's design and a read-only test login. Until then a Platform Admin creates conferences by hand (tested and working).
-2. **Staff roles (CBM-008).** `editor` and `viewer` roles exist, but nothing can assign them yet, and editors currently have read-only rights. You need to decide what an editor may do before I build invitations.
-3. **Email.** Password-reset emails need an SMTP server. Sending was not tested here; the screens and the neutral message were.
+## 6. What still needs you
 
-**Known limitations, documented**
+1. **Connect your conference database.**
+   - The sync is built, but I don't have the connection details.
+   - Put a read-only login in `.env.production` as `CONFERENCE_SOURCE_URL`, and tell me the table and column names so I can write the query. `docs/CONFERENCE_SOURCE.md` lists exactly what is needed.
+   - Then run **Preview sync** first.
+2. **SMTP.** Invitation and password-reset emails need an SMTP account. Without one, owners copy invitation links by hand, which is tested and works. Sending real email was not tested.
+3. **Optional:** an alert webhook URL, and a cron entry for `deploy/monitor.sh`.
 
-4. Devanagari (Hindi/Marathi) and Chinese/Japanese text can't be printed yet. It needs an extra font plus text-shaping support the PDF library lacks. Generation now warns instead of printing empty boxes.
-5. Rate limits and the one-book-at-a-time limit are kept per server process. The production image runs one process; scaling out needs a shared store (Redis).
-6. Book generation runs inside the web request: about 12 s for 200 posters, and a few minutes for very large books. A background job with a progress bar would be the next step for very large conferences.
-7. Only the newest 10 generated PDFs per book are kept (configurable with `GENERATED_KEEP_COUNT`).
-8. Books created **before** this update keep any sample front matter they were given. Generation warns about it; an owner must correct it under Front matter. I did not change existing data.
-9. The Content-Security-Policy allows inline scripts, which Next.js needs without extra nonce plumbing.
-10. Low priority:
-    - a PDF upload is only checked for a PDF header (damaged files fail extraction and are flagged at generation);
-    - list endpoints aren't paginated;
-    - tokens are kept in `sessionStorage`.
-11. Accessibility: the remaining axe findings are all inside miniature pictures of pages (paper and page thumbnails, cover miniatures, the ruler numbers on the template preview). WCAG exempts text that is part of a picture, and these elements are hidden from screen readers, but the scanner still lists them. One real low-contrast label (review progress steps) was fixed after the final scan by colour calculation (4.73:1) and was not re-scanned. No screen-reader testing with a person was done.
+## 7. Known limitations
 
-**Correction to my Step 1 audit**
+- Devanagari (Hindi/Marathi) and Chinese/Japanese text can't be printed yet; generation warns instead of printing empty boxes.
+- Rate limits are kept per API process, and the production setup runs one. Jobs already work across processes; scaling the API out would need shared rate limits.
+- Error tracking is in-process: the last errors are kept in memory and shown to platform admins. There is no external service such as Sentry.
+- The text of a PDF page drawn in the preview canvas can't be read by screen readers; the canvas is labelled and the original file can be downloaded.
+- Lists aren't paginated. A person can belong to one university only.
+- Books created before Phase 1 may still contain the old sample front matter; generation warns about it.
 
-For CBM-013 (duplicate uploads), the audit's test uploaded two PDFs that I had generated separately. Those files were not byte-identical, so that check proved nothing. The finding itself was still right: the original code had no duplicate check at all. The new behaviour was verified with truly identical files.
+## 8. What I could not test
 
-**What I could not test here**
+- **Windows and Docker Desktop.** Everything ran on Linux. The deployment guide's Windows steps are standard but unverified.
+- **GitHub Actions.** The workflow file was checked for valid syntax and runs the same commands that passed here, but it has never run on GitHub.
+- **Real screen-reader testing.** Only automated axe rules and scripted keyboard checks were done, not testing with NVDA, JAWS or VoiceOver users.
+- **Load.** The concurrency tests were small: 30 simultaneous first opens, 12 parallel job starts, and 2 API processes. There was no test with many users.
+- **Your real conference database, a real domain certificate, and real email delivery.**
 
-- Your Windows machine and Docker Desktop. I tested on Linux with Docker; the same images should run on Docker Desktop.
-- Your real database and real files.
-- A real domain and certificate: Caddy used its internal certificate on `localhost`.
-- Load from many simultaneous users.
+## 9. Readiness score: 8.5 / 10
 
-## 8. Does the production build work?
+**Why higher than 7:**
+- staff management, background jobs, cookie security, monitoring, deployment docs and a one-command pipeline are done;
+- they are covered by automated tests and by end-to-end runs on a production-mode stack;
+- backup and restore was proven, which found and fixed a real backup bug.
 
-**Yes.**
-- `npm run build` succeeds.
-- Both production Docker images build.
-- `docker compose -f docker-compose.prod.yml up` brings everything up healthy on an empty database, and every workflow above was tested against that stack.
+**Why not 10:**
+1. The sync has not been connected to your real database (blocked on its details).
+2. No Windows or Docker Desktop run, and no CI run on GitHub.
+3. No assistive-technology testing with real users.
+4. No load test.
+5. Error tracking is in-process only.
 
-## 9. Is it genuinely ready for deployment?
+Items 1 and 2 would bring it to about 9; the others need real users and infrastructure.
 
-**For a supervised pilot on one server: yes.** Before you start:
-- fill in `.env.production` (domain, database password, JWT secret, SMTP);
-- point DNS at the server;
-- schedule `deploy/backup.sh` and keep the backups somewhere else.
+## 10. How to use this update
 
-**For full production as originally specified: not yet.** Item 1 (importing conferences from your institution's database) is a core requirement and is blocked on access. Item 2 (staff roles) needs a product decision. Everything else that could be fixed safely has been fixed and tested.
+1. Unpack the zip. It contains the full git history, and your stored files under `var/` are unchanged. Dependency and build folders are left out.
+2. Install dependencies, because the versions changed:
+   - `pip install -r backend/requirements.txt` (Python 3.12);
+   - `npm ci` in `frontend/`;
+   - for the end-to-end suites, `npm ci` in `e2e/`.
+3. Run the tests with `scripts/test-all.sh` (add `--e2e` if Docker is available).
+4. Deploy by following `docs/DEPLOYMENT.md`. Migrations 0012–0014 apply automatically and only add tables.
+5. On first sign-in after the update, everyone signs in again (sessions moved to cookies).
 
-### How to use this update
+<details><summary>Phase 1 summary (for reference)</summary>
 
-1. Use the project from the delivered zip. It contains the full git history (`git log e5faeff..HEAD` lists every change), and your stored files under `var/` and `backend/var/` are unchanged. To keep it small, it leaves out dependency and build folders (`node_modules`, `.venv-new`, `.next`, `__pycache__`), which are recreated in step 2. Your originals on your computer are untouched.
-2. Reinstall dependencies, because the security upgrades changed versions:
-   - Backend: `pip install -r backend/requirements.txt` in a new Python 3.12 environment. Your old `.venv-new` has the vulnerable versions.
-   - Frontend: `npm ci` in `frontend/`.
-3. Development works as before: `docker compose up --build`.
-4. Production: see "Production deployment" in README.md.
+Phase 1 fixed 23 problems, among them:
+- PostgreSQL migrations failing at 0002;
+- invented front-matter content printed in books;
+- damaged posters printed silently;
+- missing fonts;
+- 157 dependency advisories;
+- an `npm ci` failure;
+- tests writing into the uploads folder;
+- unsafe deletes;
+- a race on first open;
+- missing security headers;
+- missing production deployment.
+
+It also made poster generation 3–4× faster. Details are in the git history (`git log e5faeff..7d90650`) and the previous version of this file (`git show 7d90650:FINAL_PROJECT_REPORT.md`).
+
+Two corrections to earlier reports:
+- **Step 1 audit, CBM-013:** the duplicate-upload test used non-identical files, so it proved nothing. The finding itself was right.
+- **Phase 1 report:** it called `deploy/backup.sh` ready. Its file backup did not work when the backup folder was root-owned, which is the normal case on a server. That is fixed and verified in Phase 2.
+</details>

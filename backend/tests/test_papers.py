@@ -328,7 +328,7 @@ def test_failed_pdf_extraction_can_be_retried_without_losing_the_record(
     assert retried.json()["processing_status"] == "failed"
 
 
-def test_upload_and_paper_access_are_owner_only_and_tenant_scoped(
+def test_paper_permissions_follow_the_matrix_and_are_tenant_scoped(
     client: TestClient,
     db: Session,
     paper_storage_dir: Path,
@@ -370,11 +370,21 @@ def test_upload_and_paper_access_are_owner_only_and_tenant_scoped(
         local="editor",
     )
     editor_token = login(client, email_for("paper-alpha", "editor"))
-    denied = client.get(
-        f"/conferences/{alpha_conference_id}/papers",
-        headers=auth_headers(editor_token),
-    )
-    assert denied.status_code == 403
+    add_member(db, university_id=university_id, slug="paper-alpha", role=Role.VIEWER, local="viewer")
+    viewer_token = login(client, email_for("paper-alpha", "viewer"))
+    paper_url = f"/conferences/{alpha_conference_id}/papers/{paper.json()['id']}"
+    # Approved permission matrix: every member reads papers; editors change them; only owners delete.
+    for token in (editor_token, viewer_token):
+        assert client.get(f"/conferences/{alpha_conference_id}/papers", headers=auth_headers(token)).status_code == 200
+        assert client.get(f"{paper_url}/file", headers=auth_headers(token)).status_code == 200
+    review = {"title": "Edited", "authors": [], "affiliations": [], "abstract": "", "keywords": []}
+    assert client.patch(paper_url, headers=auth_headers(editor_token), json=review).status_code == 200
+    assert client.patch(paper_url, headers=auth_headers(viewer_token), json=review).status_code == 403
+    assert client.post(
+        f"/conferences/{alpha_conference_id}/papers", headers=auth_headers(viewer_token), files={"file": ("v.pdf", _pdf_bytes("V"), PDF_TYPE)}
+    ).status_code == 403
+    assert client.delete(paper_url, headers=auth_headers(editor_token)).status_code == 403
+    assert client.delete(paper_url, headers=auth_headers(viewer_token)).status_code == 403
 
 
 def test_delete_removes_only_the_owned_paper_and_file(

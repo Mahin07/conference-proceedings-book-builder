@@ -70,12 +70,18 @@ def test_an_unchanged_edit_leaves_no_history_entry(client, db, storage) -> None:
     assert "Poster edited" not in _history(client, token, cid)
 
 
-def test_only_the_owner_edits_and_other_universities_cannot_reach_a_poster(client, db, storage) -> None:
+def test_editors_edit_viewers_cannot_and_other_universities_cannot_reach_a_poster(client, db, storage) -> None:
+    """Approved permission matrix: editors edit posters, only owners delete, viewers read."""
     token, cid = _book(client, db)
     pid = _posters(client, token, cid)[0]["id"]
     add_member(db, university_id=university_id_for(client, token), slug="edit-a", role=Role.EDITOR, local="editor")
+    add_member(db, university_id=university_id_for(client, token), slug="edit-a", role=Role.VIEWER, local="viewer")
     editor = login(client, email_for("edit-a", "editor"))
-    assert client.patch(f"/conferences/{cid}/posters/{pid}", headers=auth_headers(editor), json={"title": "x"}).status_code == 403
+    viewer = login(client, email_for("edit-a", "viewer"))
+    assert client.patch(f"/conferences/{cid}/posters/{pid}", headers=auth_headers(editor), json={"title": "x"}).status_code == 200
+    assert client.patch(f"/conferences/{cid}/posters/{pid}", headers=auth_headers(viewer), json={"title": "y"}).status_code == 403
+    assert client.delete(f"/conferences/{cid}/posters/{pid}", headers=auth_headers(editor)).status_code == 403
+    assert client.delete(f"/conferences/{cid}/posters", headers=auth_headers(editor)).status_code == 403
     outsider = register_university(client, "edit-b")
     assert client.patch(f"/conferences/{cid}/posters/{pid}", headers=auth_headers(outsider), json={"title": "x"}).status_code == 404
 

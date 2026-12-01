@@ -62,7 +62,11 @@ def test_template_saves_and_reloads_per_book(client: TestClient, db: Session):
         json={**settings, "paper_body_size": 20},
         headers=headers,
     ).status_code == 422
-    assert client.put(f"/conferences/{conference.id}/formatting-template", json=settings, headers=auth_headers(editor)).status_code == 403
+    # Approved permission matrix: editors edit templates; viewers cannot.
+    assert client.put(f"/conferences/{conference.id}/formatting-template", json=settings, headers=auth_headers(editor)).status_code == 200
+    add_member(db, university_id=university_id, slug="template", role=Role.VIEWER, local="viewer")
+    viewer = login(client, email_for("template", "viewer"))
+    assert client.put(f"/conferences/{conference.id}/formatting-template", json=settings, headers=auth_headers(viewer)).status_code == 403
 
 
 def test_template_cover_image_lifecycle(client: TestClient, db: Session):

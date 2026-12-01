@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from app.permissions import AnyMembership, EditMembership, OwnerMembership  # approved permission matrix
 from app.dependencies import CurrentMembership, DbSession, current_membership, require_roles
 from app.config import get_settings
 from app.front_matter_import import extract_front_matter_docx, map_section
@@ -33,7 +34,6 @@ from app.schemas import (
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["front matter"])
 
-OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER))]
 VALID_BOOK_TYPES = {"research-paper", "poster"}
 VALID_SECTIONS = {"cover", "title", "committee", "preface"}
 
@@ -232,7 +232,7 @@ def save_front_matter(
     conference_id: str,
     payload: FrontMatterPayload,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     book_type: str = "research-paper",
 ) -> FrontMatterResponse:
     conference = _require_conference(db, conference_id, current.membership.university_id)
@@ -272,7 +272,7 @@ def save_front_matter(
 
 @router.post("/conferences/{conference_id}/front-matter/import/{section}", response_model=FrontMatterImportResponse)
 def import_front_matter_section(
-    conference_id: str, section: str, db: DbSession, current: OwnerMembership,
+    conference_id: str, section: str, db: DbSession, current: EditMembership,
     file: Annotated[UploadFile, File()], book_type: str = "research-paper",
 ) -> FrontMatterImportResponse:
     if section not in VALID_SECTIONS:
@@ -324,7 +324,7 @@ def import_front_matter_section(
 
 
 @router.post("/conferences/{conference_id}/front-matter/committee-image", response_model=FrontMatterAssetResponse)
-def upload_committee_image(conference_id: str, db: DbSession, current: OwnerMembership, file: Annotated[UploadFile, File()], book_type: str = "research-paper") -> FrontMatterAssetResponse:
+def upload_committee_image(conference_id: str, db: DbSession, current: EditMembership, file: Annotated[UploadFile, File()], book_type: str = "research-paper") -> FrontMatterAssetResponse:
     conference = _require_conference(db, conference_id, current.membership.university_id)
     record = _record(db, conference, book_type, current.user.id)
     try: saved = _asset_storage().store_image(file.file, file.filename, file.content_type)
@@ -369,7 +369,7 @@ def _delete_asset_files(keys: list[str]) -> None:
     status_code=204,
     response_model=None,
 )
-def remove_committee_image(conference_id: str, db: DbSession, current: OwnerMembership, book_type: str = "research-paper") -> None:
+def remove_committee_image(conference_id: str, db: DbSession, current: EditMembership, book_type: str = "research-paper") -> None:
     conference = _require_conference(db, conference_id, current.membership.university_id); record = _record(db, conference, book_type, current.user.id)
     old_keys = _remove_committee_assets(db, record)
     content = FrontMatterContent.model_validate(record.content_json); content.committee_image_enabled = False; record.content_json = content.model_dump(mode="json"); db.commit()

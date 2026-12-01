@@ -176,24 +176,19 @@ def test_front_matter_owner_save_and_persistence(client: TestClient, db: Session
     assert audit is not None
 
 
-def test_front_matter_editor_cannot_update(client: TestClient, db: Session) -> None:
+def test_front_matter_editor_updates_but_viewer_cannot(client: TestClient, db: Session) -> None:
+    """Approved permission matrix: editors edit front matter; viewers only read it."""
     seeded = _seed(client, db)
     conf_id = seeded["alpha_conf_id"]
+    current = client.get(f"/conferences/{conf_id}/front-matter", headers=auth_headers(seeded["editor_token"]))
+    assert current.status_code == 200
+    body = {"meta": current.json()["meta"], "fm": current.json()["fm"]}
+    assert client.put(f"/conferences/{conf_id}/front-matter", json=body, headers=auth_headers(seeded["editor_token"])).status_code == 200
 
-    # Editor can read
-    res = client.get(
-        f"/conferences/{conf_id}/front-matter",
-        headers=auth_headers(seeded["editor_token"]),
-    )
-    assert res.status_code == 200
-
-    # Editor cannot update (requires OWNER)
-    res = client.put(
-        f"/conferences/{conf_id}/front-matter",
-        json={"meta": {}, "fm": {}},
-        headers=auth_headers(seeded["editor_token"]),
-    )
-    assert res.status_code == 403
+    add_member(db, university_id=university_id_for(client, seeded["alpha_token"]), slug="alpha", role=Role.VIEWER, local="viewer")
+    viewer = login(client, email_for("alpha", "viewer"))
+    assert client.get(f"/conferences/{conf_id}/front-matter", headers=auth_headers(viewer)).status_code == 200
+    assert client.put(f"/conferences/{conf_id}/front-matter", json=body, headers=auth_headers(viewer)).status_code == 403
 
 
 def _docx_bytes(*lines: str) -> bytes:

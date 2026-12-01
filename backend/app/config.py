@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     password_reset_token_minutes: int = Field(default=30, gt=0)
     password_reset_max_requests: int = Field(default=5, ge=1)
     password_reset_window_seconds: int = Field(default=60 * 60, gt=0)
+    # Staff invitations
+    invitation_days: int = Field(default=7, ge=1, le=60)
     # Outgoing email (leave smtp_host empty to disable)
     smtp_host: str = ""
     smtp_port: int = 587

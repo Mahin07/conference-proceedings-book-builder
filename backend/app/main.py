@@ -40,6 +40,8 @@ from app.book_preview import router as book_preview_router
 from app.poster_imports import router as poster_imports_router
 from app.history import router as history_router
 from app.generation_jobs import router as generation_jobs_router
+from app.staff import public_router as invitations_router
+from app.staff import router as staff_router
 from app.generation_jobs import start_worker, stop_worker
 from app.database import SessionLocal
 from app.university_registration import public_router as registration_public_router
@@ -110,6 +112,8 @@ app.include_router(password_reset_router)
 app.include_router(auth_sessions_router)
 app.include_router(book_generation_router)
 app.include_router(generation_jobs_router)
+app.include_router(staff_router)
+app.include_router(invitations_router)
 
 
 @app.middleware("http")

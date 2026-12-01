@@ -9,6 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.permissions import AnyMembership, EditMembership, OwnerMembership  # approved permission matrix
 from app.config import get_settings
 from app.dependencies import CurrentMembership, DbSession, require_roles
 from app.front_matter import _book
@@ -20,7 +21,6 @@ from app.schemas import PaperOrderRequest
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["research papers"])
-OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER))]
 
 
 def _storage() -> PaperStorage:
@@ -98,7 +98,7 @@ def _apply_extraction(
 def upload_paper(
     conference_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     file: Annotated[UploadFile, File()],
     insert_after_id: Annotated[str | None, Query()] = None,
     book_position: Annotated[int | None, Query()] = None,
@@ -211,7 +211,7 @@ def replace_paper(
     conference_id: str,
     paper_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     file: Annotated[UploadFile, File()],
 ) -> PaperResponse:
     conference = _require_conference(db, conference_id, current.membership.university_id)
@@ -276,7 +276,7 @@ def replace_paper(
 def list_papers(
     conference_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: AnyMembership,
 ) -> list[PaperResponse]:
     _require_conference(db, conference_id, current.membership.university_id)
     papers = db.scalars(
@@ -300,7 +300,7 @@ def save_paper_order(
     book_type: str,
     payload: PaperOrderRequest,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
 ) -> list[PaperResponse]:
     if book_type != "research-paper":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
@@ -343,7 +343,7 @@ def get_paper(
     conference_id: str,
     paper_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: AnyMembership,
 ) -> PaperResponse:
     _require_conference(db, conference_id, current.membership.university_id)
     paper = _require_paper(db, paper_id, conference_id, current.membership.university_id)
@@ -358,7 +358,7 @@ def get_paper_file(
     conference_id: str,
     paper_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: AnyMembership,
 ) -> FileResponse:
     _require_conference(db, conference_id, current.membership.university_id)
     paper = _require_paper(db, paper_id, conference_id, current.membership.university_id)
@@ -394,7 +394,7 @@ def save_reviewed_metadata(
     paper_id: str,
     payload: PaperReviewRequest,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
 ) -> PaperResponse:
     _require_conference(db, conference_id, current.membership.university_id)
     paper = _require_paper(db, paper_id, conference_id, current.membership.university_id)
@@ -421,7 +421,7 @@ def finalize_paper(
     conference_id: str,
     paper_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
 ) -> PaperResponse:
     """Mark a reviewed paper as final. Saving its details again (PATCH) reopens it as 'reviewed'."""
     _require_conference(db, conference_id, current.membership.university_id)
@@ -453,7 +453,7 @@ def process_uploaded_paper(
     conference_id: str,
     paper_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
 ) -> PaperResponse:
     _require_conference(db, conference_id, current.membership.university_id)
     paper = _require_paper(db, paper_id, conference_id, current.membership.university_id)
@@ -473,7 +473,7 @@ def retry_paper_extraction(
     conference_id: str,
     paper_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
 ) -> PaperResponse:
     _require_conference(db, conference_id, current.membership.university_id)
     paper = _require_paper(db, paper_id, conference_id, current.membership.university_id)

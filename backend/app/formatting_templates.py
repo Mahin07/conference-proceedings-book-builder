@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.permissions import AnyMembership, EditMembership, OwnerMembership  # approved permission matrix
 from app.dependencies import CurrentMembership, DbSession, current_membership, require_roles
 from app.front_matter import VALID_BOOK_TYPES, _book, _require_conference, insert_or_reuse
 from app.models import AuditEvent, Document, FormattingTemplateRecord, Role
@@ -19,7 +20,6 @@ from app.paper_storage import PaperUploadError
 from app.config import get_settings
 
 router = APIRouter(tags=["formatting templates"])
-OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER))]
 logger = logging.getLogger(__name__)
 
 
@@ -63,7 +63,7 @@ def get_template(conference_id: str, db: DbSession, current: CurrentMembership =
 
 
 @router.put("/conferences/{conference_id}/formatting-template", response_model=FormattingTemplateResponse)
-def save_template(conference_id: str, payload: FormattingTemplateSettings, db: DbSession, current: OwnerMembership, book_type: str = "research-paper") -> FormattingTemplateResponse:
+def save_template(conference_id: str, payload: FormattingTemplateSettings, db: DbSession, current: EditMembership, book_type: str = "research-paper") -> FormattingTemplateResponse:
     conference = _require_conference(db, conference_id, current.membership.university_id)
     record = _record(db, conference, book_type, current.user.id)
     record.settings_json = payload.model_dump(mode="json")
@@ -126,7 +126,7 @@ def _header_logo_asset(
 def upload_header_logo(
     conference_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     file: Annotated[UploadFile, File()],
     position: Literal["left", "center", "right"],
     book_type: str = "research-paper",
@@ -246,7 +246,7 @@ def get_header_logo(
 def remove_header_logo(
     conference_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     position: Literal["left", "center", "right"],
     book_type: str = "research-paper",
 ) -> None:
@@ -301,7 +301,7 @@ def remove_header_logo(
 
 
 @router.post("/conferences/{conference_id}/formatting-template/cover-image", response_model=FormattingTemplateResponse)
-def upload_cover_image(conference_id: str, db: DbSession, current: OwnerMembership, file: Annotated[UploadFile, File()], book_type: str = "research-paper") -> FormattingTemplateResponse:
+def upload_cover_image(conference_id: str, db: DbSession, current: EditMembership, file: Annotated[UploadFile, File()], book_type: str = "research-paper") -> FormattingTemplateResponse:
     conference = _require_conference(db, conference_id, current.membership.university_id)
     record = _record(db, conference, book_type, current.user.id)
     book = _book(db, conference, book_type, current.user.id)
@@ -339,7 +339,7 @@ def get_cover_image(conference_id: str, db: DbSession, current: CurrentMembershi
     status_code=204,
     response_model=None,
 )
-def remove_cover_image(conference_id: str, db: DbSession, current: OwnerMembership, book_type: str = "research-paper") -> None:
+def remove_cover_image(conference_id: str, db: DbSession, current: EditMembership, book_type: str = "research-paper") -> None:
     conference = _require_conference(db, conference_id, current.membership.university_id)
     record = _record(db, conference, book_type, current.user.id)
     settings = FormattingTemplateSettings.model_validate(record.settings_json)

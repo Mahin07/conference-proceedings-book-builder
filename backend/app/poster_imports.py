@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.permissions import AnyMembership, EditMembership, OwnerMembership  # approved permission matrix
 from app.config import get_settings
 from app.dependencies import CurrentMembership, DbSession, current_membership, require_roles
 from app.front_matter import _book
@@ -25,8 +26,6 @@ from app.poster_staging import PosterStaging, StagingError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["poster import"])
-OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER))]
-AnyMembership = Annotated[CurrentMembership, Depends(current_membership)]
 CONTENT_TYPES = {"png": "image/png", "jpg": "image/jpeg"}
 EXISTING_MESSAGE = (
     "This conference already has posters. Poster import never appends to, replaces or deletes "
@@ -71,7 +70,7 @@ def _state(staging: PosterStaging, batch_id: str, manifest: dict) -> dict:
 
 
 @router.post("/conferences/{conference_id}/poster-imports", status_code=status.HTTP_201_CREATED)
-def create_batch(conference_id: str, db: DbSession, current: OwnerMembership) -> dict:
+def create_batch(conference_id: str, db: DbSession, current: EditMembership) -> dict:
     university_id = current.membership.university_id
     _require_conference(db, conference_id, university_id)
     _refuse_if_posters(db, conference_id, university_id)
@@ -84,7 +83,7 @@ def create_batch(conference_id: str, db: DbSession, current: OwnerMembership) ->
 
 
 @router.get("/conferences/{conference_id}/poster-imports/{batch_id}")
-def batch_status(conference_id: str, batch_id: str, db: DbSession, current: OwnerMembership) -> dict:
+def batch_status(conference_id: str, batch_id: str, db: DbSession, current: EditMembership) -> dict:
     _require_conference(db, conference_id, current.membership.university_id)
     staging = _staging()
     return _state(staging, batch_id, _manifest(staging, batch_id, current, conference_id))
@@ -95,7 +94,7 @@ def upload_images(
     conference_id: str,
     batch_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     files: Annotated[list[UploadFile], File()],
 ) -> dict:
     university_id = current.membership.university_id
@@ -125,7 +124,7 @@ def upload_csv(
     conference_id: str,
     batch_id: str,
     db: DbSession,
-    current: OwnerMembership,
+    current: EditMembership,
     file: Annotated[UploadFile, File()],
 ) -> dict:
     university_id = current.membership.university_id
@@ -148,7 +147,7 @@ def upload_csv(
     status_code=204,
     response_model=None,
 )
-def discard_batch(conference_id: str, batch_id: str, db: DbSession, current: OwnerMembership) -> None:
+def discard_batch(conference_id: str, batch_id: str, db: DbSession, current: EditMembership) -> None:
     _require_conference(db, conference_id, current.membership.university_id)
     staging = _staging()
     _manifest(staging, batch_id, current, conference_id)
@@ -156,7 +155,7 @@ def discard_batch(conference_id: str, batch_id: str, db: DbSession, current: Own
 
 
 @router.post("/conferences/{conference_id}/poster-imports/{batch_id}/commit", status_code=201)
-def commit_import(conference_id: str, batch_id: str, db: DbSession, current: OwnerMembership) -> dict:
+def commit_import(conference_id: str, batch_id: str, db: DbSession, current: EditMembership) -> dict:
     university_id = current.membership.university_id
     conference = _require_conference(db, conference_id, university_id)
     staging = _staging()
@@ -404,7 +403,7 @@ def _owned_poster(db: Session, conference_id: str, poster_id: str, university_id
 
 
 @router.patch("/conferences/{conference_id}/posters/{poster_id}")
-def update_poster(conference_id: str, poster_id: str, payload: PosterUpdate, db: DbSession, current: OwnerMembership) -> dict:
+def update_poster(conference_id: str, poster_id: str, payload: PosterUpdate, db: DbSession, current: EditMembership) -> dict:
     university_id = current.membership.university_id
     _require_conference(db, conference_id, university_id)
     poster = _owned_poster(db, conference_id, poster_id, university_id)
@@ -440,7 +439,7 @@ def update_poster(conference_id: str, poster_id: str, payload: PosterUpdate, db:
 
 
 @router.put("/conferences/{conference_id}/posters/order")
-def reorder_posters(conference_id: str, payload: PosterOrder, db: DbSession, current: OwnerMembership) -> list[dict]:
+def reorder_posters(conference_id: str, payload: PosterOrder, db: DbSession, current: EditMembership) -> list[dict]:
     university_id = current.membership.university_id
     _require_conference(db, conference_id, university_id)
     posters = list(

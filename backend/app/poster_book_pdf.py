@@ -391,6 +391,12 @@ class _Renderer:
         # Problems that did not stop the book but that the user must know about before printing.
         self.warnings: list[str] = []
         self._font_warning_given = False
+        # Optional callback(done, total) called as pages are produced; it may raise to cancel.
+        self.on_progress = None
+
+    def report(self, done: int, total: int) -> None:
+        if self.on_progress is not None:
+            self.on_progress(done, total)
 
     # -- small utilities
     def s(self, text: str) -> str:
@@ -806,6 +812,7 @@ class _Renderer:
             elif page.kind == "info":
                 self.info_page(page)
             c.showPage()
+            self.report(index + 1, len(self.pages))
         c.save()
         return self.buffer.getvalue(), len(self.pages)
 
@@ -815,8 +822,12 @@ def render_poster_book(data: BookData, options: Options | None = None) -> tuple[
     return _Renderer(data, options or Options()).render()
 
 
-def render_poster_book_with_warnings(data: BookData, options: Options | None = None) -> tuple[bytes, int, list[str]]:
-    """Return (pdf_bytes, page_count, warnings): same PDF as render_poster_book, plus problems to show the user."""
+def render_poster_book_with_warnings(data: BookData, options: Options | None = None, progress=None) -> tuple[bytes, int, list[str]]:
+    """Return (pdf_bytes, page_count, warnings): same PDF as render_poster_book, plus problems to show the user.
+
+    *progress*, if given, is called as progress(done_pages, total_pages); raising from it stops rendering.
+    """
     renderer = _Renderer(data, options or Options())
+    renderer.on_progress = progress
     pdf, count = renderer.render()
     return pdf, count, renderer.warnings

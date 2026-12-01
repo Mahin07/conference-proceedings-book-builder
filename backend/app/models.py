@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     false,
     func,
+    text,
     true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -75,6 +76,49 @@ class GeneratedBook(Base):
     options_json: Mapped[dict | None] = mapped_column(JSON)
     created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class GenerationJob(Base):
+    """A request to build a book PDF in the background (see app/generation_jobs.py).
+
+    At most one queued or running job may exist per conference and book type (partial unique
+    index), so double clicks and parallel requests cannot start duplicate builds.
+    """
+
+    __tablename__ = "generation_jobs"
+    __table_args__ = (
+        Index(
+            "uq_generation_jobs_active",
+            "conference_id",
+            "book_type",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+            sqlite_where=text("status IN ('queued', 'running')"),
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
+            name="ck_generation_jobs_status",
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    university_id: Mapped[str] = mapped_column(ForeignKey("universities.id", ondelete="CASCADE"), nullable=False, index=True)
+    conference_id: Mapped[str] = mapped_column(ForeignKey("conferences.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    options_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued", index=True)
+    progress_done: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    progress_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    error: Mapped[str | None] = mapped_column(String(500))
+    warnings_json: Mapped[list | None] = mapped_column(JSON)
+    download_id: Mapped[str | None] = mapped_column(ForeignKey("generated_books.id", ondelete="SET NULL"))
+    worker: Mapped[str | None] = mapped_column(String(100))  # "<host>:<pid>" of the process running it
+    created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RevokedToken(Base):

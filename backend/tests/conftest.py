@@ -15,6 +15,8 @@ os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-local-tests"
 os.environ["APP_ENVIRONMENT"] = "development"
 os.environ["PUBLIC_REGISTRATION_ENABLED"] = "true"
 os.environ["PLATFORM_ADMIN_BOOTSTRAP_ENABLED"] = "false"
+# Tests run generation jobs explicitly (app.generation_jobs.process_next), not on a thread.
+os.environ["JOB_WORKER_ENABLED"] = "false"
 
 from collections.abc import Iterator  # noqa: E402
 

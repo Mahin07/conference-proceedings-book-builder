@@ -45,6 +45,8 @@ from app.schemas import FormattingTemplateSettings, FrontMatterContent, FrontMat
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["downloads"])
 OwnerMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER))]
+# Approved permission matrix: owners and editors generate books; only owners delete stored PDFs.
+EditMembership = Annotated[CurrentMembership, Depends(require_roles(Role.OWNER, Role.EDITOR))]
 AnyMembership = Annotated[CurrentMembership, Depends(current_membership)]
 BOOK_TYPES = {"poster", "research-paper"}
 _generation_slots: threading.BoundedSemaphore | None = None
@@ -201,18 +203,40 @@ def _paper_rows(db: Session, book_id: str, conference_id: str, university_id: st
     return rows
 
 
-@router.post("/conferences/{conference_id}/books/{book_type}/generate", status_code=status.HTTP_201_CREATED)
-def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, db: DbSession, current: OwnerMembership) -> dict:
-    if book_type not in BOOK_TYPES:
-        raise HTTPException(status_code=404, detail="Book not found")
-    settings = get_settings()
-    university_id = current.membership.university_id
-    conference = _require_conference(db, conference_id, university_id)
+class GenerationFailed(Exception):
+    """A book could not be generated; *message* is safe to show to the user."""
 
-    front_record = _front_record(db, conference, book_type, current.user.id)
-    template_record = _template_record(db, conference, book_type, current.user.id)
-    posters = _poster_rows(db, conference_id, university_id) if book_type == "poster" else []
-    papers = _paper_rows(db, template_record.book_id, conference_id, university_id) if book_type == "research-paper" else []
+    def __init__(self, message: str, status_code: int = 500) -> None:
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def build_book(
+    db: Session,
+    *,
+    conference,
+    book_type: str,
+    options: GenerateRequest,
+    user_id: str | None,
+    progress=None,
+) -> tuple[GeneratedBook, list[str]]:
+    """Render the book, store the PDF, record it (and the audit event) and prune old files.
+
+    Shared by the immediate endpoint and the background job worker. *progress(done, total)* is
+    passed to the renderer and may raise to cancel; nothing is stored in that case.
+    Raises GenerationFailed with a user-facing message.
+    """
+    settings = get_settings()
+    university_id = conference.university_id
+    conference_id = conference.id
+    try:
+        front_record = _front_record(db, conference, book_type, user_id)
+        template_record = _template_record(db, conference, book_type, user_id)
+        posters = _poster_rows(db, conference_id, university_id) if book_type == "poster" else []
+        papers = _paper_rows(db, template_record.book_id, conference_id, university_id) if book_type == "research-paper" else []
+    except HTTPException as exc:  # no posters/papers, too many, or missing files
+        raise GenerationFailed(str(exc.detail), exc.status_code) from exc
 
     meta = FrontMatterMetadata.model_validate(front_record.metadata_json).model_dump()
     front = FrontMatterContent.model_validate(front_record.content_json).model_dump()
@@ -253,36 +277,31 @@ def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, 
         cover_image=asset_path(template.cover_image_id, "formatting_template_cover"),
         logos=logos,
     )
-    warnings: list[str] = []
-    slots = _slots()
-    if not slots.acquire(timeout=settings.generate_wait_seconds):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Another book is being generated right now. Try again in a minute.",
-            headers={"Retry-After": "30"},
-        )
+    # The renderer only reads; end the read transaction so a long render holds no database locks.
+    db.commit()
     try:
         if book_type == "poster":
             pdf, page_count, warnings = render_poster_book_with_warnings(
-                data, Options(include_front_matter=payload.include_front_matter, include_covers=payload.include_covers)
+                data, Options(include_front_matter=options.include_front_matter, include_covers=options.include_covers), progress=progress
             )
         else:
             pdf, page_count, warnings = render_research_book(
                 data,
                 papers,
                 ResearchOptions(
-                    include_front_matter=payload.include_front_matter,
-                    include_covers=payload.include_covers,
-                    stamp_page_numbers=payload.stamp_page_numbers,
+                    include_front_matter=options.include_front_matter,
+                    include_covers=options.include_covers,
+                    stamp_page_numbers=options.stamp_page_numbers,
                 ),
+                progress=progress,
             )
+    except GenerationCancelled:
+        raise
     except Exception as exc:  # the renderer reads user-supplied files, so any failure is reported plainly
         logger.exception("%s PDF generation failed for conference %s", book_type, conference_id)
-        raise HTTPException(status_code=500, detail="The PDF could not be generated. No file was saved.") from exc
-    finally:
-        slots.release()
+        raise GenerationFailed("The PDF could not be generated. No file was saved.") from exc
 
-    if payload.include_front_matter:
+    if options.include_front_matter:
         sample_sections = legacy_sample_sections(meta, front)
         if sample_sections:
             warnings.insert(
@@ -301,12 +320,12 @@ def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, 
         page_count=page_count,
         created_at=datetime.now(UTC),
         options_json={
-            "include_front_matter": payload.include_front_matter,
-            "include_covers": payload.include_covers,
-            "stamp_page_numbers": payload.stamp_page_numbers,
+            "include_front_matter": options.include_front_matter,
+            "include_covers": options.include_covers,
+            "stamp_page_numbers": options.stamp_page_numbers,
             "posters" if book_type == "poster" else "papers": count,
         },
-        created_by_user_id=current.user.id,
+        created_by_user_id=user_id,
     )
     db.add(row)
     db.flush()  # assigns the id used in the file name
@@ -322,12 +341,12 @@ def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, 
         Path(tmp_name).unlink(missing_ok=True)
         db.rollback()
         logger.exception("Could not store generated PDF")
-        raise HTTPException(status_code=500, detail="The PDF was generated but could not be stored.") from exc
+        raise GenerationFailed("The PDF was generated but could not be stored.") from exc
 
     db.add(
         AuditEvent(
             university_id=university_id,
-            actor_user_id=current.user.id,
+            actor_user_id=user_id,
             action="generate_book",
             entity_type="conference",
             entity_id=conference_id,
@@ -350,6 +369,33 @@ def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, 
             stale.unlink(missing_ok=True)
         except OSError:
             logger.warning("Could not remove superseded PDF %s", stale)
+    return row, warnings
+
+
+class GenerationCancelled(Exception):
+    """Raised from a progress callback to stop rendering; nothing is stored."""
+
+
+@router.post("/conferences/{conference_id}/books/{book_type}/generate", status_code=status.HTTP_201_CREATED)
+def generate_book(conference_id: str, book_type: str, payload: GenerateRequest, db: DbSession, current: EditMembership) -> dict:
+    """Generate immediately and wait for the result (kept for compatibility; the web app uses generation jobs)."""
+    if book_type not in BOOK_TYPES:
+        raise HTTPException(status_code=404, detail="Book not found")
+    settings = get_settings()
+    conference = _require_conference(db, conference_id, current.membership.university_id)
+    slots = _slots()
+    if not slots.acquire(timeout=settings.generate_wait_seconds):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Another book is being generated right now. Try again in a minute.",
+            headers={"Retry-After": "30"},
+        )
+    try:
+        row, warnings = build_book(db, conference=conference, book_type=book_type, options=payload, user_id=current.user.id)
+    except GenerationFailed as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    finally:
+        slots.release()
     return {**_dict(row, current.user.email), "warnings": warnings}
 
 

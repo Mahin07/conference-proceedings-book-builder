@@ -263,6 +263,10 @@ class _ResearchRenderer(_Renderer):
         # 1. Pages drawn with reportlab, in order.
         buffer = io.BytesIO()
         self.c = c = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H), pageCompression=1)
+        # Progress counts every drawn page once, then every sheet again as it is assembled.
+        drawn_total = sum(1 for item in self.plan if item.kind == "rl" and item.page is not None)
+        total = drawn_total + len(self.plan)
+        done = 0
         for sheet, item in enumerate(self.plan):
             if item.kind != "rl" or item.page is None:
                 continue
@@ -284,6 +288,8 @@ class _ResearchRenderer(_Renderer):
             elif kind == "paper":
                 self.paper_page(item, sheet)
             c.showPage()
+            done += 1
+            self.report(done, total)
         c.save()
         drawn = PdfReader(io.BytesIO(buffer.getvalue()))
 
@@ -298,6 +304,8 @@ class _ResearchRenderer(_Renderer):
                 fitted = self._fit(writer, self.readers[item.paper].pages[item.pdf_page])
                 if self.opts.stamp_page_numbers:
                     fitted.merge_page(self._stamp(item, sheet))
+            done += 1
+            self.report(done, total)
         names = {"cover": "Front cover", "title": "Title page", "committee": "Committee", "preface": "Preface", "contents": "Contents", "back": "Back cover"}
         seen: set[str] = set()
         papers_parent = None
@@ -319,8 +327,11 @@ class _ResearchRenderer(_Renderer):
         return out.getvalue(), len(self.plan)
 
 
-def render_research_book(data: BookData, papers: list[PaperRow], options: ResearchOptions | None = None) -> tuple[bytes, int, list[str]]:
-    """Return (pdf_bytes, page_count, warnings)."""
+def render_research_book(
+    data: BookData, papers: list[PaperRow], options: ResearchOptions | None = None, progress=None
+) -> tuple[bytes, int, list[str]]:
+    """Return (pdf_bytes, page_count, warnings). *progress(done, total)* may be given; raising from it stops rendering."""
     renderer = _ResearchRenderer(data, papers, options or ResearchOptions())
+    renderer.on_progress = progress
     pdf, count = renderer.render_book()
     return pdf, count, renderer.warnings

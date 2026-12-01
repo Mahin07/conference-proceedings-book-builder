@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -38,13 +39,26 @@ from app.front_matter import router as front_matter_router
 from app.book_preview import router as book_preview_router
 from app.poster_imports import router as poster_imports_router
 from app.history import router as history_router
+from app.generation_jobs import router as generation_jobs_router
+from app.generation_jobs import start_worker, stop_worker
+from app.database import SessionLocal
 from app.university_registration import public_router as registration_public_router
 from app.university_registration import router as registration_admin_router
 
 settings = get_settings()
 # The interactive docs publish the whole API surface; keep them for development only.
 _docs_enabled = settings.app_environment.lower() != "production"
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    start_worker(SessionLocal)
+    try:
+        yield
+    finally:
+        stop_worker()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="ConferenceBookManager API",
     version="0.1.0",
     docs_url="/docs" if _docs_enabled else None,
@@ -95,6 +109,7 @@ app.include_router(history_router)
 app.include_router(password_reset_router)
 app.include_router(auth_sessions_router)
 app.include_router(book_generation_router)
+app.include_router(generation_jobs_router)
 
 
 @app.middleware("http")

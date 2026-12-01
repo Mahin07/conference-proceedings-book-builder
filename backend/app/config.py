@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # books are generated at the same time per API process; other requests get 503 + Retry-After.
     generate_max_concurrent: int = Field(default=1, ge=1)
     generate_wait_seconds: float = Field(default=5, ge=0)
+    # Background generation jobs: one worker thread per API process (disable only for tests/tools).
+    job_worker_enabled: bool = True
+    # A running job with no heartbeat for this long is treated as interrupted (process died).
+    job_stale_seconds: int = Field(default=120, ge=10)
     # Sign-in protection (counts failed attempts)
     login_max_failures: int = Field(default=5, ge=1)
     login_max_failures_per_ip: int = Field(default=30, ge=1)

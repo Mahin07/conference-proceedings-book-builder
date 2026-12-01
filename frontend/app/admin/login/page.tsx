@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
-import { ApiError, apiRequest, MeResponse, ADMIN_SESSION_KEY } from "../../../lib/admin-api";
+import { ApiError, apiRequest, MeResponse, ADMIN_SESSION_KEY, revokeSession, signIn } from "../../../lib/admin-api";
 
 function LoginForm() {
   const router = useRouter();
@@ -18,20 +18,14 @@ function LoginForm() {
     setError("");
     setSubmitting(true);
     try {
-      const result = await apiRequest<{ access_token: string; token_type: string }>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      const identity = await apiRequest<MeResponse>(
-        "/auth/me",
-        {},
-        result.access_token,
-      );
+      const session = await signIn(email, password, "admin");
+      const identity = await apiRequest<MeResponse>("/auth/me", {}, session);
       if (!identity.is_platform_admin) {
+        await revokeSession(session);
         setError("This account does not have Platform Admin access.");
         return;
       }
-      window.sessionStorage.setItem(ADMIN_SESSION_KEY, result.access_token);
+      window.sessionStorage.setItem(ADMIN_SESSION_KEY, session);
       router.replace("/admin");
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 403) {

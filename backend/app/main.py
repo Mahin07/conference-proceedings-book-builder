@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit, urlunsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,6 +32,7 @@ from app.book_generation import router as book_generation_router
 from app.password_reset import router as password_reset_router
 from app.rate_limit import client_ip, limiters
 from app.security import create_access_token, dummy_password_hash, hash_password, verify_password
+from app.session_cookies import CSRF_HEADER, SCOPE_HEADER, token_response
 from app.formatting_templates import router as formatting_templates_router
 from app.platform_admin import router as platform_admin_router
 from app.papers import router as papers_router
@@ -97,7 +98,7 @@ app.add_middleware(
     allow_origins=frontend_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", SCOPE_HEADER, CSRF_HEADER],
     expose_headers=["Accept-Ranges", "Content-Range", "Content-Length", "ETag"],
 )
 app.include_router(platform_admin_router)
@@ -157,7 +158,7 @@ def health() -> dict[str, str]:
     status_code=status.HTTP_201_CREATED,
     tags=["auth"],
 )
-def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
+def register(payload: RegisterRequest, request: Request, response: Response, db: DbSession) -> TokenResponse:
     """Local-development bootstrap: creates one university and its owner account.
 
     This endpoint exists only so a developer can create the first tenant. It must be
@@ -195,11 +196,11 @@ def register(payload: RegisterRequest, db: DbSession) -> TokenResponse:
         )
     )
     db.commit()
-    return TokenResponse(access_token=create_access_token(user.id, user.token_version))
+    return token_response(request, response, create_access_token(user.id, user.token_version))
 
 
 @app.post("/auth/login", response_model=TokenResponse, tags=["auth"])
-def login(payload: LoginRequest, request: Request, db: DbSession) -> TokenResponse:
+def login(payload: LoginRequest, request: Request, response: Response, db: DbSession) -> TokenResponse:
     email = payload.email.lower()
     ip = client_ip(request)
     account_key = f"{email}|{ip}"
@@ -230,7 +231,7 @@ def login(payload: LoginRequest, request: Request, db: DbSession) -> TokenRespon
         )
     if not user.is_platform_admin:
         resolve_current_membership(user, db)
-    return TokenResponse(access_token=create_access_token(user.id, user.token_version))
+    return token_response(request, response, create_access_token(user.id, user.token_version))
 
 
 @app.get("/auth/me", response_model=MeResponse, tags=["auth"])

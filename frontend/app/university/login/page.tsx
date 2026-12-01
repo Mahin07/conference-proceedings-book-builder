@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
-import { ApiError, apiRequest, MeResponse, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
+import { ApiError, apiRequest, MeResponse, revokeSession, signIn, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
 import { isUniversityRole } from "../../../lib/roles";
 
 function UniversityLoginForm() {
@@ -47,17 +47,15 @@ function UniversityLoginForm() {
     setSubmitting(true);
     let credentialsAccepted = false;
     try {
-      const result = await apiRequest<{ access_token: string; token_type: string }>("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email: trimmedEmail, password }),
-      });
+      const session = await signIn(trimmedEmail, password, "university");
       credentialsAccepted = true;
-      const identity = await apiRequest<MeResponse>("/auth/me", {}, result.access_token);
+      const identity = await apiRequest<MeResponse>("/auth/me", {}, session);
       if (identity.is_platform_admin || !identity.university_id || !isUniversityRole(identity.role)) {
+        await revokeSession(session);
         setError("This account does not have university access.");
         return;
       }
-      window.sessionStorage.setItem(UNIVERSITY_SESSION_KEY, result.access_token);
+      window.sessionStorage.setItem(UNIVERSITY_SESSION_KEY, session);
       const redirectParam = searchParams.get("redirect");
       const destination = redirectParam && redirectParam.startsWith("/university") ? redirectParam : "/university";
       router.replace(destination);

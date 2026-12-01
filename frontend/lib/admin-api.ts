@@ -183,6 +183,46 @@ export function clearAdminSession(): void {
   window.dispatchEvent(new Event("cbm:session-expired"));
 }
 
+/**
+ * Browser sessions live in httpOnly cookies set by the API, so page scripts never hold the real
+ * token. What the app keeps in sessionStorage is only a marker ("cookie:university" or
+ * "cookie:admin") that says which session a tab uses. Any other value is treated as a bearer token,
+ * which keeps API scripts and older sessions working.
+ */
+export type SessionScope = "admin" | "university";
+const COOKIE_PREFIX = "cookie:";
+
+export function cookieSession(scope: SessionScope): string {
+  return `${COOKIE_PREFIX}${scope}`;
+}
+
+function readCookie(name: string): string {
+  if (typeof document === "undefined") return "";
+  const match = document.cookie.split("; ").find((part) => part.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : "";
+}
+
+/** Headers that identify the session for a request (used by apiRequest and the PDF viewer). */
+export function sessionHeaders(token: string | null | undefined, method = "GET"): Record<string, string> {
+  if (!token) return {};
+  if (token.startsWith(COOKIE_PREFIX)) {
+    const headers: Record<string, string> = { "X-CBM-Session": token.slice(COOKIE_PREFIX.length) };
+    if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) headers["X-CSRF-Token"] = readCookie("cbm_csrf");
+    return headers;
+  }
+  return { Authorization: `Bearer ${token}` };
+}
+
+/** Signs in and starts a cookie session; returns the marker to keep in sessionStorage. */
+export async function signIn(email: string, password: string, scope: SessionScope): Promise<string> {
+  await apiRequest<{ access_token: string; token_type: string }>("/auth/login", {
+    method: "POST",
+    headers: { "X-CBM-Session": scope },
+    body: JSON.stringify({ email, password }),
+  });
+  return cookieSession(scope);
+}
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -194,11 +234,11 @@ export async function apiRequest<T>(
   if (init.body !== undefined && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  for (const [name, value] of Object.entries(sessionHeaders(token, init.method ?? "GET"))) headers.set(name, value);
 
   let response: Response;
   try {
-    response = await fetch(`${apiBase}${path}`, { ...init, headers, cache: "no-store" });
+    response = await fetch(`${apiBase}${path}`, { ...init, headers, cache: "no-store", credentials: "include" });
   } catch {
     throw new ApiError(
       "The API request could not reach the server. Check the API address and that CORS allows this frontend origin.",
@@ -731,6 +771,12 @@ export function inspectInvitation(invitationToken: string): Promise<InvitationIn
   return apiRequest<InvitationInfo>("/invitations/inspect", { method: "POST", body: JSON.stringify({ token: invitationToken }) });
 }
 
-export function acceptInvitation(invitationToken: string, password: string): Promise<{ access_token: string }> {
-  return apiRequest("/invitations/accept", { method: "POST", body: JSON.stringify({ token: invitationToken, password }) });
+/** Accepts an invitation and starts a university cookie session; returns the session marker. */
+export async function acceptInvitation(invitationToken: string, password: string): Promise<string> {
+  await apiRequest("/invitations/accept", {
+    method: "POST",
+    headers: { "X-CBM-Session": "university" },
+    body: JSON.stringify({ token: invitationToken, password }),
+  });
+  return cookieSession("university");
 }

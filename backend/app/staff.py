@@ -19,7 +19,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import func, select
 
@@ -31,6 +31,7 @@ from app.permissions import OwnerMembership
 from app.rate_limit import client_ip, limiters
 from app.schemas import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, TokenResponse
 from app.security import create_access_token, hash_password, verify_password
+from app.session_cookies import token_response
 
 router = APIRouter(prefix="/staff", tags=["staff"])
 public_router = APIRouter(prefix="/invitations", tags=["staff"])
@@ -247,7 +248,7 @@ def inspect_invitation(payload: InvitationToken, request: Request, db: DbSession
 
 
 @public_router.post("/accept", response_model=TokenResponse)
-def accept_invitation(payload: AcceptInvitation, request: Request, db: DbSession) -> TokenResponse:
+def accept_invitation(payload: AcceptInvitation, request: Request, response: Response, db: DbSession) -> TokenResponse:
     invitation = _usable_invitation(db, payload.token, request)
     university = db.get(University, invitation.university_id)
     if university is None or not university.is_active:
@@ -274,4 +275,4 @@ def accept_invitation(payload: AcceptInvitation, request: Request, db: DbSession
     invitation.accepted_user_id = user.id
     _audit(db, invitation.university_id, user.id, "staff.accept", invitation.id, {"email": invitation.email, "role": invitation.role})
     db.commit()
-    return TokenResponse(access_token=create_access_token(user.id, user.token_version))
+    return token_response(request, response, create_access_token(user.id, user.token_version))

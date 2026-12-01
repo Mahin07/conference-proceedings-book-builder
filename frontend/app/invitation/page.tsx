@@ -50,8 +50,8 @@ function InvitationForm() {
     }
     setSubmitting(true);
     try {
-      const result = await acceptInvitation(token, password);
-      window.sessionStorage.setItem(UNIVERSITY_SESSION_KEY, result.access_token);
+      const session = await acceptInvitation(token, password);
+      window.sessionStorage.setItem(UNIVERSITY_SESSION_KEY, session);
       router.replace("/university");
     } catch (failure) {
       setError(

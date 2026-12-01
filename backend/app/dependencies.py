@@ -1,13 +1,14 @@
 from collections.abc import Callable
 from typing import Annotated
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Membership, RevokedToken, Role, User
 from app.security import decode_access_token
+from app.session_cookies import token_from_cookie
 
 bearer = HTTPBearer(auto_error=False)
 DbSession = Annotated[Session, Depends(get_db)]
@@ -19,14 +20,23 @@ class CurrentMembership:
         self.membership = membership
 
 
+def request_token(request: Request, credentials: HTTPAuthorizationCredentials | None) -> str | None:
+    """The bearer token if one was sent, otherwise the browser's session cookie (CSRF-checked)."""
+    if credentials is not None:
+        return credentials.credentials
+    return token_from_cookie(request)
+
+
 def current_user(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     db: DbSession,
 ) -> User:
-    if credentials is None:
+    token = request_token(request, credentials)
+    if token is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(token)
         user_id = payload.get("sub")
     except jwt.PyJWTError:
         user_id = None

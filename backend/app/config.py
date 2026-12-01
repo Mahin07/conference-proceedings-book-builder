@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "development-only-secret-change-before-use-123456"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    # Browser session cookies are Secure in production by default; override only for special setups.
+    session_cookie_secure: bool | None = None
     frontend_origin: str = "http://localhost:3001"
     app_environment: str = "production"
     public_registration_enabled: bool = False

@@ -24,6 +24,7 @@ import {
   getFormattingHeaderLogo,
   getResearchPaperFileUrl,
   SESSION_KEY,
+  sessionHeaders,
 } from "../lib/admin-api";
 import { roleLabel } from "../lib/roles";
 import { useUniversityIdentity } from "../lib/university-identity";
@@ -86,7 +87,8 @@ async function acquirePdfDocument(
   if (!entry) {
     const task = pdfjs.getDocument({
       url,
-      httpHeaders: { Authorization: `Bearer ${token}` },
+      httpHeaders: sessionHeaders(token),
+      withCredentials: true,
       rangeChunkSize: 64 * 1024,
     });
     entry = {

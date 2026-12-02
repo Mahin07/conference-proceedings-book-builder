@@ -17,7 +17,7 @@ Docker Desktop behaviour, but treat the first Windows run as a trial.
 | Server | 2 CPU, 4 GB RAM, 20 GB disk + space for uploads | Book generation holds a book in memory (roughly 4× the size of its images/papers). |
 | Software | Docker Engine 24+ with Compose v2 | On Windows: Docker Desktop 4.x with the WSL 2 backend. |
 | Network | Ports 80 and 443 reachable; a DNS name pointing at the server | Caddy obtains certificates automatically for a real domain. |
-| Email (optional) | An SMTP account | For password resets and staff invitations. Without it, owners copy invitation links by hand. |
+| Email (optional) | An SMTP account | For registration, activation, password-reset and staff-invitation emails. Without it, owners copy invitation links by hand. See [EMAIL.md](EMAIL.md). |
 
 ## 2. Configuration
 
@@ -33,7 +33,7 @@ readable only by the administrator (`chmod 600 .env.production`).
 | `SITE_ADDRESS` | yes | The public host name, e.g. `books.example.edu` (or `localhost` for a trial). |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | yes | Database created on first start. Use a long random password. |
 | `JWT_SECRET` | yes | At least 32 random characters: `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing it signs everyone out. |
-| `SMTP_*` | no | Outgoing email. |
+| `SMTP_*` | no | Outgoing email; check it with `python -m app.send_test_email you@your-domain`. See [EMAIL.md](EMAIL.md). |
 | `INVITATION_DAYS` | no | Invitation link lifetime (default 7). |
 | `CONFERENCE_SOURCE_*` | no | Read-only conference database, see [CONFERENCE_SOURCE.md](CONFERENCE_SOURCE.md). |
 | `LOG_FORMAT`, `LOG_LEVEL` | no | `json` (default in production) or `text`; `INFO`. |
@@ -169,5 +169,5 @@ again automatically (once).
 | Users are signed out after a few minutes / at once | Sessions last 30 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES`). Changing `JWT_SECRET` ends all sessions. The site must be opened over HTTPS for the session cookie to be sent. |
 | "Missing or invalid CSRF token" | The page was open across a sign-in on another tab or the cookies were cleared; reload the page. |
 | PDF generation slow or "server busy" | One book is built at a time per API process (`GENERATE_MAX_CONCURRENT`); jobs wait in the queue and show progress. Very large books need RAM (section 1). |
-| Invitation emails do not arrive | Without `SMTP_HOST` no email is sent: copy the link from the Staff page. With SMTP, check the API log (addresses are masked there). |
+| Emails do not arrive | Without `SMTP_HOST` no email is sent: copy invitation links from the Staff page. With SMTP, run `python -m app.send_test_email` in the api container and see the troubleshooting table in [EMAIL.md](EMAIL.md). |
 | Conference sync errors | See [CONFERENCE_SOURCE.md](CONFERENCE_SOURCE.md), "Troubleshooting". |

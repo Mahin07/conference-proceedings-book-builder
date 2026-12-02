@@ -144,7 +144,7 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `GENERATE_MAX_CONCURRENT`, `GENERATE_WAIT_SECONDS` | Books generated at the same time per API process (default 1); further requests wait this many seconds, then get 503 "try again". |
 | `PDF_FONT_DIR` | Optional folder with DejaVu fonts. Not needed normally: the fonts are bundled in `backend/app/fonts`. |
 | `LOGIN_*`, `PASSWORD_RESET_*` | Sign-in lockout and password-reset limits (see `.env.example`). |
-| `SMTP_*` | Outgoing email for password-reset links and staff invitations. Without `SMTP_HOST` no email is sent (owners can copy invitation links). |
+| `SMTP_*` | Outgoing email (registration, activation, password reset, staff invitations): host, port, `SMTP_SECURITY` (`auto`/`starttls`/`ssl`/`none`), credentials, `SMTP_FROM`, `SMTP_REPLY_TO`. The server certificate is always verified. Without `SMTP_HOST` no email is sent. See [docs/EMAIL.md](docs/EMAIL.md); test with `python -m app.send_test_email you@example.org`. |
 | `INVITATION_DAYS` | Lifetime of staff invitation links (default 7). |
 | `JOB_WORKER_ENABLED`, `JOB_STALE_SECONDS` | Background PDF worker on/off (default on) and how long a running job may go without a heartbeat before it is treated as interrupted (default 120 s). |
 | `SESSION_COOKIE_SECURE` | Override for the session cookie's Secure flag (default: on in production). |
@@ -277,11 +277,12 @@ ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`)
 ### Last recorded result (2026-12-02)
 
 ```
-backend:     341 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
+backend:     365 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
 frontend:    69 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
 end-to-end:  API 73/73, browser 75/75 (production Docker stack, scripts/e2e-stack.sh)
              subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py)
              mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true)
+             email: real SMTP checks against Mailpit (STARTTLS, implicit TLS, untrusted certificate refused)
              axe WCAG 2.1 A/AA: 0 violations on all 34 pages, desktop and phone width (2026-12-01)
 ```
 
@@ -392,8 +393,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec -it \
 ```
 
 Requirements: Docker, ports 80/443, a DNS name pointing at the server, and RAM for book
-generation (see "Generating the book PDF"). Configure SMTP for password-reset and invitation
-emails. The full guide (Windows/Docker Desktop, HTTPS, upgrades, monitoring, troubleshooting) is
+generation (see "Generating the book PDF"). Configure SMTP for the registration, activation,
+password-reset and invitation emails ([docs/EMAIL.md](docs/EMAIL.md)). The full guide (Windows/Docker Desktop, HTTPS, upgrades, monitoring, troubleshooting) is
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ### Backups and restore

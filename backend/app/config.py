@@ -1,4 +1,7 @@
+from email.utils import parseaddr
 from functools import lru_cache
+from typing import Literal
+
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -77,13 +80,20 @@ class Settings(BaseSettings):
     support_email: str = ""
     # Staff invitations
     invitation_days: int = Field(default=7, ge=1, le=60)
-    # Outgoing email (leave smtp_host empty to disable)
+    # Outgoing email (leave smtp_host empty to disable). See docs/EMAIL.md.
     smtp_host: str = ""
-    smtp_port: int = 587
+    smtp_port: int = Field(default=587, ge=1, le=65535)
     smtp_username: str = ""
     smtp_password: str = ""
+    # Older switch, still honoured when SMTP_SECURITY is "auto": false means no encryption.
     smtp_use_tls: bool = True
+    # auto (ssl on port 465, otherwise starttls) | starttls (usually 587) | ssl (implicit TLS, usually 465)
+    # | none (unencrypted: local test servers only, never with a username and password).
+    smtp_security: Literal["auto", "starttls", "ssl", "none"] = "auto"
+    smtp_timeout_seconds: float = Field(default=15, gt=0, le=120)
     smtp_from: str = "ConferenceBookManager <no-reply@localhost>"
+    # Where replies go; falls back to SUPPORT_EMAIL. Leave both empty for no Reply-To.
+    smtp_reply_to: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @model_validator(mode="after")
@@ -97,6 +107,32 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def validate_smtp(self) -> "Settings":
+        if not self.smtp_host.strip():
+            return self
+        security = smtp_security(self)
+        if security == "none" and (self.smtp_username or self.smtp_password):
+            raise ValueError(
+                "SMTP_USERNAME/SMTP_PASSWORD would be sent unencrypted. Use SMTP_SECURITY=starttls (usually port 587) "
+                "or ssl (usually port 465)."
+            )
+        if (
+            self.app_environment.strip().lower() == "production"
+            and security == "none"
+            and self.smtp_host.strip().lower() not in LOCAL_SMTP_HOSTS
+        ):
+            raise ValueError(
+                "Unencrypted SMTP to another machine is refused in production: emails carry one-time sign-in links. "
+                "Use SMTP_SECURITY=starttls or ssl."
+            )
+        sender = parseaddr(self.smtp_from)[1]
+        if "@" not in sender:
+            raise ValueError("SMTP_FROM must contain an email address, for example: ConferenceBookManager <no-reply@your-domain>")
+        if self.app_environment.strip().lower() == "production" and sender.rsplit("@", 1)[1].lower() in ("localhost", "localhost.localdomain"):
+            raise ValueError("Set SMTP_FROM to an address at your own domain; mail from @localhost is rejected by most providers.")
+        return self
+
+    @model_validator(mode="after")
     def refuse_mock_payments_outside_development(self) -> "Settings":
         if self.mock_payments_enabled and self.app_environment.strip().lower() not in MOCK_PAYMENT_ENVIRONMENTS:
             raise ValueError(
@@ -104,6 +140,18 @@ class Settings(BaseSettings):
                 f"{self.app_environment!r}; it is allowed only when APP_ENVIRONMENT is development or test."
             )
         return self
+
+
+def smtp_security(settings: "Settings") -> str:
+    """The connection security actually used: starttls, ssl or none."""
+    if settings.smtp_security != "auto":
+        return settings.smtp_security
+    if settings.smtp_port == 465:
+        return "ssl"
+    return "starttls" if settings.smtp_use_tls else "none"
+
+
+LOCAL_SMTP_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 def mock_payments_active(settings: "Settings") -> bool:

@@ -2,8 +2,10 @@
 // cancel, fail, succeed -> TEST / MOCK labels -> activation email -> set password -> sign in.
 // Nothing is faked on our side and no request may go to Razorpay.
 //   E2E_BASE=http://127.0.0.1:3000 E2E_API_LOG=/path/to/api.log node e2e/mock_payment_e2e.js
-// The API must run with APP_ENVIRONMENT=development, MOCK_PAYMENTS_ENABLED=true, no Razorpay keys
-// and no SMTP (so the activation email is written to its log). See docs/SUBSCRIPTIONS.md.
+// The API must run with APP_ENVIRONMENT=development, MOCK_PAYMENTS_ENABLED=true and no Razorpay keys.
+// Email: without SMTP the activation email is read from the API log (E2E_API_LOG). With SMTP pointed at
+// Mailpit, set E2E_MAILPIT=http://localhost:8025 and it is read from that inbox instead, which also
+// proves real SMTP delivery. See docs/SUBSCRIPTIONS.md and docs/EMAIL.md.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
@@ -11,6 +13,18 @@ const AxeBuilder = require("@axe-core/playwright").default;
 const BASE = (process.env.E2E_BASE || "http://127.0.0.1:3000").replace(/\/$/, "");
 const OUT = process.env.E2E_OUT || path.join(__dirname, "out");
 const API_LOG = process.env.E2E_API_LOG;
+const MAILPIT = (process.env.E2E_MAILPIT || "").replace(/\/$/, "");
+async function mailpitEmail(to, needle) {
+  for (let i = 0; i < 30; i++) {
+    const list = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json();
+    for (const item of list.messages || []) {
+      const message = await (await fetch(`${MAILPIT}/api/v1/message/${item.ID}`)).json();
+      if (message.Subject.includes(needle)) return message;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`no email "${needle}" for ${to} in Mailpit`);
+}
 fs.mkdirSync(path.join(OUT, "screenshots"), { recursive: true });
 const RUN = Math.random().toString(36).slice(2, 8);
 const EMAIL = `mock.dean.${RUN}@sunrise.example.edu`;
@@ -93,11 +107,19 @@ async function axe(p) {
   await p.screenshot({ path: `${OUT}/screenshots/mock-success.png`, fullPage: true });
   await step(p, "axe: test payment success page", async () => axe(p));
   let activation = "";
-  await step(p, "activation email is labelled TEST / MOCK PAYMENT, one-time link, no password", async () => {
-    const logText = fs.readFileSync(API_LOG, "utf8");
-    const blocks = logText.split("Email not sent").filter((block) => block.includes(EMAIL) && block.includes("/activate?token="));
-    if (!blocks.length) throw new Error("no activation email logged");
-    const last = blocks[blocks.length - 1];
+  await step(p, `activation email is labelled TEST / MOCK PAYMENT, one-time link, no password (${MAILPIT ? "delivered over SMTP to Mailpit" : "from the API log"})`, async () => {
+    let last;
+    if (MAILPIT) {
+      const message = await mailpitEmail(EMAIL, "set your password");
+      last = `${message.Subject}\n${message.Text}`;
+      if (!message.Headers?.["Auto-Submitted"] && !(await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}/headers`)).json())["Auto-Submitted"]) throw new Error("Auto-Submitted header missing");
+      await p.getByText("Activation email sent.").waitFor({ timeout: 15000 });
+    } else {
+      const logText = fs.readFileSync(API_LOG, "utf8");
+      const blocks = logText.split("Email not sent").filter((block) => block.includes(EMAIL) && block.includes("/activate?token="));
+      if (!blocks.length) throw new Error("no activation email logged");
+      last = blocks[blocks.length - 1];
+    }
     if (!last.includes(`[${LABEL}]`) || !last.includes("not a Razorpay payment")) throw new Error("email not labelled");
     if (/password:\s*\S/i.test(last)) throw new Error("email contains a password");
     activation = last.match(/http:\/\/\S+\/activate\?token=[\w-]+/)[0];

@@ -22,7 +22,10 @@ x-api-env: &api-env
   SMTP_USERNAME: ${SMTP_USERNAME:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+  SMTP_SECURITY: ${SMTP_SECURITY:-auto}
+  SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-15}
   SMTP_FROM: ${SMTP_FROM:-ConferenceBookManager <no-reply@localhost>}
+  SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
   INVITATION_DAYS: ${INVITATION_DAYS:-7}
   # Annual subscriptions (Razorpay). Empty keys keep online payment switched off.
   RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}

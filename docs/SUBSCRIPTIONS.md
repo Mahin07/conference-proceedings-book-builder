@@ -48,7 +48,7 @@ Amounts always come from the plan stored in the database, never from the browser
    | `RAZORPAY_WEBHOOK_SECRET` | Webhook signing secret. Without it, webhooks are rejected and only the checkout callback can confirm payments. |
    | `ACTIVATION_LINK_HOURS` | Lifetime of the "set your password" link (default 72). |
    | `SUPPORT_EMAIL` | Shown in the public site's contact section. |
-   | `SMTP_*` | Required for the registration and activation emails (see DEPLOYMENT.md). |
+   | `SMTP_*` | Required for the registration and activation emails (see [EMAIL.md](EMAIL.md)). |
 
 4. **Real prices.** Migration `0015` installs three plans with **sample prices**. The site labels
    them "Sample prices", and they cannot be charged with live (`rzp_live_…`) keys. Set the real

@@ -245,7 +245,7 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
           <h2 id="spreads-title">Spreads</h2>
           <span className={styles.hint}>Left and right page of each opening. The cover stands alone on the right.</span>
         </div>
-        <ol className={styles.spreads}>
+        <ol aria-labelledby="spreads-title" className={styles.spreads} tabIndex={0}>
           {spreads.map((spread) => (
             <li key={spread.key}>
               {cell(spread.left)}
@@ -262,7 +262,7 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
         </div>
 
         <h3 className={styles.group}>Cover and front matter</h3>
-        <div className={styles.tableScroll}>
+        <div aria-label="Cover and front matter pages" className={styles.tableScroll} role="region" tabIndex={0}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -287,7 +287,7 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
             </label>
           )}
         </div>
-        <div className={styles.tableScroll}>
+        <div aria-label="Poster pages" className={styles.tableScroll} role="region" tabIndex={0}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -307,7 +307,7 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
         )}
 
         <h3 className={styles.group}>Closing pages</h3>
-        <div className={styles.tableScroll}>
+        <div aria-label="Closing pages" className={styles.tableScroll} role="region" tabIndex={0}>
           <table className={styles.table}>
             <tbody>{rows.filter((row) => row.page.k === "blank" || row.page.k === "back").map((row) => renderRow(row))}</tbody>
           </table>

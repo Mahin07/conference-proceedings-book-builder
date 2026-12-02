@@ -55,9 +55,10 @@ function LoginForm() {
           : "";
 
   return (
-    <main className="admin-login">
+    <main className="admin-login admin-theme">
       <section className="login-aside" aria-label="Platform administration">
-        <Link className="brand brand-inverse" href="/admin/login">
+        <Link className="brand brand-inverse admin-login-brand" href="/admin/login">
+          <span aria-hidden="true" className="app-brand-mark">CB</span>
           ConferenceBookManager
         </Link>
         <div>

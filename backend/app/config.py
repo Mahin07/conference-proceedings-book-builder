@@ -59,6 +59,16 @@ class Settings(BaseSettings):
     alert_throttle_seconds: int = Field(default=900, ge=0)
     # Readiness fails when the file storage has less free space than this.
     min_free_disk_mb: int = Field(default=500, ge=0)
+    # Subscriptions and payments (Razorpay). Leave the keys empty to keep checkout switched off.
+    # Use rzp_test_ keys for testing; sample (placeholder) plan prices can only be charged with test keys.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    razorpay_api_base: str = "https://api.razorpay.com"
+    # How long the "set your password" link in the activation email stays valid.
+    activation_link_hours: int = Field(default=72, ge=1, le=720)
+    # Shown on the public site's contact section when set.
+    support_email: str = ""
     # Staff invitations
     invitation_days: int = Field(default=7, ge=1, le=60)
     # Outgoing email (leave smtp_host empty to disable)

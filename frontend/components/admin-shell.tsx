@@ -11,10 +11,10 @@ import {
 } from "../lib/admin-api";
 
 const links = [
-  { href: "/admin", label: "Overview" },
-  { href: "/admin/universities", label: "Universities" },
-  { href: "/admin/registrations", label: "Registrations" },
-  { href: "/admin/conferences", label: "Conferences" },
+  { href: "/admin", label: "Overview", icon: "◈" },
+  { href: "/admin/universities", label: "Universities", icon: "⌂" },
+  { href: "/admin/registrations", label: "Registrations", icon: "✉" },
+  { href: "/admin/conferences", label: "Conferences", icon: "❖" },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -75,7 +75,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   if (!ready || !user) {
     return (
-      <main className="center-state" aria-live="polite">
+      <main className="center-state admin-theme" aria-live="polite">
         <span className="eyebrow">ConferenceBookManager</span>
         <p>Verifying administrator access…</p>
       </main>
@@ -86,12 +86,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     links.find((link) => link.href === pathname)?.label ?? "Administration";
 
   return (
-    <div className="admin-frame">
-      <aside className={`sidebar${menuOpen ? " sidebar-open" : ""}`}>
-        <Link className="brand" href="/admin" onClick={() => setMenuOpen(false)}>
-          ConferenceBookManager
+    <div className="admin-frame app-frame admin-theme">
+      <aside className={`sidebar app-sidebar${menuOpen ? " sidebar-open" : ""}`}>
+        <Link className="brand app-brand" href="/admin" onClick={() => setMenuOpen(false)}>
+          <span aria-hidden="true" className="app-brand-mark">
+            CB
+          </span>
+          <span>
+            Conference<span className="app-brand-light">Book</span>Manager
+          </span>
         </Link>
-        <p className="eyebrow sidebar-label">Platform</p>
+        <p className="admin-console-tag">Platform console</p>
         <nav aria-label="Platform administration">
           {links.map((link) => (
             <Link
@@ -101,21 +106,23 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               key={link.href}
               onClick={() => setMenuOpen(false)}
             >
+              <span aria-hidden="true" className="app-nav-icon">
+                {link.icon}
+              </span>
               {link.label}
             </Link>
           ))}
         </nav>
-        <div className="sidebar-foot">
+        <div className="sidebar-foot app-account">
           <span className="eyebrow">Access level</span>
           <strong>Platform Admin</strong>
         </div>
       </aside>
 
-      <div className="main-column">
-        <header className="topbar">
+      <div className="main-column app-main">
+        <header className="topbar app-topbar">
           <button
             aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
             className="menu-toggle"
             onClick={() => setMenuOpen((open) => !open)}
             type="button"

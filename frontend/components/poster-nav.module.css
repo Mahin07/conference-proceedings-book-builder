@@ -1,6 +1,6 @@
-.nav { display: flex; gap: 34px; padding: 0 0; border-bottom: 1px solid var(--rule, #cdcdc9); overflow-x: auto; margin-bottom: 24px; }
-.item { font: 500 13px var(--sans, Helvetica, Arial, sans-serif); padding: 16px 0 14px; text-decoration: none; color: var(--gray-7, #575755); border-bottom: 2px solid transparent; white-space: nowrap; margin-bottom: -1px; }
-.item:hover { color: var(--ink, #000); }
-.on { color: var(--ink, #000); border-bottom-color: var(--ink, #000); }
-.soon { color: var(--gray-5, #858581); cursor: not-allowed; }
-.soon:hover { color: var(--gray-5, #858581); }
+.nav { display: flex; gap: 34px; padding: 0 0; border-bottom: 1px solid var(--rule, #d8e0ea); overflow-x: auto; margin-bottom: 24px; }
+.item { font: 500 13px var(--sans, Helvetica, Arial, sans-serif); padding: 16px 0 14px; text-decoration: none; color: var(--gray-7, #475569); border-bottom: 2px solid transparent; white-space: nowrap; margin-bottom: -1px; }
+.item:hover { color: var(--ink, #0f2a4a); }
+.on { color: var(--ink, #0f2a4a); border-bottom-color: var(--ink, #0f2a4a); }
+.soon { color: var(--gray-5, #5b6b82); cursor: not-allowed; }
+.soon:hover { color: var(--gray-5, #5b6b82); }

@@ -24,6 +24,12 @@ x-api-env: &api-env
   SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
   SMTP_FROM: ${SMTP_FROM:-ConferenceBookManager <no-reply@localhost>}
   INVITATION_DAYS: ${INVITATION_DAYS:-7}
+  # Annual subscriptions (Razorpay). Empty keys keep online payment switched off.
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  ACTIVATION_LINK_HOURS: ${ACTIVATION_LINK_HOURS:-72}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
   LOG_FORMAT: ${LOG_FORMAT:-json}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}

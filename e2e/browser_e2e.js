@@ -130,7 +130,8 @@ async function signIn(page, where, who) {
   const anon = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   watch(anon, "[anon]");
   await step(anon, "public: university registration form submits", async () => {
-    await anon.goto(`${BASE}/university/register`); await settle(anon);
+    // The original admin-reviewed request form (the subscription form is tested in subscription_e2e).
+    await anon.goto(`${BASE}/university/register?mode=request`); await settle(anon);
     const inputs = anon.locator("form input");
     const count = await inputs.count();
     const values = { text: [`Gamma Institute ${RUN}`, "Grace Gamma"], email: [`contact@gamma-${RUN}.example.org`], password: [PASSWORD, PASSWORD] };

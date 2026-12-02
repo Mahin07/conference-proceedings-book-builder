@@ -1,11 +1,11 @@
 .wrap {
-  --ink: #111;
-  --rule: #d1d1cc;
-  --muted: #5f5f5b;
+  --ink: #0f2a4a;
+  --rule: #d8e0ea;
+  --muted: #475569;
   display: grid;
   gap: 22px;
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
 }
 
 .wrap button:focus-visible,
@@ -18,8 +18,8 @@
 .lede {
   max-width: 68ch;
   margin: 0;
-  color: #444;
-  font: 400 17px/1.5 "Newsreader", Georgia, serif;
+  color: #475569;
+  font: 400 17px/1.5 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .warning {
@@ -34,7 +34,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   border: 1px solid var(--rule);
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .stats > div {
@@ -49,7 +49,7 @@
 }
 
 .stats b {
-  font: 400 28px/1.15 "Newsreader", Georgia, serif;
+  font: 400 28px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .stats span {
@@ -74,7 +74,7 @@
   gap: 14px;
   padding: 22px;
   border: 1px solid var(--rule);
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .step h2 {
@@ -127,12 +127,12 @@
   padding: 0 18px;
   color: var(--ink);
   cursor: pointer;
-  font: 500 12.5px "Hanken Grotesk", Arial, sans-serif;
+  font: 500 12.5px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
   text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {
-  background: #e7e7e3;
+  background: #e8eef6;
 }
 
 .btn:disabled {
@@ -146,12 +146,12 @@
 }
 
 .primary:hover:not(:disabled) {
-  background: #333;
+  background: #1e293b;
 }
 
 .progress {
   height: 6px;
-  background: #e4e4e0;
+  background: #d8e0ea;
 }
 
 .progress i {
@@ -211,7 +211,7 @@
   page: cbmbook;
   break-after: page;
   background: #fff;
-  color: #111;
+  color: #0f2a4a;
 }
 
 .sheet:last-child {
@@ -221,7 +221,7 @@
 .cover {
   justify-content: center;
   padding: 30mm;
-  background: #111;
+  background: #0f2a4a;
   color: #fff;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -295,7 +295,7 @@
 }
 
 .text p span {
-  color: #555;
+  color: #475569;
 }
 
 .body {
@@ -305,7 +305,7 @@
 }
 
 .names {
-  color: #333;
+  color: #1e293b;
 }
 
 .pre {
@@ -329,7 +329,7 @@
 .toc i {
   flex: 1;
   min-width: 6mm;
-  border-bottom: 1px dotted #666;
+  border-bottom: 1px dotted #475569;
   transform: translateY(-.8mm);
 }
 
@@ -338,7 +338,7 @@
   right: 0;
   bottom: 12mm;
   left: 0;
-  color: #555;
+  color: #475569;
   font: 500 9pt Arial, sans-serif;
   text-align: center;
 }
@@ -385,7 +385,7 @@
   width: 100%;
   margin: 0 0 4mm;
   border: 0;
-  border-top: .3mm solid #111;
+  border-top: .3mm solid #0f2a4a;
 }
 
 .imgBox {
@@ -426,7 +426,7 @@
 }
 
 .footerRule {
-  border-top: .3mm solid #111;
+  border-top: .3mm solid #0f2a4a;
 }
 
 .infoBox {
@@ -454,7 +454,7 @@
 
 .serverHead h2 {
   margin: 0 0 4px;
-  font: 400 24px/1.15 "Newsreader", Georgia, serif;
+  font: 400 24px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .serverHead .hint {
@@ -509,6 +509,12 @@
 
 .altHead {
   margin: 12px 0 0;
-  font: 400 20px/1.2 "Newsreader", Georgia, serif;
+  font: 400 20px/1.2 "Newsreader Variable", "Newsreader", Georgia, serif;
   color: var(--muted);
+}
+
+/* ===== Navy & gold layer ===== */
+.btn {
+  border-radius: 8px;
+  font-weight: 600;
 }

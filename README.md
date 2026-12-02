@@ -23,6 +23,10 @@ by the application.
   roles and remove access; permissions follow the matrix in `backend/app/permissions.py`.
 - Read-only conference sync from an institution database with preview and "Sync now"
   ([docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md)); manual conference creation still works.
+- Public website with annual plans: organizations register, pay through Razorpay (verified on the
+  server) and are activated automatically ([docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md)).
+- Two visual themes: navy & gold for the public site and university workspace, slate & teal for
+  the platform admin console (`frontend/app/theme.css`). Fonts are self-hosted.
 - Browser sessions in httpOnly cookies with CSRF protection; bearer tokens for API clients.
 - JSON logs with request IDs, readiness checks, error tracking and webhook alerts.
 - PostgreSQL schema managed through Alembic migrations.
@@ -50,6 +54,8 @@ backend/
     permissions.py        Owner / editor / viewer permission matrix
     staff.py              Staff invitations, roles and removal
     session_cookies.py    httpOnly cookie sessions and CSRF checks
+    subscriptions.py      Plans, paid registration, payment verification, activation
+    payments/             Payment provider interface and the Razorpay adapter
     observability.py      Logging, request IDs, readiness, error tracking, alerts
     main.py               FastAPI application and routes
   alembic/
@@ -63,7 +69,7 @@ frontend/
   lib/                    Backend API contracts and browser request helper
 e2e/                      API and browser end-to-end tests (run against a throwaway stack)
 scripts/                  test-all.sh (whole pipeline), e2e-stack.sh (throwaway Docker stack)
-docs/                     DEPLOYMENT.md, CONFERENCE_SOURCE.md
+docs/                     DEPLOYMENT.md, CONFERENCE_SOURCE.md, SUBSCRIPTIONS.md
 deploy/                   Caddyfile, backup.sh, monitor.sh
 .github/workflows/ci.yml  Continuous integration
 docker-compose.yml        Local PostgreSQL + API + web
@@ -143,6 +149,8 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `LOG_FORMAT`, `LOG_LEVEL` | `json` (default in production) or `text`; log level (default `INFO`). |
 | `ALERT_WEBHOOK_URL`, `ALERT_THROTTLE_SECONDS` | Optional webhook for operator alerts; the same alert at most once per 900 s by default. |
 | `MIN_FREE_DISK_MB` | Readiness fails when the file storage has less free space (default 500). |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online subscription payment; empty keys keep checkout off. See [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md). |
+| `ACTIVATION_LINK_HOURS`, `SUPPORT_EMAIL` | Lifetime of the post-payment "set your password" link (default 72 h); contact address on the public site. |
 
 To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
 for the command, then run `python -m app.bootstrap_platform_admin` from `backend`. The command
@@ -265,9 +273,11 @@ ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`)
 ### Last recorded result (2026-12-01)
 
 ```
-backend:     301 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
-frontend:    57 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+backend:     317 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
+frontend:    60 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
 end-to-end:  API 73/73, browser 75/75 (production Docker stack, scripts/e2e-stack.sh)
+             subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py)
+             axe WCAG 2.1 A/AA: 0 violations on all 34 pages, desktop and phone width
 ```
 
 ## API reference

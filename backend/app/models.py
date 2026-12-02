@@ -42,6 +42,10 @@ class University(Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    # 'university' or 'independent_organizer'. Both use the same workspace and permissions.
+    organization_type: Mapped[str] = mapped_column(String(30), nullable=False, default="university", server_default="university")
+    # Public organization ID (e.g. CBM-26-7K3QX9), issued when a paid registration is activated.
+    organization_code: Mapped[str | None] = mapped_column(String(20), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     memberships: Mapped[list["Membership"]] = relationship(back_populates="university")
 
@@ -318,9 +322,11 @@ class StaffInvitation(Base):
 
 
 class RegistrationStatus(StrEnum):
-    PENDING = "pending"
-    APPROVED = "approved"
+    PENDING = "pending"  # request-access flow: waiting for a Platform Admin
+    APPROVED = "approved"  # organization created (by an admin, or by a verified payment)
     REJECTED = "rejected"
+    AWAITING_PAYMENT = "awaiting_payment"  # subscription flow: registered, not yet paid
+    SUPERSEDED = "superseded"  # an unpaid subscription registration replaced by a newer one
 
 
 class UniversityRegistrationRequest(Base):
@@ -335,7 +341,7 @@ class UniversityRegistrationRequest(Base):
     __tablename__ = "university_registration_requests"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('pending', 'approved', 'rejected')",
+            "status IN ('pending', 'approved', 'rejected', 'awaiting_payment', 'superseded')",
             name="ck_university_registration_status",
         ),
     )
@@ -344,7 +350,20 @@ class UniversityRegistrationRequest(Base):
     requested_slug: Mapped[str] = mapped_column(String(100), nullable=False)
     contact_name: Mapped[str] = mapped_column(String(255), nullable=False)
     contact_email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Request-access flow only. The subscription flow sets the password through the activation link.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    # 'review' (original request-access flow) or 'subscription' (choose a plan and pay).
+    flow: Mapped[str] = mapped_column(String(20), nullable=False, default="review", server_default="review")
+    organization_type: Mapped[str] = mapped_column(String(30), nullable=False, default="university", server_default="university")
+    designation: Mapped[str | None] = mapped_column(String(255))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    website: Mapped[str | None] = mapped_column(String(500))
+    address: Mapped[str | None] = mapped_column(String(1000))
+    plan_id: Mapped[str | None] = mapped_column(ForeignKey("subscription_plans.id", ondelete="SET NULL"))
+    # SHA-256 of the private key that lets the registrant follow and pay for this registration.
+    access_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # pending | sent | not_configured | failed (subscription flow, after activation)
+    activation_email_status: Mapped[str | None] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=RegistrationStatus.PENDING.value, index=True
     )
@@ -371,4 +390,89 @@ class ConferenceSyncRun(Base):
     actor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SubscriptionPlan(Base):
+    """An annual plan offered on the public site. Prices are in minor units (paise for INR).
+
+    ``is_placeholder`` marks sample prices shipped with the software; the public site labels them,
+    and they can only be charged with Razorpay test keys.
+    """
+
+    __tablename__ = "subscription_plans"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    code: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    summary: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    price_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    duration_months: Mapped[int] = mapped_column(Integer, nullable=False, default=12)
+    features: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    limits: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    is_placeholder: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (CheckConstraint("price_minor >= 0", name="ck_subscription_plans_price"),)
+
+
+class Payment(Base):
+    """One checkout attempt (a gateway order). Only the backend decides that it was paid."""
+
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('created', 'paid', 'failed', 'amount_mismatch', 'needs_refund')",
+            name="ck_payments_status",
+        ),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    registration_id: Mapped[str] = mapped_column(
+        ForeignKey("university_registration_requests.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    plan_id: Mapped[str | None] = mapped_column(ForeignKey("subscription_plans.id", ondelete="SET NULL"))
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    provider_order_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    provider_payment_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="created", index=True)
+    failure_reason: Mapped[str | None] = mapped_column(String(500))
+    verified_via: Mapped[str | None] = mapped_column(String(20))  # checkout | webhook
+    university_id: Mapped[str | None] = mapped_column(ForeignKey("universities.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PaymentEvent(Base):
+    """A gateway webhook delivery, recorded once per event id so retries are not processed twice."""
+
+    __tablename__ = "payment_events"
+    __table_args__ = (UniqueConstraint("provider", "event_id", name="uq_payment_events_provider_event"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    event_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id", ondelete="SET NULL"))
+    outcome: Mapped[str] = mapped_column(String(50), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Subscription(Base):
+    """An organization's paid annual subscription."""
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'expired', 'cancelled')", name="ck_subscriptions_status"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    university_id: Mapped[str] = mapped_column(ForeignKey("universities.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id: Mapped[str | None] = mapped_column(ForeignKey("subscription_plans.id", ondelete="SET NULL"))
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

@@ -1,11 +1,11 @@
 .wrap {
-  --ink: #111;
-  --rule: #d1d1cc;
-  --muted: #5f5f5b;
+  --ink: #0f2a4a;
+  --rule: #d8e0ea;
+  --muted: #475569;
   display: grid;
   gap: 24px;
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
 }
 
 .wrap button:focus-visible,
@@ -18,8 +18,8 @@
 .lede {
   max-width: 66ch;
   margin: 0;
-  color: #444;
-  font: 400 17px/1.5 "Newsreader", Georgia, serif;
+  color: #475569;
+  font: 400 17px/1.5 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .warning {
@@ -34,7 +34,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   border: 1px solid var(--rule);
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .stats > div {
@@ -49,7 +49,7 @@
 }
 
 .stats b {
-  font: 400 28px/1.15 "Newsreader", Georgia, serif;
+  font: 400 28px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .stats span {
@@ -64,12 +64,12 @@
   gap: 16px;
   padding: 24px 28px;
   border: 1px solid var(--rule);
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .panel h2 {
   margin: 0;
-  font: 400 24px/1.15 "Newsreader", Georgia, serif;
+  font: 400 24px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .head {
@@ -88,7 +88,7 @@
 
 .group {
   margin: 8px 0 0;
-  font: 500 11px "Hanken Grotesk", Arial, sans-serif;
+  font: 500 11px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -138,13 +138,13 @@
 }
 
 .info .dot {
-  background: #8d8d89;
+  background: #5b6b82;
 }
 
 .tag {
   border: 1px solid #cfcfca;
   padding: 2px 8px;
-  color: #555;
+  color: #475569;
   font-size: 11px;
 }
 
@@ -174,7 +174,7 @@
   width: 44px;
   height: 58px;
   place-items: center;
-  border: 1px solid #c9c9c5;
+  border: 1px solid #c3cdda;
   background: #fff;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -187,13 +187,13 @@
 .empty {
   border-style: dashed;
   background: transparent;
-  border-color: #dcdcd8;
+  border-color: #d8e0ea;
 }
 
 .k_cover,
 .k_back {
-  background: #111;
-  border-color: #111;
+  background: #0f2a4a;
+  border-color: #0f2a4a;
   color: #fff;
 }
 
@@ -202,7 +202,7 @@
 }
 
 .k_blank {
-  background: #f1f1ee;
+  background: #f3f6fa;
   color: #888;
 }
 
@@ -281,7 +281,7 @@
 
 .bar {
   height: 8px;
-  background: #e4e4e0;
+  background: #d8e0ea;
 }
 
 .bar i {
@@ -311,13 +311,13 @@
   padding: 0 16px;
   color: var(--ink);
   cursor: pointer;
-  font: 500 12.5px "Hanken Grotesk", Arial, sans-serif;
+  font: 500 12.5px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
   text-decoration: none;
   transition: background .15s;
 }
 
 .btn:hover {
-  background: #e7e7e3;
+  background: #e8eef6;
 }
 
 .state {
@@ -352,4 +352,10 @@
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
+
+/* ===== Navy & gold layer ===== */
+.btn {
+  border-radius: 8px;
+  font-weight: 600;
 }

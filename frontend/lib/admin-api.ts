@@ -4,6 +4,8 @@ export type MeResponse = {
   is_platform_admin: boolean;
   university_id: string | null;
   role: string | null;
+  university_name?: string | null;
+  organization_code?: string | null;
 };
 
 export type University = {

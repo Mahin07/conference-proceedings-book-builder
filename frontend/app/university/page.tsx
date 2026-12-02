@@ -87,124 +87,108 @@ export default function UniversityDashboardPage() {
     setYear(event.target.value);
   }
 
+  const activeCount = conferences.filter((conference) => conference.is_active).length;
+  const latestYear = years[0];
+  const organizationName = user.university_name || "Your conferences";
+
   return (
-    <div className="university-dashboard sel-wrap">
-      <aside className="university-dashboard-intro sel-side" aria-labelledby="university-dashboard-heading">
-        <p className="eyebrow lbl">Open a proceedings volume</p>
-        <h1 id="university-dashboard-heading">Select a conference</h1>
-        <p className="university-dashboard-lede lede">
-          Every conference listed here already exists in the source database. Choose one to open
-          its proceedings workspace.
-        </p>
-
-        <div className="university-source-note source">
-          <span aria-hidden="true" className="university-source-icon" />
+    <div className="dash">
+      <section className="dash-hero" aria-labelledby="university-dashboard-heading">
+        <div className="dash-hero-copy">
+          <p className="dash-kicker">Proceedings workspace</p>
+          <h1 id="university-dashboard-heading">{organizationName}</h1>
+          <p className="dash-lede">
+            Choose a conference to prepare its Research Paper Book and Poster Book: import papers, arrange them, check the
+            front matter and create the print-ready PDF.
+          </p>
+        </div>
+        <dl className="dash-stats">
           <div>
-            <strong>Source database</strong>
-            <span>
-              {sourceSystems.length > 0
-                ? `Source system${sourceSystems.length === 1 ? "" : "s"}: ${sourceSystems.join(", ")}. `
-                : "Source system details are not supplied. "}
-              Conference details are maintained at the source, not here.
-            </span>
+            <dt>Conferences</dt>
+            <dd>{loading ? "…" : conferences.length}</dd>
           </div>
-        </div>
-
-        <div className="university-dashboard-controls controls" aria-label="Conference filters">
-          <label className="field-label field">
-            <span className="lbl">Search</span>
-            <input
-              autoComplete="off"
-              className="inp"
-              id="q"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Title, organization or venue"
-              type="search"
-              value={query}
-            />
-          </label>
-          <div className="university-dashboard-selects two">
-            <label className="field-label field">
-              <span className="lbl">Year</span>
-              <select className="sel" id="yr" onChange={updateYear} value={year}>
-                <option value="">All years</option>
-                {years.map((availableYear) => (
-                  <option key={availableYear} value={availableYear}>{availableYear}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field-label field">
-              <span className="lbl">Sort by</span>
-              <select className="sel" id="sort" onChange={(event) => setSort(event.target.value as SortOption)} value={sort}>
-                <option value="newest">Newest first</option>
-                <option value="title">Title, A to Z</option>
-                <option value="status">Book status</option>
-              </select>
-            </label>
+          <div>
+            <dt>In progress</dt>
+            <dd>{loading ? "…" : activeCount}</dd>
           </div>
-        </div>
-      </aside>
+          <div>
+            <dt>Latest year</dt>
+            <dd>{loading ? "…" : latestYear ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Your role</dt>
+            <dd>{roleLabel(user.role)}</dd>
+          </div>
+        </dl>
+      </section>
 
-      <section className="university-dashboard-records" aria-label="Available conferences">
-        <div className="university-dashboard-records-head list-head">
-          <span>
-            <strong id="count">
-              {loading
-                ? "Loading conferences"
-                : `${filteredConferences.length} ${filteredConferences.length === 1 ? "conference" : "conferences"}`}
-            </strong>
-            {!loading && <span> in the source database</span>}
-          </span>
+      <section className="dash-toolbar" aria-label="Conference filters">
+        <label className="dash-field dash-search" htmlFor="q">
+          <span>Search</span>
+          <input
+            autoComplete="off"
+            id="q"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Title, organization or venue"
+            type="search"
+            value={query}
+          />
+        </label>
+        <label className="dash-field" htmlFor="yr">
+          <span>Year</span>
+          <select id="yr" onChange={updateYear} value={year}>
+            <option value="">All years</option>
+            {years.map((availableYear) => (
+              <option key={availableYear} value={availableYear}>{availableYear}</option>
+            ))}
+          </select>
+        </label>
+        <label className="dash-field" htmlFor="sort">
+          <span>Sort by</span>
+          <select id="sort" onChange={(event) => setSort(event.target.value as SortOption)} value={sort}>
+            <option value="newest">Newest first</option>
+            <option value="title">Title, A to Z</option>
+            <option value="status">Book status</option>
+          </select>
+        </label>
+        <p className="dash-count" aria-live="polite">
+          <strong id="count">
+            {loading
+              ? "Loading conferences"
+              : `${filteredConferences.length} ${filteredConferences.length === 1 ? "conference" : "conferences"}`}
+          </strong>
           <span id="sortnote">{sortLabels[sort]}</span>
-        </div>
+        </p>
+      </section>
+
+      <p className="dash-source">
+        <span aria-hidden="true" className="dash-source-dot" />
+        {sourceSystems.length > 0
+          ? `From ${sourceSystems.join(", ")}. `
+          : ""}
+        Conference details are maintained in your conference database or by the platform team, not here.
+      </p>
+
+      <section aria-label="Available conferences">
         {loading ? (
-          <div className="loading-panel university-dashboard-state" aria-live="polite">Preparing your conference collection…</div>
+          <div className="loading-panel dash-state" aria-live="polite">Preparing your conference collection…</div>
         ) : error ? (
-          <div className="error-panel university-dashboard-state" role="alert">{error}</div>
+          <div className="error-panel dash-state" role="alert">{error}</div>
         ) : filteredConferences.length === 0 ? (
-          <div className="university-dashboard-empty" role="status">
-            <p className="eyebrow lbl">{conferences.length === 0 ? "No records" : "No matching conference"}</p>
-            <h2>{conferences.length === 0 ? "No conferences are available." : "Nothing in the source database matches your search."}</h2>
-            <p>{conferences.length === 0 ? "When conference records are available to your university, they will appear here." : "Try another title, venue or year. Conferences are added at the source, not in ConferenceBookManager."}</p>
+          <div className="dash-empty" role="status">
+            <h2>{conferences.length === 0 ? "No conferences are available yet" : "No conference matches your search"}</h2>
+            <p>{conferences.length === 0 ? "When conference records are available to your organization, they will appear here." : "Try another title, venue or year."}</p>
           </div>
         ) : (
-          <div className="university-dashboard-list" id="rows">
+          <div className="dash-grid" id="rows">
             {filteredConferences.map((conference, index) => {
               const booksUrl = `/university/conferences/${encodeURIComponent(conference.id)}/books`;
               const organization = conference.organization || conference.source_system;
               const venueAndDates = [conference.location, conference.dates].filter(Boolean).join(", ");
 
               return (
-                <article className="university-conference-row crow" key={conference.id}>
-                  <p className="university-conference-year yr">{conference.year}</p>
-                  <div className="university-conference-details">
-                    <h2>{conference.title}</h2>
-                    <p className="university-conference-caption">
-                      {organization && <span className="org">{organization}</span>}
-                      {venueAndDates && <span className="where">{venueAndDates}</span>}
-                      {!organization && !venueAndDates && (
-                        <>
-                          {conference.source_external_id && <span>Source ID {conference.source_external_id}</span>}
-                          {!conference.source_external_id && <span>Source metadata not supplied</span>}
-                        </>
-                      )}
-                    </p>
-                    <div className="university-status-row st">
-                      <b>{conference.is_active ? "In progress" : "Archived"}</b>
-                      <span>
-                        {conference.source_system
-                          ? `Source: ${conference.source_system}`
-                          : "Conference record ready"}
-                      </span>
-                    </div>
-                    <p className="university-conference-access acc">
-                      Your access: <b>{roleLabel(user.role)}</b>
-                    </p>
-                    <Link className="university-conference-link go" href={booksUrl}>
-                      Choose a book <span aria-hidden="true">→</span>
-                    </Link>
-                  </div>
-                  <Link className="university-book-cover-link" href={booksUrl}>
+                <article className="dash-card" key={conference.id}>
+                  <Link className="university-book-cover-link dash-cover" href={booksUrl}>
                     {/* The cover's own text names the link, so speech and voice control match what is shown. */}
                     <div className={`university-book-cover cover university-book-cover-${index % 3}`}>
                       <span className="university-book-cover-kicker">Proceedings</span>
@@ -215,12 +199,33 @@ export default function UniversityDashboardPage() {
                       </span>
                     </div>
                   </Link>
+                  <div className="dash-card-body">
+                    <div className="dash-card-meta">
+                      <span className="dash-year">{conference.year}</span>
+                      <span className={`dash-status${conference.is_active ? "" : " dash-status-archived"}`}>
+                        {conference.is_active ? "In progress" : "Archived"}
+                      </span>
+                    </div>
+                    <h2>{conference.title}</h2>
+                    <p className="dash-caption">
+                      {[organization, venueAndDates].filter(Boolean).join(" · ") ||
+                        (conference.source_external_id ? `Source ID ${conference.source_external_id}` : "Conference record ready")}
+                    </p>
+                    <div className="dash-card-foot">
+                      <span>
+                        Your access: <b>{roleLabel(user.role)}</b>
+                      </span>
+                      <Link className="dash-open" href={booksUrl}>
+                        Choose a book
+                      </Link>
+                    </div>
+                  </div>
                 </article>
               );
             })}
           </div>
         )}
-        {!loading && !error && <p className="university-dashboard-endnote endnote" id="endnote">Missing a conference? It has to be added to the source database first.</p>}
+        {!loading && !error && <p className="dash-endnote" id="endnote">Missing a conference? It has to be added to the conference database or by the platform team first.</p>}
       </section>
     </div>
   );

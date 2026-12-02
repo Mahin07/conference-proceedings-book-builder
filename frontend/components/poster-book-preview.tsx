@@ -474,7 +474,7 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
         className={`${styles.slot} ${styles.tplPage}`}
         style={{
           padding: tpl ? `${tpl.page_top * MM}px ${tpl.page_side * MM}px ${tpl.page_bottom * MM}px` : `${14 * MM}px ${14 * MM}px ${18 * MM}px`,
-          fontFamily: sans ? '"Hanken Grotesk", Arial, sans-serif' : '"Newsreader", Georgia, serif',
+          fontFamily: sans ? '"Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif' : '"Newsreader Variable", "Newsreader", Georgia, serif',
         }}
       >
         {tpl?.header_on && (
@@ -732,7 +732,13 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
               key={i}
               onClick={() => goTo(i)}
               ref={(node) => {
-                if (node && visible.includes(i) && !isFull) node.scrollIntoView?.({ block: "nearest", inline: "center" });
+                // Centre the current thumbnail inside the strip only. scrollIntoView also scrolled the
+                // whole page down to the strip on load, hiding the header and title.
+                if (!node || !visible.includes(i) || isFull) return;
+                const strip = node.parentElement;
+                if (!strip) return;
+                const offset = node.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+                strip.scrollLeft += offset - (strip.clientWidth - node.offsetWidth) / 2;
               }}
               type="button"
             >

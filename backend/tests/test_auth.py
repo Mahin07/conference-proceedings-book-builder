@@ -291,6 +291,8 @@ def test_login_allows_a_platform_admin_without_a_membership(
         "is_platform_admin": True,
         "university_id": None,
         "role": None,
+        "university_name": None,
+        "organization_code": None,
     }
     assert "password_hash" not in me_response.text
 
@@ -306,6 +308,8 @@ def test_me_returns_identity_and_role(client: TestClient) -> None:
     assert body["is_platform_admin"] is False
     assert body["role"] == Role.OWNER.value
     assert body["university_id"] == university_id_for(client, token)
+    # The workspace sidebar shows the university's name, so it comes with the identity.
+    assert body["university_name"] == "University of Alpha"
     assert "password" not in response.text
 
 

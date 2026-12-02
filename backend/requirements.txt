@@ -15,9 +15,10 @@ python-docx==1.1.2
 pypdf==6.21.4
 Pillow==13.0.0
 reportlab==4.2.5
+# Server-side calls to the payment gateway (Razorpay); also used by the tests.
+httpx==0.28.1
 
 # Tests
 # Kept in this file (not a separate dev-requirements) because `docker compose run --rm api
 # pytest` installs requirements.txt inside the api image and must have pytest available.
 pytest==9.2.0
-httpx==0.28.1

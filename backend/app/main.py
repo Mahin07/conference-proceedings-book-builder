@@ -45,6 +45,8 @@ from app.conference_sync import router as conference_sync_router
 from app.staff import public_router as invitations_router
 from app.staff import router as staff_router
 from app.observability import configure_logging, request_context
+from app.subscriptions import admin_router as subscriptions_admin_router
+from app.subscriptions import router as subscriptions_router
 from app.observability import router as observability_router
 from app.generation_jobs import start_worker, stop_worker
 from app.database import SessionLocal
@@ -121,6 +123,8 @@ app.include_router(staff_router)
 app.include_router(conference_sync_router)
 app.include_router(invitations_router)
 app.include_router(observability_router)
+app.include_router(subscriptions_router)
+app.include_router(subscriptions_admin_router)
 
 # Request IDs, access log and unhandled-error tracking. Registered before security_headers so that
 # middleware wraps it and the generic 500 response also gets the hardening headers.
@@ -256,6 +260,8 @@ def me(db: DbSession, user: User = Depends(current_user)) -> MeResponse:
         email=user.email,
         is_platform_admin=False,
         university_id=membership.university_id,
+        university_name=membership.university.name,
+        organization_code=membership.university.organization_code,
         role=membership.role,
     )
 

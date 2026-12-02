@@ -132,7 +132,7 @@ def list_registrations(
     db: DbSession,
     _: PlatformAdmin,
     status_filter: Annotated[
-        str | None, Query(alias="status", pattern="^(pending|approved|rejected)$")
+        str | None, Query(alias="status", pattern="^(pending|approved|rejected|awaiting_payment|superseded)$")
     ] = None,
 ) -> list[UniversityRegistrationRequest]:
     query = select(UniversityRegistrationRequest).order_by(

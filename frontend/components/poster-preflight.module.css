@@ -1,11 +1,11 @@
 .wrap {
-  --ink: #111;
-  --rule: #d1d1cc;
-  --muted: #5f5f5b;
+  --ink: #0f2a4a;
+  --rule: #d8e0ea;
+  --muted: #475569;
   display: grid;
   gap: 22px;
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
 }
 
 .wrap button:focus-visible,
@@ -23,7 +23,7 @@
   padding: 24px 28px;
   border: 1px solid var(--ink);
   border-left-width: 8px;
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .verdict span {
@@ -35,12 +35,12 @@
 
 .verdict h2 {
   margin: 4px 0;
-  font: 400 34px/1.1 "Newsreader", Georgia, serif;
+  font: 400 34px/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .verdict p {
   margin: 0;
-  color: #333;
+  color: #1e293b;
 }
 
 .ok {
@@ -56,7 +56,7 @@
 }
 
 .run {
-  border-left-color: #8d8d89;
+  border-left-color: #5b6b82;
 }
 
 .verdictActions {
@@ -68,7 +68,7 @@
 .progress {
   grid-column: 1 / -1;
   height: 6px;
-  background: #e4e4e0;
+  background: #d8e0ea;
 }
 
 .progress i {
@@ -82,7 +82,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   border: 1px solid var(--rule);
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .stats > div {
@@ -97,7 +97,7 @@
 }
 
 .stats b {
-  font: 400 28px/1.15 "Newsreader", Georgia, serif;
+  font: 400 28px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .stats span {
@@ -119,12 +119,12 @@
   gap: 12px;
   padding: 22px 28px;
   border: 1px solid var(--rule);
-  background: #fafaf9;
+  background: #ffffff;
 }
 
 .panel h2 {
   margin: 0;
-  font: 400 24px/1.15 "Newsreader", Georgia, serif;
+  font: 400 24px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .head {
@@ -172,7 +172,7 @@
   height: 10px;
   margin-top: 6px;
   border-radius: 50%;
-  background: #8d8d89;
+  background: #5b6b82;
 }
 
 .pass .dot {
@@ -190,7 +190,7 @@
 .tag {
   border: 1px solid #cfcfca;
   padding: 2px 9px;
-  color: #555;
+  color: #475569;
   font-size: 11px;
 }
 
@@ -212,7 +212,7 @@
   margin: 8px 0 4px;
   overflow: auto;
   padding-left: 18px;
-  color: #333;
+  color: #1e293b;
   font-size: 12.5px;
 }
 
@@ -239,12 +239,12 @@
   padding: 0 16px;
   color: var(--ink);
   cursor: pointer;
-  font: 500 12.5px "Hanken Grotesk", Arial, sans-serif;
+  font: 500 12.5px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
   text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {
-  background: #e7e7e3;
+  background: #e8eef6;
 }
 
 .btn:disabled {
@@ -280,4 +280,10 @@
     border-right: 0;
     border-bottom: 1px solid var(--rule);
   }
+}
+
+/* ===== Navy & gold layer ===== */
+.btn {
+  border-radius: 8px;
+  font-weight: 600;
 }

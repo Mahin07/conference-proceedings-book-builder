@@ -5,6 +5,7 @@ import UniversityShell from "../../components/university-shell";
 
 export default function UniversityLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/university/login" || pathname === "/university/register") return children;
+  // Public pages: sign-in, registration and the registration payment/status page.
+  if (pathname === "/university/login" || pathname.startsWith("/university/register")) return children;
   return <UniversityShell>{children}</UniversityShell>;
 }

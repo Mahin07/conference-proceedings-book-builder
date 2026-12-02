@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { apiRequest, Conference, errorMessage, University } from "../../../lib/admin-api";
+import { apiRequest, Conference, errorMessage, listRegistrationRequests, University } from "../../../lib/admin-api";
 import StatusPill from "../../../components/status-pill";
 
 export default function DashboardPage() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [conferences, setConferences] = useState<Conference[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<number | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -24,6 +25,10 @@ export default function DashboardPage() {
       })
       .catch((requestError: unknown) => setError(errorMessage(requestError)))
       .finally(() => setLoading(false));
+    // The request count is extra: if it cannot be loaded, the card says so and the rest still works.
+    listRegistrationRequests(token, "pending")
+      .then((rows) => setPendingRequests(rows.length))
+      .catch(() => setPendingRequests(null));
   }, []);
 
   return (
@@ -53,10 +58,20 @@ export default function DashboardPage() {
               <strong>{conferences.length}</strong>
               <span className="summary-note">{conferences.filter((item) => item.is_active).length} active</span>
             </article>
-            <article className="summary-card summary-card-quiet">
-              <span className="eyebrow">Management</span>
-              <strong>Global</strong>
-              <span className="summary-note">Platform administrator access</span>
+            <article className={`summary-card${pendingRequests ? " summary-card-attention" : ""}`}>
+              <span className="eyebrow">Access requests</span>
+              <strong>{typeof pendingRequests === "number" ? pendingRequests : "–"}</strong>
+              <span className="summary-note">
+                {pendingRequests === undefined ? (
+                  "Counting pending requests…"
+                ) : pendingRequests === null ? (
+                  "Could not load pending requests"
+                ) : (
+                  <Link className="text-link" href="/admin/registrations">
+                    {pendingRequests === 1 ? "1 request waiting for review" : `${pendingRequests} requests waiting for review`}
+                  </Link>
+                )}
+              </span>
             </article>
           </section>
 

@@ -139,15 +139,9 @@ export default function UniversityBookSelectionPage() {
                         Open book <span aria-hidden="true">→</span>
                       </Link>
                     </div>
-                    <Link
-                      aria-label={`Open ${book.title}: ${conference.title}`}
-                      className="university-book-option-cover-link"
-                      href={targetUrl}
-                    >
-                      <div
-                        aria-label={`${book.title} cover preview`}
-                        className={`university-book-option-cover cover ${book.coverClass}`}
-                      >
+                    <Link className="university-book-option-cover-link" href={targetUrl}>
+                      <span className="visually-hidden">{`Open ${book.title}: ${conference.title}`}</span>
+                      <div aria-hidden="true" className={`university-book-option-cover cover ${book.coverClass}`}>
                         <span className="university-book-option-cover-kicker">{book.coverLabel}</span>
                         <span className="university-book-option-cover-title">{conference.title}</span>
                         <span className="university-book-option-cover-footer">

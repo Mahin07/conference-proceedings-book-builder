@@ -87,7 +87,9 @@ function UniversityLoginForm() {
       ? "Your session has expired. Sign in again to continue."
       : reason === "forbidden"
         ? "This account does not have university access."
-        : "";
+        : reason === "activated"
+          ? "Your password is set and your account is active. Sign in with your official email address."
+          : "";
 
   return (
     <main className="login university-login">

@@ -327,7 +327,7 @@ export function BookWorkspace({ conference }: Props) {
                 }}
                 tabIndex={0}
               >
-                <span aria-label="Position is fixed" className={styles.grip}><Icon kind="lock" /></span>
+                <span aria-label="Position is fixed" className={styles.grip} role="img"><Icon kind="lock" /></span>
                 <span className={styles.pageNumber}>{entry.page}</span>
                 <span className={styles.outlineText}>
                   <b>{entry.title}</b>
@@ -394,7 +394,7 @@ export function BookWorkspace({ conference }: Props) {
                   onKeyDown={(event) => onPaperKeyDown(event, paper)}
                   tabIndex={0}
                 >
-                  <span aria-label="Drag to reorder" className={`${styles.grip} ${styles.paperGrip}`} title="Drag to reorder">
+                  <span role="img" aria-label="Drag to reorder" className={`${styles.grip} ${styles.paperGrip}`} title="Drag to reorder">
                     <Icon kind="grip" />
                   </span>
                   <span className={styles.pageNumber}>{index + 1}</span>

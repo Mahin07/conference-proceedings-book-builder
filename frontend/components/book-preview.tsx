@@ -1472,6 +1472,7 @@ export function BookPreview({
             type="button"
           >
             <span
+              aria-hidden="true"
               className={`${styles.thumbPage} ${styles[page.kind]}`}
               style={{
                 backgroundImage:

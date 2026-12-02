@@ -8,7 +8,7 @@
   min-height: 100%;
   background: var(--paper);
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
 }
 
 .page button,
@@ -47,7 +47,7 @@
 
 .head h1 {
   margin: 12px 0 8px;
-  font: 300 40px/1 "Newsreader", Georgia, serif;
+  font: 300 40px/1 "Newsreader Variable", "Newsreader", Georgia, serif;
   letter-spacing: -.02em;
 }
 
@@ -187,7 +187,7 @@
   justify-content: space-between;
   padding: 18px 28px;
   cursor: pointer;
-  font: 500 19px/1 "Newsreader", Georgia, serif;
+  font: 500 19px/1 "Newsreader Variable", "Newsreader", Georgia, serif;
   list-style: none;
 }
 
@@ -485,7 +485,7 @@
   background: #fff;
   box-shadow: 0 1px 0 #aaa, 0 24px 40px -22px #555;
   box-sizing: border-box;
-  font-family: "Newsreader", Georgia, serif;
+  font-family: "Newsreader Variable", "Newsreader", Georgia, serif;
   color: #111;
 }
 
@@ -498,7 +498,7 @@
 .sans,
 .sans h2,
 .sans p {
-  font-family: "Hanken Grotesk", Arial, sans-serif;
+  font-family: "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
 }
 
 .body {
@@ -650,7 +650,7 @@
 
 .right h3 {
   margin: 12px 0 4px;
-  font: 400 28px/1.1 "Newsreader", Georgia, serif;
+  font: 400 28px/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .right small {
@@ -792,4 +792,107 @@
 .posterInfo {
   height: 100%;
   overflow: hidden;
+}
+
+/* ===== Navy & gold layer (editor only). The A4 sheet keeps its print colours. ===== */
+.page {
+  --ink: #0f2a4a;
+  --rule: #d8e0ea;
+  --muted: #475569;
+  --paper: #f3f6fa;
+  --sheet: #ffffff;
+  --gold: #c9a227;
+  color: #1e293b;
+}
+
+.sheetBox {
+  --ink: #111;
+  --rule: #d1d1cc;
+  --muted: #656561;
+  --paper: #f3f3f0;
+  --sheet: #fafaf9;
+  color: #111;
+}
+
+.head {
+  background: #fff;
+}
+
+.head p,
+.right > p {
+  color: #8a6a12;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.head h1,
+.left summary,
+.right h3 {
+  color: var(--ink);
+}
+
+.tools button,
+.previewLink,
+.coverActions button,
+.pager button {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.tools button:hover:not(:disabled),
+.previewLink:hover,
+.coverActions button:hover:not(:disabled) {
+  background: #e8eef6;
+}
+
+.tools .primary:hover:not(:disabled) {
+  background: #1b3a63;
+}
+
+.center {
+  background: radial-gradient(ellipse at 50% 24%, #ffffff 0, #e8eef6 55%, #d3deeb 100%);
+}
+
+.rulerTop,
+.rulerLeft {
+  color: #334155;
+}
+
+.tabs {
+  background: #fff;
+}
+
+.tabs .active {
+  border-bottom-color: var(--gold);
+  font-weight: 600;
+}
+
+.left input:not([type="range"]),
+.left select {
+  padding: 7px 10px;
+  border: 1px solid #c3cdda;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.left details[open] > summary {
+  color: var(--ink);
+}
+
+.left details[open] {
+  background: #fbfcfe;
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.sw {
+  border-radius: 999px;
+}
+
+.sw::after {
+  border-radius: 50%;
+}
+
+.notice {
+  border-radius: 8px;
 }

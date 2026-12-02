@@ -50,6 +50,9 @@ class MeResponse(BaseModel):
     is_platform_admin: bool
     university_id: str | None = None
     role: str | None = None
+    # Display only (sidebar, dashboard greeting); never used for authorization.
+    university_name: str | None = None
+    organization_code: str | None = None
 
 
 class UniversityCreateRequest(BaseModel):
@@ -463,6 +466,8 @@ class UniversityRegistrationResponse(BaseModel):
     contact_name: str
     contact_email: EmailStr
     status: str
+    flow: str = "review"
+    organization_type: str = "university"
     decision_reason: str | None
     reviewed_by_user_id: str | None
     reviewed_at: datetime | None

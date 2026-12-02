@@ -84,7 +84,7 @@ type SheetProps = {
 /** One printed A4 sheet. Every length is in real millimetres or points. */
 function Sheet({ page, tpl, fm, meta, conference, assets }: SheetProps) {
   const sans = tpl.paper_font_family === "sans";
-  const family = sans ? '"Hanken Grotesk", Arial, sans-serif' : '"Newsreader", Georgia, serif';
+  const family = sans ? '"Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif' : '"Newsreader Variable", "Newsreader", Georgia, serif';
   const content = { padding: `${tpl.page_top}mm ${tpl.page_side}mm ${tpl.page_bottom}mm`, fontFamily: family };
 
   if (page.k === "blank") return <section className={styles.sheet} aria-hidden="true" />;

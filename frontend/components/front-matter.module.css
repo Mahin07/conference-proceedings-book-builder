@@ -10,8 +10,8 @@
   --g3: #c4c4c0;
   --g2: #deded8;
   --rule: #cbcbc7;
-  --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --sans: "Hanken Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: "Newsreader Variable", "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Hanken Grotesk Variable", "Hanken Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --bar: 56px;
 
   position: relative;
@@ -1266,4 +1266,146 @@
 
 .saveDirty::before {
   background: #c27c0e;
+}
+
+/* ===== Navy & gold layer (editor only). The book pages on the canvas keep their print colours. ===== */
+.page {
+  --paper: #f3f6fa;
+  --sheet: #ffffff;
+  --ink: #0f2a4a;
+  --char: #1b3a63;
+  --g7: #475569;
+  --g5: #5b6b82;
+  --g3: #c3cdda;
+  --g2: #e8eef6;
+  --rule: #d8e0ea;
+  --gold: #c9a227;
+  --gold-text: #8a6a12;
+  color: #1e293b;
+}
+
+/* Print colours, restored for everything drawn on the canvas. */
+.fmCanvas {
+  --paper: #f1f1ef;
+  --sheet: #fafaf9;
+  --ink: #000000;
+  --char: #262626;
+  --g7: #575755;
+  --g5: #8b8b88;
+  --g3: #c4c4c0;
+  --g2: #deded8;
+  --rule: #cbcbc7;
+  color: #000;
+}
+
+.topBreadcrumb {
+  background: #fff;
+}
+
+.fmList h2,
+.fmEdit h3,
+.fmi b {
+  color: var(--ink);
+}
+
+.fmi .pgno {
+  color: var(--gold-text);
+}
+
+.fmi:hover {
+  background: var(--paper);
+}
+
+.fmi.on {
+  background: #f7edcc;
+}
+
+.fmi.on:before {
+  width: 4px;
+  background: var(--gold);
+}
+
+.fmStage {
+  background: radial-gradient(ellipse at 50% 32%, #ffffff 0, #e8eef6 55%, #d3deeb 100%);
+}
+
+.fmCap {
+  background: #fff;
+}
+
+.lbl {
+  color: var(--ink);
+  font: 600 12.5px/1.3 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.fmEdit .inp,
+.fmEdit .ta,
+.impr .iv .inp {
+  padding: 9px 12px;
+  border: 1px solid var(--g3);
+  border-radius: 7px;
+  background: #fff;
+}
+
+.fmEdit .inp:focus,
+.fmEdit .ta:focus,
+.impr .iv .inp:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgb(15 42 74 / 14%);
+}
+
+.btn {
+  border-color: var(--ink);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.btn.primary {
+  border-color: var(--ink);
+}
+
+.btn.quiet {
+  border-radius: 0;
+}
+
+.seg {
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.dz {
+  border: 2px dashed var(--g3);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.dz.over {
+  border-color: var(--ink);
+  background: var(--g2);
+}
+
+.imperr,
+.impr .tagx {
+  border-radius: 8px;
+}
+
+.impr .tagx {
+  border-radius: 999px;
+}
+
+.checks li.pass .mk {
+  border-color: #1f7a4d;
+  background: #1f7a4d;
+}
+
+.toast {
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(15 42 74 / 25%);
+}
+
+.pfmeter .m i,
+.pfmeter .m:after {
+  background: var(--ink);
 }

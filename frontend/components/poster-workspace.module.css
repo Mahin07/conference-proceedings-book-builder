@@ -1,12 +1,12 @@
 .wrap {
-  --ink: #111;
-  --rule: #d1d1cc;
-  --muted: #5f5f5b;
-  --sheet: #fafaf9;
+  --ink: #0f2a4a;
+  --rule: #d8e0ea;
+  --muted: #475569;
+  --sheet: #ffffff;
   display: grid;
   gap: 24px;
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
 }
 
 .wrap button:focus-visible,
@@ -43,7 +43,7 @@
 
 .head h1 {
   margin: 0;
-  font: 300 clamp(34px, 4.4vw, 56px) / 1 "Newsreader", Georgia, serif;
+  font: 300 clamp(34px, 4.4vw, 56px) / 1 "Newsreader Variable", "Newsreader", Georgia, serif;
   letter-spacing: -.02em;
 }
 
@@ -72,7 +72,7 @@
 }
 
 .headActions a:hover {
-  background: #e7e7e3;
+  background: #e8eef6;
 }
 
 .headActions a.primaryBtn {
@@ -81,7 +81,7 @@
 }
 
 .headActions a.primaryBtn:hover {
-  background: #333;
+  background: #1e293b;
 }
 
 /* ---------- Summary cards ---------- */
@@ -104,7 +104,7 @@
 }
 
 .stats b {
-  font: 400 28px/1.1 "Newsreader", Georgia, serif;
+  font: 400 28px/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .stats span {
@@ -133,7 +133,7 @@
 
 .panel h2 {
   margin: 0;
-  font: 400 24px/1.15 "Newsreader", Georgia, serif;
+  font: 400 24px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .hint {
@@ -189,14 +189,14 @@
   padding: 0 16px;
   color: #fff;
   cursor: pointer;
-  font: 500 12px "Hanken Grotesk", Arial, sans-serif;
+  font: 500 12px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
   letter-spacing: .06em;
   text-transform: uppercase;
   transition: background .15s, color .15s;
 }
 
 .button:hover:not(:disabled) {
-  background: #333;
+  background: #1e293b;
 }
 
 .button:disabled {
@@ -210,7 +210,7 @@
 }
 
 .quiet:hover:not(:disabled) {
-  background: #e7e7e3;
+  background: #e8eef6;
 }
 
 .danger {
@@ -313,7 +313,7 @@
   gap: 10px;
   padding: 20px 12px;
   border: 1.5px dashed #a9a9a4;
-  background: #f6f6f3;
+  background: #f3f6fa;
   text-align: center;
   transition: background .15s, border-color .15s;
 }
@@ -406,7 +406,7 @@ p.bad {
 .searchField input,
 .selectField select {
   min-height: 38px;
-  border: 1px solid #b9b9b4;
+  border: 1px solid #c3cdda;
   background: #fff;
   padding: 0 10px;
   color: var(--ink);
@@ -443,7 +443,7 @@ p.bad {
 }
 
 .table tbody tr:hover {
-  background: #f1f1ee;
+  background: #f3f6fa;
 }
 
 .pos {
@@ -463,7 +463,7 @@ p.bad {
   width: 58px;
   height: 78px;
   overflow: hidden;
-  background: #e4e4e0;
+  background: #d8e0ea;
 }
 
 .thumb img {
@@ -479,10 +479,10 @@ p.bad {
   padding: 0;
   color: var(--ink);
   cursor: pointer;
-  font: 500 14px/1.35 "Hanken Grotesk", Arial, sans-serif;
+  font: 500 14px/1.35 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: #b9b9b4;
+  text-decoration-color: #c3cdda;
   text-underline-offset: 3px;
 }
 
@@ -509,7 +509,7 @@ p.bad {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgb(0 0 0 / .55);
+  background: rgb(15 42 74 / .55);
 }
 
 .modalDialog {
@@ -522,7 +522,7 @@ p.bad {
   padding: 26px 28px;
   border: 1px solid var(--ink);
   background: #fff;
-  box-shadow: 0 16px 40px rgb(0 0 0 / .3);
+  box-shadow: 0 16px 40px rgb(15 42 74 / .3);
 }
 
 .modalDialog.wide {
@@ -531,7 +531,7 @@ p.bad {
 
 .modalDialog h3 {
   margin: 0;
-  font: 400 24px/1.2 "Newsreader", Georgia, serif;
+  font: 400 24px/1.2 "Newsreader Variable", "Newsreader", Georgia, serif;
 }
 
 .modalDialog p {
@@ -645,7 +645,7 @@ p.bad {
 .iconBtn {
   width: 28px;
   height: 28px;
-  border: 1px solid #b9b9b4;
+  border: 1px solid #c3cdda;
   background: #fff;
   cursor: pointer;
   font-size: 14px;
@@ -653,7 +653,7 @@ p.bad {
 }
 
 .iconBtn:hover:not(:disabled) {
-  background: #e7e7e3;
+  background: #e8eef6;
 }
 
 .iconBtn:disabled {
@@ -690,7 +690,7 @@ p.bad {
 
 .formGrid input,
 .formGrid textarea {
-  border: 1px solid #b9b9b4;
+  border: 1px solid #c3cdda;
   background: #fff;
   padding: 8px 10px;
   color: var(--ink);
@@ -716,4 +716,15 @@ p.bad {
   .formGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ===== Navy & gold layer ===== */
+.button,
+.headActions a {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.iconBtn {
+  border-radius: 7px;
 }

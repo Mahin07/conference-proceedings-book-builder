@@ -12,19 +12,21 @@ const apiOrigin = (() => {
 
 const isDev = process.env.NODE_ENV !== "production";
 
-// Next.js injects small inline bootstrap scripts, hence 'unsafe-inline' for scripts; everything is
-// still limited to this site and the API (no third-party scripts, frames, plugins or form targets).
-// The development server additionally needs 'unsafe-eval' for fast refresh.
+// Next.js injects small inline bootstrap scripts, hence 'unsafe-inline' for scripts. Apart from this
+// site and the API, the only third party allowed is Razorpay's checkout (script, frame and its
+// telemetry), which the subscription payment page opens. The development server additionally needs
+// 'unsafe-eval' for fast refresh.
+const razorpay = "https://checkout.razorpay.com https://api.razorpay.com https://*.razorpay.com";
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://checkout.razorpay.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  `img-src 'self' data: blob: ${razorpay}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' ${apiOrigin} ${razorpay}${isDev ? " ws: wss:" : ""}`,
   "worker-src 'self' blob:",
   // The paper review screen shows the original uploaded PDF in a frame from a blob: URL.
-  "frame-src 'self' blob:",
+  `frame-src 'self' blob: ${razorpay}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -44,7 +46,7 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          { key: "Permissions-Policy", value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://checkout.razorpay.com")' },
         ],
       },
     ];

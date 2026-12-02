@@ -173,8 +173,18 @@ export class ApiError extends Error {
   }
 }
 
-const apiBase =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
+/**
+ * The API address. Production builds always set NEXT_PUBLIC_API_BASE_URL. Without it (local
+ * development) the API is on port 8000 of the same host name as the page: browsers treat localhost
+ * and 127.0.0.1 as different sites, so a page on one calling the API on the other would never get the
+ * SameSite=Strict session cookie, and sign-in would silently fail.
+ */
+export function apiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+  if (configured) return configured;
+  if (typeof window !== "undefined" && window.location?.hostname) return `http://${window.location.hostname}:8000`;
+  return "http://127.0.0.1:8000";
+}
 
 export const UNIVERSITY_SESSION_KEY = "cbm.university.session";
 export const ADMIN_SESSION_KEY = "cbm.admin.session";
@@ -240,7 +250,7 @@ export async function apiRequest<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${apiBase}${path}`, { ...init, headers, cache: "no-store", credentials: "include" });
+    response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers, cache: "no-store", credentials: "include" });
   } catch {
     throw new ApiError(
       "The API request could not reach the server. Check the API address and that CORS allows this frontend origin.",
@@ -370,7 +380,7 @@ export function getResearchPaperFileUrl(
   conferenceId: string,
   paperId: string,
 ): string {
-  return `${apiBase}${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/file`;
+  return `${apiBaseUrl()}${conferencePapersPath(conferenceId)}/${encodeURIComponent(paperId)}/file`;
 }
 
 export function uploadResearchPaper(

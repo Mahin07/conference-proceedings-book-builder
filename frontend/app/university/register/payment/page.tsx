@@ -10,13 +10,18 @@ import {
   ACCESS_STORAGE_KEY,
   durationLabel,
   formatPrice,
+  getPlans,
   getRegistrationStatus,
+  MOCK_LABEL,
   ORGANIZATION_LABELS,
   resendActivation,
+  simulateMockPayment,
   startCheckout,
   verifyPayment,
   type Access,
+  type Checkout,
   type CheckoutResult,
+  type MockOutcome,
   type RegistrationStatus,
 } from "../../../../lib/subscriptions-api";
 
@@ -80,17 +85,29 @@ function readAccess(params: URLSearchParams): Access | null {
   return null;
 }
 
+/** Development payment simulator: shown on every screen where a simulated payment can appear. */
+function MockBanner() {
+  return (
+    <p className={styles.mockBanner} role="note">
+      <strong>{MOCK_LABEL}</strong>
+      <span>Development payment simulator. Payments on this page are simulated: no money is charged and none of them is a Razorpay payment.</span>
+    </p>
+  );
+}
+
 function Receipt({ status }: { status: RegistrationStatus }) {
   const plan = status.plan;
   const payment = status.payment;
+  const simulated = Boolean(payment?.is_mock);
   const rows: [string, React.ReactNode][] = [];
   if (status.organization_code) rows.push(["Organization ID", <span className={styles.code} key="code">{status.organization_code}</span>]);
   rows.push(["Organization", status.organization_name]);
   rows.push(["Account type", ORGANIZATION_LABELS[status.organization_type]]);
   if (plan) rows.push(["Plan", `${plan.name}, ${durationLabel(plan.duration_months)}`]);
   const amount = payment ? formatPrice(payment.amount_minor, payment.currency) : plan ? formatPrice(plan.price_minor, plan.currency) : null;
-  if (amount) rows.push([status.state === "activated" ? "Amount paid" : "Amount", amount]);
-  if (payment?.transaction_reference) rows.push(["Transaction reference", payment.transaction_reference]);
+  if (amount) rows.push([simulated ? "Amount (simulated, not charged)" : status.state === "activated" ? "Amount paid" : "Amount", amount]);
+  if (simulated) rows.push(["Payment type", <strong key="mock">{MOCK_LABEL}</strong>]);
+  if (payment?.transaction_reference) rows.push([simulated ? "Simulated transaction reference" : "Transaction reference", payment.transaction_reference]);
   if (status.subscription)
     rows.push([
       "Subscription",
@@ -118,6 +135,10 @@ function PaymentPage() {
   const [loadError, setLoadError] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [testMode, setTestMode] = useState(false);
+  // Development payment simulator (TEST / MOCK PAYMENT): known from the plans endpoint or the checkout.
+  const [mockMode, setMockMode] = useState(false);
+  const [mockOrder, setMockOrder] = useState<Checkout | null>(null);
+  const mockRef = useRef<HTMLElement>(null);
   const [resendNote, setResendNote] = useState("");
   const pollStarted = useRef<number | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -139,7 +160,14 @@ function PaymentPage() {
     setAccess(found);
     setReady(true);
     if (found) void refresh(found);
+    getPlans()
+      .then((data) => setMockMode(Boolean(data.mock_mode)))
+      .catch(() => undefined);
   }, [params, refresh]);
+
+  useEffect(() => {
+    if (mockOrder) mockRef.current?.focus();
+  }, [mockOrder]);
 
   // Keep asking the backend while the payment is being confirmed or the activation email is being sent.
   useEffect(() => {
@@ -169,6 +197,13 @@ function PaymentPage() {
     try {
       const order = await startCheckout(access);
       setTestMode(order.test_mode);
+      if (order.mock || order.provider === "mock") {
+        // Development only: the on-page simulator replaces Razorpay Checkout. Nothing is loaded from Razorpay.
+        setMockMode(true);
+        setMockOrder(order);
+        setPhase({ kind: "idle" });
+        return;
+      }
       await loadCheckoutScript();
       if (!window.Razorpay) throw new Error("The payment window could not be loaded.");
       const checkout = new window.Razorpay({
@@ -204,6 +239,23 @@ function PaymentPage() {
       setPhase((current) => (current.kind === "opening" ? { kind: "idle" } : current));
     } catch (failure) {
       setPhase({ kind: "error", message: errorMessage(failure) });
+    }
+  }
+
+  async function simulate(outcome: MockOutcome) {
+    if (!access || !mockOrder) return;
+    const orderId = mockOrder.order_id;
+    setMockOrder(null);
+    setPhase({ kind: "verifying" });
+    try {
+      const result = await simulateMockPayment(access, orderId, outcome);
+      setStatus(result.status);
+      if (outcome === "cancel") setPhase({ kind: "cancelled" });
+      else if (outcome === "failure") setPhase({ kind: "failed", reason: result.status.payment?.failure_reason || "The simulated payment was declined." });
+      else setPhase({ kind: "idle" });
+    } catch (failure) {
+      setPhase({ kind: "error", message: errorMessage(failure) });
+      void refresh(access);
     }
   }
 
@@ -261,22 +313,27 @@ function PaymentPage() {
     );
   }
 
+  const simulated = mockMode || Boolean(status.payment?.is_mock);
+
   if (status.state === "activated") {
     const emailState = status.activation_email_status;
+    const mockPaid = Boolean(status.payment?.is_mock);
     return (
       <main className={styles.formPage} id="main">
         <div className={styles.wrap} style={{ maxWidth: 820 }}>
+          {mockPaid && <MockBanner />}
           <div className={styles.statusTitle}>
             <span aria-hidden="true" className={styles.seal}>
               ✓
             </span>
             <h1 className={styles.pageTitle} ref={headingRef} style={{ margin: 0 }} tabIndex={-1}>
-              Payment received
+              {mockPaid ? "Test payment received" : "Payment received"}
             </h1>
           </div>
           <p className={styles.intro} style={{ marginTop: 16 }}>
-            {status.organization_name} is registered and its {status.plan?.name ?? "annual"} subscription is active. Our server confirmed the
-            payment with Razorpay.
+            {mockPaid
+              ? `${status.organization_name} is registered and its ${status.plan?.name ?? "annual"} subscription is active for testing. The payment was simulated by the development payment simulator: no money was charged and it is not a Razorpay payment.`
+              : `${status.organization_name} is registered and its ${status.plan?.name ?? "annual"} subscription is active. Our server confirmed the payment with Razorpay.`}
           </p>
           <Receipt status={status} />
           <h2 className={styles.h3}>What happens next</h2>
@@ -316,6 +373,11 @@ function PaymentPage() {
   const busy = phase.kind === "opening" || phase.kind === "verifying";
   return (
     <main className={styles.formPage} id="main">
+      {simulated && (
+        <div className={styles.wrap}>
+          <MockBanner />
+        </div>
+      )}
       <div className={`${styles.wrap} ${styles.formGrid}`}>
         <div>
           <h1 className={styles.pageTitle}>{status.state === "payment_issue" ? "We are checking your payment" : "Complete your payment"}</h1>
@@ -333,7 +395,11 @@ function PaymentPage() {
                 Payment failed: {phase.reason} Nothing was charged. You can try again with another method.
               </p>
             )}
-            {phase.kind === "verifying" && <p className={styles.info}>Confirming your payment with Razorpay… Please keep this page open.</p>}
+            {phase.kind === "verifying" && (
+              <p className={styles.info}>
+                {simulated ? `Recording the simulated ${MOCK_LABEL}…` : "Confirming your payment with Razorpay… Please keep this page open."}
+              </p>
+            )}
             {phase.kind === "pending" && (
               <p className={styles.info}>
                 Your payment is waiting for confirmation from Razorpay. This can take a few minutes. We will email {status.contact_email} as soon as the
@@ -351,13 +417,58 @@ function PaymentPage() {
               <p className={styles.alert}>Please do not pay again. Quote your registration reference if you contact us.</p>
             )}
           </div>
+          {mockOrder && (
+            <section aria-labelledby="mock-checkout-title" className={styles.mockCheckout} ref={mockRef} tabIndex={-1}>
+              <p className={styles.mockTag}>{MOCK_LABEL}</p>
+              <h2 className={styles.h3} id="mock-checkout-title">
+                Test checkout (development only)
+              </h2>
+              <p>
+                This stands in for the payment window. Choose what should happen. No money is charged, nothing is sent to Razorpay, and the result is
+                recorded as a {MOCK_LABEL}.
+              </p>
+              <dl className={styles.receipt}>
+                <div>
+                  <dt>Amount (simulated)</dt>
+                  <dd>{formatPrice(mockOrder.amount_minor, mockOrder.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Test order reference</dt>
+                  <dd>{mockOrder.order_id}</dd>
+                </div>
+              </dl>
+              <div className={styles.mockActions}>
+                <button className={styles.button} onClick={() => void simulate("success")} type="button">
+                  Simulate successful payment
+                </button>
+                <button className={styles.buttonQuiet} onClick={() => void simulate("failure")} type="button">
+                  Simulate failed payment
+                </button>
+                <button className={styles.buttonQuiet} onClick={() => void simulate("cancel")} type="button">
+                  Cancel payment
+                </button>
+              </div>
+            </section>
+          )}
           <Receipt status={status} />
-          {status.state !== "payment_issue" && (
+          {status.state !== "payment_issue" && !mockOrder && (
             <div className={styles.formFoot}>
               <button className={styles.button} disabled={busy} onClick={() => void pay()} type="button">
-                {phase.kind === "opening" ? "Opening the payment window…" : status.payment || phase.kind !== "idle" ? `Pay ${amount} again` : `Pay ${amount} securely`}
+                {phase.kind === "opening"
+                  ? "Opening the payment window…"
+                  : simulated
+                    ? status.payment || phase.kind !== "idle"
+                      ? `Pay ${amount} again (test)`
+                      : `Pay ${amount} (test)`
+                    : status.payment || phase.kind !== "idle"
+                      ? `Pay ${amount} again`
+                      : `Pay ${amount} securely`}
               </button>
-              <span>UPI, cards and net banking through Razorpay. {testMode ? "Test mode: no real money is charged." : ""}</span>
+              <span>
+                {simulated
+                  ? `${MOCK_LABEL} mode: the payment is simulated on this page. No money is charged.`
+                  : `UPI, cards and net banking through Razorpay. ${testMode ? "Test mode: no real money is charged." : ""}`}
+              </span>
             </div>
           )}
         </div>

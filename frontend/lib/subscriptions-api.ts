@@ -1,5 +1,8 @@
 import { apiRequest } from "./admin-api";
 
+/** Shown on everything produced by the development payment simulator (never a real payment). */
+export const MOCK_LABEL = "TEST / MOCK PAYMENT";
+
 /** Where this tab keeps the private access to a registration (also sent by email). */
 export const ACCESS_STORAGE_KEY = "cbm.registration.access";
 
@@ -20,6 +23,8 @@ export type PlansResponse = {
   plans: Plan[];
   payments_enabled: boolean;
   test_mode: boolean;
+  /** Development-only payment simulator is active: payments are TEST / MOCK, no money moves. */
+  mock_mode?: boolean;
   support_email: string | null;
 };
 
@@ -48,6 +53,9 @@ export type RegistrationStatus = {
   plan: Plan | null;
   payment: {
     status: string;
+    provider?: string;
+    /** Simulated by the development payment simulator (not a Razorpay payment). */
+    is_mock?: boolean;
     transaction_reference: string | null;
     order_reference: string;
     amount_minor: number;
@@ -63,7 +71,9 @@ export type RegistrationStatus = {
 export type Access = { reference: string; access_key: string };
 
 export type Checkout = {
-  provider: "razorpay";
+  provider: "razorpay" | "mock";
+  /** True for the development payment simulator: open the on-page simulator, not Razorpay Checkout. */
+  mock?: boolean;
   key_id: string;
   test_mode: boolean;
   order_id: string;
@@ -88,6 +98,15 @@ export const startCheckout = (access: Access) => post<Checkout>("/subscriptions/
 export const verifyPayment = (access: Access, result: CheckoutResult) =>
   post<{ outcome: string; status: RegistrationStatus }>("/subscriptions/payments/verify", { ...access, ...result });
 export const resendActivation = (access: Access) => post<RegistrationStatus>("/subscriptions/registrations/resend-activation", access);
+
+export type MockOutcome = "success" | "failure" | "cancel";
+/** Development only: the API answers 404 unless MOCK_PAYMENTS_ENABLED is on in development or test. */
+export const simulateMockPayment = (access: Access, orderId: string, outcome: MockOutcome) =>
+  post<{ outcome: string; simulated: true; label: string; status: RegistrationStatus }>("/subscriptions/mock-payments/simulate", {
+    ...access,
+    order_id: orderId,
+    outcome,
+  });
 
 /** "₹74,999" (Indian digit grouping) from an amount in paise. */
 export function formatPrice(amountMinor: number, currency: string): string {

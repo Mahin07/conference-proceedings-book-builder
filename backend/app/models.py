@@ -427,13 +427,21 @@ class Payment(Base):
             "status IN ('created', 'paid', 'failed', 'amount_mismatch', 'needs_refund')",
             name="ck_payments_status",
         ),
+        # A simulated (TEST / MOCK) payment can only ever be recorded as made in development or test.
+        # COALESCE: a CHECK that evaluates to NULL passes, so an empty environment is refused explicitly.
+        CheckConstraint(
+            "provider <> 'mock' OR COALESCE(environment, '') IN ('development', 'test')",
+            name="ck_payments_mock_environment",
+        ),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     registration_id: Mapped[str] = mapped_column(
         ForeignKey("university_registration_requests.id", ondelete="CASCADE"), nullable=False, index=True
     )
     plan_id: Mapped[str | None] = mapped_column(ForeignKey("subscription_plans.id", ondelete="SET NULL"))
-    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)  # razorpay | mock (development-only simulator)
+    # APP_ENVIRONMENT when the payment was created (NULL for payments made before migration 0016).
+    environment: Mapped[str | None] = mapped_column(String(20))
     provider_order_id: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     provider_payment_id: Mapped[str | None] = mapped_column(String(100), unique=True)
     amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { durationLabel, formatPrice, getPlans, limitLines, type PlansResponse } from "../../lib/subscriptions-api";
+import { durationLabel, formatPrice, getPlans, limitLines, MOCK_LABEL, type PlansResponse } from "../../lib/subscriptions-api";
 import styles from "./site.module.css";
 
 /** Annual plans, loaded from the backend (prices are never hard-coded in the page). */
@@ -83,6 +83,12 @@ export function PlansSection() {
         Pay online with UPI, cards or net banking through Razorpay. Your account is activated as soon as the payment is confirmed.
         {!data.payments_enabled && " Online payment is not switched on yet: you can register now and pay when it opens."}
       </p>
+      {data.mock_mode && (
+        <p className={styles.mockBanner} role="note">
+          <strong>{MOCK_LABEL}</strong>
+          <span>Development payment simulator is on: checkout is simulated, no money is charged and no payment is a Razorpay payment.</span>
+        </p>
+      )}
     </>
   );
 }

@@ -1,8 +1,11 @@
 import type { NextConfig } from "next";
 
 // The browser talks to the FastAPI service directly, so it must be allowed as a connect target.
+// Without NEXT_PUBLIC_API_BASE_URL (local development) the page calls port 8000 on its own host name
+// (lib/admin-api.ts, apiBaseUrl), so both local names are allowed.
 const apiOrigin = (() => {
-  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+  if (!configured) return "http://localhost:8000 http://127.0.0.1:8000";
   try {
     return new URL(configured).origin;
   } catch {
@@ -35,6 +38,9 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The development server only serves its scripts to localhost by default; the README also documents
+  // http://127.0.0.1:3001. No effect on production builds.
+  allowedDevOrigins: ["127.0.0.1"],
   // Self-contained server bundle for the production image (Dockerfile.prod); no effect on `next dev`.
   output: "standalone",
   async headers() {

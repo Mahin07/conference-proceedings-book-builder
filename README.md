@@ -24,7 +24,9 @@ by the application.
 - Read-only conference sync from an institution database with preview and "Sync now"
   ([docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md)); manual conference creation still works.
 - Public website with annual plans: organizations register, pay through Razorpay (verified on the
-  server) and are activated automatically ([docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md)).
+  server) and are activated automatically ([docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md)). For local
+  development without a Razorpay account there is a mock payment mode (TEST / MOCK PAYMENT) that
+  cannot run in production.
 - Two visual themes: navy & gold for the public site and university workspace, slate & teal for
   the platform admin console (`frontend/app/theme.css`). Fonts are self-hosted.
 - Browser sessions in httpOnly cookies with CSRF protection; bearer tokens for API clients.
@@ -84,10 +86,11 @@ docker-compose.yml        Local PostgreSQL + API + web
 
 ## Start the development environment
 
-The frontend uses `NEXT_PUBLIC_API_BASE_URL` when set and otherwise calls
-`http://127.0.0.1:8000`. Configure this to the FastAPI origin for your local setup; it is a public
-API address, not a secret. Local development supports the frontend at either
-`http://localhost:3001` or `http://127.0.0.1:3001`.
+The frontend uses `NEXT_PUBLIC_API_BASE_URL` when set (production builds always set it). Otherwise
+it calls port 8000 on the same host name as the page: `http://localhost:8000` when you open
+`http://localhost:3001`, `http://127.0.0.1:8000` when you open `http://127.0.0.1:3001`. Keeping the
+two on one host name matters: browsers treat `localhost` and `127.0.0.1` as different sites and would
+refuse the session cookie, so sign-in would fail. It is a public API address, not a secret.
 
 1. Create your local environment file and replace the placeholder secret:
 
@@ -150,6 +153,7 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `ALERT_WEBHOOK_URL`, `ALERT_THROTTLE_SECONDS` | Optional webhook for operator alerts; the same alert at most once per 900 s by default. |
 | `MIN_FREE_DISK_MB` | Readiness fails when the file storage has less free space (default 500). |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online subscription payment; empty keys keep checkout off. See [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md). |
+| `MOCK_PAYMENTS_ENABLED` | **Development only.** Replaces Razorpay with a payment simulator (TEST / MOCK PAYMENT, no money, no keys). Refused unless `APP_ENVIRONMENT` is `development` or `test`. See [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md). |
 | `ACTIVATION_LINK_HOURS`, `SUPPORT_EMAIL` | Lifetime of the post-payment "set your password" link (default 72 h); contact address on the public site. |
 
 To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
@@ -270,14 +274,15 @@ scripts/test-all.sh           # add --e2e for the API + browser end-to-end tests
 removes that project and its volumes. It never touches another project's data, but it needs
 ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`).
 
-### Last recorded result (2026-12-01)
+### Last recorded result (2026-12-02)
 
 ```
-backend:     317 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
-frontend:    60 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+backend:     341 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
+frontend:    69 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
 end-to-end:  API 73/73, browser 75/75 (production Docker stack, scripts/e2e-stack.sh)
              subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py)
-             axe WCAG 2.1 A/AA: 0 violations on all 34 pages, desktop and phone width
+             mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true)
+             axe WCAG 2.1 A/AA: 0 violations on all 34 pages, desktop and phone width (2026-12-01)
 ```
 
 ## API reference

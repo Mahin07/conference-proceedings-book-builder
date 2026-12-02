@@ -21,6 +21,10 @@ Flow
 
 Problems that need a person (amount mismatch, a second payment after activation) are recorded on
 the payment, alerted to operators and never activate anything.
+
+Development only: with MOCK_PAYMENTS_ENABLED=true in development or test, the provider is the payment
+simulator (app/payments/mock.py, endpoints in app/mock_payments.py). Its records have provider='mock'
+and are labelled TEST / MOCK PAYMENT everywhere; the Razorpay paths below refuse them.
 """
 
 from __future__ import annotations
@@ -58,7 +62,7 @@ from app.models import (
     User,
 )
 from app.observability import alert, logger, mask_email
-from app.payments import GatewayError, GatewayPayment, PaymentsNotConfigured
+from app.payments import MOCK_LABEL, MOCK_PROVIDER, GatewayError, GatewayPayment, PaymentsNotConfigured
 from app.rate_limit import AttemptLimiter, client_ip, limiters
 from app.security import hash_password
 from app.university_registration import _enforce_rate_limit, slugify
@@ -213,6 +217,9 @@ def status_dict(db: Session, registration: UniversityRegistrationRequest) -> dic
         if payment is None
         else {
             "status": payment.status,
+            "provider": payment.provider,
+            # Simulated by the development payment simulator: no gateway, no money.
+            "is_mock": payment.provider == MOCK_PROVIDER,
             "transaction_reference": payment.provider_payment_id,
             "order_reference": payment.provider_order_id,
             "amount_minor": payment.amount_minor,
@@ -277,13 +284,14 @@ def list_plans(db: DbSession) -> dict:
     plans = db.scalars(select(SubscriptionPlan).where(SubscriptionPlan.is_active.is_(True)).order_by(SubscriptionPlan.sort_order, SubscriptionPlan.name))
     try:
         provider = get_provider()
-        payments_enabled, test_mode = True, provider.is_test_mode
+        payments_enabled, test_mode, mock_mode = True, provider.is_test_mode, provider.name == MOCK_PROVIDER
     except PaymentsNotConfigured:
-        payments_enabled, test_mode = False, False
+        payments_enabled, test_mode, mock_mode = False, False, False
     return {
         "plans": [plan_dict(plan) for plan in plans],
         "payments_enabled": payments_enabled,
         "test_mode": test_mode,
+        "mock_mode": mock_mode,
         "support_email": settings.support_email.strip() or None,
     }
 
@@ -372,6 +380,8 @@ def checkout(payload: AccessIn, request: Request, db: DbSession) -> dict:
         select(Payment)
         .where(
             Payment.registration_id == registration.id,
+            # Never hand a simulated order to Razorpay Checkout, or a Razorpay order to the simulator.
+            Payment.provider == provider.name,
             Payment.status.in_(("created", "failed")),
             Payment.amount_minor == plan.price_minor,
             Payment.currency == plan.currency,
@@ -397,6 +407,7 @@ def checkout(payload: AccessIn, request: Request, db: DbSession) -> dict:
             registration_id=registration.id,
             plan_id=plan.id,
             provider=provider.name,
+            environment=get_settings().app_environment.strip().lower()[:20],
             provider_order_id=order.order_id,
             amount_minor=plan.price_minor,
             currency=plan.currency,
@@ -408,6 +419,7 @@ def checkout(payload: AccessIn, request: Request, db: DbSession) -> dict:
         "provider": provider.name,
         "key_id": provider.public_key,
         "test_mode": provider.is_test_mode,
+        "mock": provider.name == MOCK_PROVIDER,
         "order_id": payment.provider_order_id,
         "amount_minor": payment.amount_minor,
         "currency": payment.currency,
@@ -426,6 +438,10 @@ def verify_payment(payload: VerifyIn, request: Request, background: BackgroundTa
         provider = get_provider()
     except PaymentsNotConfigured as exc:
         raise HTTPException(status_code=503, detail="Online payment is not available right now.") from exc
+    if payment.provider == MOCK_PROVIDER or provider.name == MOCK_PROVIDER:
+        raise HTTPException(status_code=409, detail="TEST / MOCK payments are completed with the development payment simulator, not Razorpay verification.")
+    if payment.provider != provider.name:
+        raise HTTPException(status_code=409, detail="This payment was not made through the current payment provider.")
     # The signature is computed from the order id WE stored, not one supplied by the browser.
     if not provider.verify_checkout_signature(order_id=payment.provider_order_id, payment_id=payload.razorpay_payment_id, signature=payload.razorpay_signature):
         logger.warning("payment signature mismatch", extra={"registration": registration.id})
@@ -469,7 +485,7 @@ async def razorpay_webhook(
 
     payment = None
     if event.payment and event.payment.order_id:
-        payment = db.scalar(select(Payment).where(Payment.provider_order_id == event.payment.order_id))
+        payment = db.scalar(select(Payment).where(Payment.provider_order_id == event.payment.order_id, Payment.provider == provider.name))
     if payment is None:
         record.outcome = "unknown_order" if event.payment else "ignored"
     elif event.event_type in ("payment.captured", "order.paid"):
@@ -497,7 +513,10 @@ def resend_activation(payload: AccessIn, request: Request, background: Backgroun
     user = db.scalar(select(User).where(func.lower(User.email) == registration.contact_email.lower()))
     if user is None:
         raise HTTPException(status_code=409, detail="The account could not be found. Please contact support.")
-    _issue_activation(db, registration, user, background)
+    simulated = db.scalar(
+        select(Payment.id).where(Payment.registration_id == registration.id, Payment.status == "paid", Payment.provider == MOCK_PROVIDER).limit(1)
+    )
+    _issue_activation(db, registration, user, background, simulated=simulated is not None)
     db.commit()
     return status_dict(db, registration)
 
@@ -539,11 +558,20 @@ def _add_months(moment: datetime, months: int) -> datetime:
     return moment.replace(year=year, month=month, day=min(moment.day, days))
 
 
-def _send_activation(bind: Engine, registration_id: str, to: str, organization: str, code: str, link: str, hours: int) -> None:
+def _send_activation(
+    bind: Engine, registration_id: str, to: str, organization: str, code: str, link: str, hours: int, simulated: bool = False
+) -> None:
+    received = (
+        f"{MOCK_LABEL} received (development payment simulator: no money was charged and this is not a Razorpay payment)."
+        if simulated
+        else "Payment received."
+    )
     delivered = _send_logged(
         to,
-        "Your ConferenceBookManager account is ready: set your password",
-        f"Payment received. {organization} is now registered on ConferenceBookManager.\n\n"
+        f"[{MOCK_LABEL}] Your ConferenceBookManager account is ready: set your password"
+        if simulated
+        else "Your ConferenceBookManager account is ready: set your password",
+        f"{received} {organization} is now registered on ConferenceBookManager.\n\n"
         f"Organization ID: {code}\n\n"
         f"Set your password within {hours} hours using this one-time link:\n{link}\n\n"
         "After that, sign in with this email address. For security we never send passwords by email.\n"
@@ -559,7 +587,9 @@ def _send_activation(bind: Engine, registration_id: str, to: str, organization: 
         alert("activation-email", f"Activation email for registration {registration_id} was not delivered ({outcome}).")
 
 
-def _issue_activation(db: Session, registration: UniversityRegistrationRequest, user: User, background: BackgroundTasks) -> None:
+def _issue_activation(
+    db: Session, registration: UniversityRegistrationRequest, user: User, background: BackgroundTasks, *, simulated: bool = False
+) -> None:
     settings = get_settings()
     now = _now()
     db.execute(update(PasswordResetToken).where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None)).values(used_at=now))
@@ -576,6 +606,7 @@ def _issue_activation(db: Session, registration: UniversityRegistrationRequest, 
         university.organization_code if university else "",
         _site(f"/activate?token={token}"),
         settings.activation_link_hours,
+        simulated,
     )
 
 
@@ -655,12 +686,22 @@ def settle(db: Session, payment: Payment, gateway: GatewayPayment | None, *, via
             action="subscription.activated",
             entity_type="payment",
             entity_id=payment.id,
-            details={"plan": plan.code if plan else None, "amount_minor": payment.amount_minor, "currency": payment.currency, "via": via},
+            details={
+                "plan": plan.code if plan else None,
+                "amount_minor": payment.amount_minor,
+                "currency": payment.currency,
+                "via": via,
+                "provider": payment.provider,
+                "simulated": payment.provider == MOCK_PROVIDER,
+            },
         )
     )
     db.flush()
-    _issue_activation(db, registration, owner, background)
-    logger.info("organization activated after verified payment", extra={"registration": registration.id, "via": via})
+    _issue_activation(db, registration, owner, background, simulated=payment.provider == MOCK_PROVIDER)
+    if payment.provider == MOCK_PROVIDER:
+        logger.warning("organization activated after a TEST / MOCK payment (development simulator)", extra={"registration": registration.id})
+    else:
+        logger.info("organization activated after verified payment", extra={"registration": registration.id, "via": via})
     return "activated"
 
 
@@ -702,6 +743,10 @@ def admin_payments(db: DbSession, _: PlatformAdmin) -> list[dict]:
             "organization_name": registration.university_name,
             "contact_email": registration.contact_email,
             "status": payment.status,
+            "provider": payment.provider,
+            "environment": payment.environment,
+            "is_mock": payment.provider == MOCK_PROVIDER,
+            "label": MOCK_LABEL if payment.provider == MOCK_PROVIDER else None,
             "amount_minor": payment.amount_minor,
             "currency": payment.currency,
             "order_reference": payment.provider_order_id,

@@ -93,12 +93,99 @@ Amounts always come from the plan stored in the database, never from the browser
   request-access form). Guessing private links is rate limited, and activation emails are limited
   to 3 per hour per registration.
 
+## Development mock payment mode (no Razorpay account needed)
+
+For local development and testing only. It replaces Razorpay with a payment simulator, so the
+whole journey can be tried before a Razorpay account exists:
+
+1. choose a plan;
+2. register the organization;
+3. open checkout;
+4. simulate a successful, failed or cancelled payment;
+5. check the registration status;
+6. get the account activated.
+
+No money moves and no keys of any kind are used. The Razorpay integration is unchanged, and switching
+the simulator off brings it back exactly as before.
+
+### Switching it on locally
+
+Both settings are needed:
+
+```bash
+APP_ENVIRONMENT=development      # or test
+MOCK_PAYMENTS_ENABLED=true
+```
+
+- **Docker development stack:** put both lines in `.env` (they are in `.env.example`, commented out),
+  then `docker compose up --build`. Migrations, including `0016`, run on start.
+- **Without Docker:** with `DATABASE_URL` and `JWT_SECRET` set as in `.env.example`, from `backend/`
+  run `alembic upgrade head`, then
+  `APP_ENVIRONMENT=development MOCK_PAYMENTS_ENABLED=true uvicorn app.main:app --port 8000`, and
+  `npm run dev` in `frontend/`.
+
+Then open the site, choose a plan, register, and press **Pay … (test)** on the payment page. An
+amber **Test checkout (development only)** panel opens on the page instead of Razorpay's window, with
+three buttons:
+
+| Button | What happens on the server |
+|---|---|
+| Simulate successful payment | The payment is applied through the same `settle()` as a verified Razorpay payment. The organization, owner account, membership, subscription and organization ID are created, and the activation email is sent. Without SMTP in development, the email, with its set-password link, is written to the API log. |
+| Simulate failed payment | The payment is marked failed with a labelled reason; "Pay again" retries the same test order. |
+| Cancel payment | Nothing changes (like closing Razorpay's window); the registration stays open. |
+
+The registration status (the payment page, or `POST /api/subscriptions/registrations/status`) shows
+each outcome.
+
+### How simulated payments are labelled
+
+- **On screen:** a **TEST / MOCK PAYMENT** banner on the plans, payment and success pages.
+  - The receipt shows "Payment type: TEST / MOCK PAYMENT", "Amount (simulated, not charged)" and a
+    "Simulated transaction reference".
+  - The success page says the payment was simulated and is not a Razorpay payment. It never says
+    "confirmed with Razorpay".
+- **In the database:**
+  - `payments.provider = 'mock'` and `payments.environment = 'development'` (or `test`). A database
+    rule refuses a `mock` payment with any other environment, including an empty one.
+  - Ids start with `mock_order_` and `mock_pay_`, and `verified_via = 'mock'`.
+  - Every simulated outcome is recorded in `payment_events` (`provider = 'mock'`, event types
+    `mock.payment.captured`, `mock.payment.failed` and `mock.checkout.cancelled`).
+  - The activation audit record has `"provider": "mock", "simulated": true`.
+- **In email:** the subject starts with `[TEST / MOCK PAYMENT]` and the body says no money was charged.
+- **For admins:** `GET /api/platform-admin/payments` shows `provider`, `environment`, `is_mock` and
+  `label`.
+
+Accounts activated this way are real accounts in your development database. They are labelled as
+TEST / MOCK PAYMENT, but nothing expires them: delete or reset your development database as usual.
+
+### Why it cannot run in production
+
+1. **Startup refusal.** With `MOCK_PAYMENTS_ENABLED=true` and any `APP_ENVIRONMENT` other than
+   `development` or `test` (including the default, `production`), the settings fail to load and the
+   API does not start.
+2. **No route.** The simulator endpoint (`POST /api/subscriptions/mock-payments/simulate`) is
+   registered only in development or test. In production the path does not exist, so calling it by
+   hand returns 404.
+3. **Checked on every request.** Each request checks both settings again and answers 404 when the
+   simulator is not active. The simulator class also refuses to be created.
+4. **Separated from Razorpay:**
+   - the simulator acts only on `mock` payments of the registration whose private link is used;
+   - Razorpay's verify and webhook endpoints refuse `mock` payments;
+   - checkout never reuses an order made by the other provider;
+   - amounts always come from the plan in the database.
+
+`tests/test_mock_payments.py` covers each of these, including a production API started in a
+separate process (no simulator route, a manual call gets 404, and the flag is refused).
+`e2e/mock_payment_e2e.js` runs the whole journey in a browser and checks that no request goes to
+Razorpay.
+
 ## Testing without real money
 
 - Backend: `tests/test_subscriptions.py` covers the full flow, forged signatures, duplicate
   webhooks, wrong amount or currency, a failed then retried payment, a second payment after
   activation, an expired activation link, duplicate registrations, and checkout without keys. It
   uses a fake Razorpay server.
+- Mock payment mode: `tests/test_mock_payments.py` and `e2e/mock_payment_e2e.js` (see the section above).
 - Browser: `e2e/subscription_e2e.js` with `e2e/razorpay_stub.py` (a local stand-in for Razorpay's
   API, for tests only). See the comments at the top of each file. Razorpay's own payment window
   is replaced by a scripted double, so a real Razorpay test-mode payment should still be made once

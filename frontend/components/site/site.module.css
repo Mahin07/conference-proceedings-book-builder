@@ -1492,3 +1492,61 @@
 .hero .markNote {
   left: calc(100% + 46px);
 }
+
+/* ===== Development payment simulator (TEST / MOCK PAYMENT) =====
+   Amber and dashed on purpose: nothing about it should look like the real, navy & gold checkout. */
+.mockBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 18px 0 32px;
+  padding: 12px 16px;
+  border: 2px dashed #b45309;
+  border-radius: 10px;
+  background: #fff3cd;
+  color: #5c2d00;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.mockBanner strong,
+.mockTag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #92400e;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.mockTag {
+  margin: 0 0 10px;
+}
+
+.mockCheckout {
+  margin: 18px 0;
+  padding: 20px;
+  border: 2px dashed #b45309;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #3b2200;
+}
+
+.mockCheckout:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.mockCheckout .h3 {
+  margin-top: 0;
+}
+
+.mockActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}

@@ -2,6 +2,9 @@ from functools import lru_cache
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The only environments in which the development payment simulator may run (see mock_payments_active).
+MOCK_PAYMENT_ENVIRONMENTS = ("development", "test")
+
 
 class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://cbm_dev:cbm_dev_password_change_me@localhost:5432/conferencebookmanager"
@@ -65,6 +68,9 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
     razorpay_api_base: str = "https://api.razorpay.com"
+    # DEVELOPMENT-ONLY payment simulator (TEST / MOCK payments, no gateway, no money). Allowed only when
+    # APP_ENVIRONMENT is development or test: in any other environment the API refuses to start.
+    mock_payments_enabled: bool = False
     # How long the "set your password" link in the activation email stays valid.
     activation_link_hours: int = Field(default=72, ge=1, le=720)
     # Shown on the public site's contact section when set.
@@ -89,6 +95,24 @@ class Settings(BaseSettings):
             if normalized_secret.startswith(("development-", "replace-with-", "change-me")):
                 raise ValueError("JWT_SECRET must be replaced with a secure random value in production")
         return self
+
+    @model_validator(mode="after")
+    def refuse_mock_payments_outside_development(self) -> "Settings":
+        if self.mock_payments_enabled and self.app_environment.strip().lower() not in MOCK_PAYMENT_ENVIRONMENTS:
+            raise ValueError(
+                "MOCK_PAYMENTS_ENABLED is for local development only. It is refused when APP_ENVIRONMENT is "
+                f"{self.app_environment!r}; it is allowed only when APP_ENVIRONMENT is development or test."
+            )
+        return self
+
+
+def mock_payments_active(settings: "Settings") -> bool:
+    """True only when the simulator is switched on AND the environment is development or test.
+
+    Checked again on every simulator request, so even a settings object that skipped validation
+    cannot open the simulator in production.
+    """
+    return bool(settings.mock_payments_enabled) and str(settings.app_environment).strip().lower() in MOCK_PAYMENT_ENVIRONMENTS
 
 
 @lru_cache

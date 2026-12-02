@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
-from app.config import get_settings
+from app.config import MOCK_PAYMENT_ENVIRONMENTS, get_settings
 from app.dependencies import (
     DbSession,
     CurrentMembership,
@@ -125,6 +125,12 @@ app.include_router(invitations_router)
 app.include_router(observability_router)
 app.include_router(subscriptions_router)
 app.include_router(subscriptions_admin_router)
+# DEVELOPMENT-ONLY payment simulator: the routes do not exist outside development and test. Each
+# request also checks MOCK_PAYMENTS_ENABLED again (app/mock_payments.py).
+if settings.app_environment.strip().lower() in MOCK_PAYMENT_ENVIRONMENTS:
+    from app.mock_payments import router as mock_payments_router
+
+    app.include_router(mock_payments_router)
 
 # Request IDs, access log and unhandled-error tracking. Registered before security_headers so that
 # middleware wraps it and the generic 500 response also gets the hardening headers.

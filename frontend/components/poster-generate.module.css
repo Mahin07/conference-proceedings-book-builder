@@ -579,3 +579,80 @@
   background: #fff;
   box-shadow: 0 1px 2px rgb(11 79 85 / 8%), 0 14px 32px -18px rgb(11 79 85 / 28%);
 }
+
+/* Committee pages: names at 11 pt, the same type sizes as the server PDF. */
+.committee {
+  --cm-size: 11pt;
+}
+
+/* Print sheets keep everything inside the page, like the server PDF:
+   long words wrap, header and footer text stays in its own slot (two lines at most),
+   and the poster image is fitted inside its box instead of pushing under the footer. */
+.sheet {
+  overflow-wrap: anywhere;
+}
+
+.header span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.header span:has(img) {
+  display: flex;
+}
+
+.header span:nth-child(2) {
+  text-align: center;
+}
+
+.header span:last-child {
+  text-align: right;
+}
+
+.headerNoCentre {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.imgBox {
+  position: relative;
+}
+
+.imgBox img {
+  position: absolute;
+  inset: 0;
+}
+
+.footer_left {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.footer_right {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.footerText {
+  display: -webkit-box;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.folioMark {
+  white-space: nowrap;
+}
+
+/* While printing is being set up, the sheets are laid out off screen so pages can measure themselves. */
+@media screen {
+  :global(body.cbm-printing) .printRoot {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: -10000px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}

@@ -580,6 +580,16 @@ export function uploadCommitteeImage(conferenceId: string, file: File, token: st
   return apiRequest<FrontMatterAsset>(`/conferences/${encodeURIComponent(conferenceId)}/front-matter/committee-image?book_type=${encodeURIComponent(bookType)}`, { method: "POST", body }, token);
 }
 
+/** The committee photo (or another front matter image) as a blob, for previews. */
+export function getFrontMatterAsset(conferenceId: string, assetId: string, token: string, bookType = "research-paper"): Promise<Blob> {
+  return apiRequest<Blob>(
+    `/conferences/${encodeURIComponent(conferenceId)}/front-matter/assets/${encodeURIComponent(assetId)}?book_type=${encodeURIComponent(bookType)}`,
+    {},
+    token,
+    "blob",
+  );
+}
+
 export function removeCommitteeImage(conferenceId: string, token: string, bookType = "research-paper"): Promise<void> {
   return apiRequest(`/conferences/${encodeURIComponent(conferenceId)}/front-matter/committee-image?book_type=${encodeURIComponent(bookType)}`, { method: "DELETE" }, token);
 }

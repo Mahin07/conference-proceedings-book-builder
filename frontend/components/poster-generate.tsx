@@ -11,6 +11,7 @@ import {
   getFormattingHeaderLogo,
   getFormattingTemplate,
   getFrontMatter,
+  getFrontMatterAsset,
   getPosterImage,
   listDownloads,
   listPosters,
@@ -31,6 +32,7 @@ import { GenerationProgress } from "./generation-progress";
 import { frontMatterChecks, numberingChecks } from "../lib/poster-book-checks";
 import { buildPages } from "../lib/poster-book-pages";
 import type { Page } from "../lib/poster-book-pages";
+import { CommitteeSheet } from "./committee-sheet";
 import { PosterInfoBody } from "./poster-info-page";
 import { useUniversityIdentity } from "../lib/university-identity";
 import styles from "./poster-generate.module.css";
@@ -49,28 +51,7 @@ const FALLBACK: FormattingTemplateSettings = {
   cover_image_id: null, cover_image_name: "", cover_image_content_type: "",
 };
 
-function CommitteeText({ text }: { text: string }) {
-  return (
-    <>
-      {text
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line, index) => {
-          if (line.startsWith("#")) return <h5 key={index}>{line.replace(/^#+\s*/, "")}</h5>;
-          const [name, role] = line.split("|").map((part) => part.trim());
-          return (
-            <p key={index}>
-              <b>{name}</b>
-              {role ? <span> {role}</span> : null}
-            </p>
-          );
-        })}
-    </>
-  );
-}
-
-type Assets = { posters: Record<string, string>; cover: string; logos: Partial<Record<HeaderLogoPosition, string>> };
+type Assets = { posters: Record<string, string>; cover: string; logos: Partial<Record<HeaderLogoPosition, string>>; committee: string };
 
 type SheetProps = {
   page: Page;
@@ -149,13 +130,13 @@ function Sheet({ page, tpl, fm, meta, conference, assets }: SheetProps) {
     return (
       <section className={styles.sheet} style={content}>
         <div className={styles.text}>
-          <CommitteeText text={fm.org.text} />
-          {fm.tpc.text.trim() && (
-            <>
-              <h5>Technical programme committee</h5>
-              <p className={styles.names}>{fm.tpc.text.split("\n").map((name) => name.trim()).filter(Boolean).join(" · ")}</p>
-            </>
-          )}
+          {/* The photo follows the last committee list, as in the server PDF. */}
+          <CommitteeSheet
+            className={styles.committee}
+            photoUrl={page.section === (fm.tpc.text.trim() ? "tpc" : "org") ? assets.committee : undefined}
+            section={page.section}
+            text={fm[page.section].text}
+          />
         </div>
         <span className={styles.folio}>{page.label}</span>
       </section>
@@ -209,8 +190,11 @@ function Sheet({ page, tpl, fm, meta, conference, assets }: SheetProps) {
     <section className={`${styles.sheet} ${styles.posterSheet}`} style={content}>
       {tpl.header_on && (
         <>
-          <div className={styles.header} style={{ minHeight: anyLogo ? `${tpl.header_logo_size}mm` : undefined }}>
-            {LOGOS.map((position) => (
+          <div
+            className={`${styles.header} ${logoShown("center") || text.center ? "" : styles.headerNoCentre}`}
+            style={{ minHeight: anyLogo ? `${tpl.header_logo_size}mm` : undefined }}
+          >
+            {LOGOS.filter((position) => position !== "center" || logoShown("center") || text.center).map((position) => (
               <span key={position}>
                 {logoShown(position) ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -235,10 +219,27 @@ function Sheet({ page, tpl, fm, meta, conference, assets }: SheetProps) {
         </div>
       )}
       {tpl.footer_on && (
-        <div className={`${styles.footer} ${tpl.footer_rule ? styles.footerRule : ""}`}>
-          <span>{side === "left" ? page.label : tpl.footer_text}</span>
-          <span style={{ textAlign: "center" }}>{side === "center" ? page.label : ""}</span>
-          <span style={{ textAlign: "right" }}>{side === "right" ? page.label : side === "left" ? tpl.footer_text : ""}</span>
+        // As in the server PDF: the page number on its side, the footer text on the other, never overlapping.
+        <div className={`${styles.footer} ${styles[`footer_${side}`] ?? ""} ${tpl.footer_rule ? styles.footerRule : ""}`}>
+          {side === "left" && (
+            <>
+              <span className={styles.folioMark}>{page.label}</span>
+              <span className={styles.footerText} style={{ textAlign: "right" }}>{tpl.footer_text}</span>
+            </>
+          )}
+          {side === "right" && (
+            <>
+              <span className={styles.footerText}>{tpl.footer_text}</span>
+              <span className={styles.folioMark}>{page.label}</span>
+            </>
+          )}
+          {side === "center" && (
+            <>
+              <span className={styles.footerText}>{tpl.footer_text}</span>
+              <span className={styles.folioMark}>{page.label}</span>
+              <span />
+            </>
+          )}
         </div>
       )}
     </section>
@@ -256,6 +257,7 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
   const [serverMessage, setServerMessage] = useState<{ text: string; tone: "ok" | "error"; notes?: string[] } | null>(null);
   const [posters, setPosters] = useState<Poster[]>([]);
   const [fm, setFm] = useState<FrontMatterContent | null>(null);
+  const [committeePhotoId, setCommitteePhotoId] = useState("");
   const [meta, setMeta] = useState<FrontMatterMetadata | null>(null);
   const [tpl, setTpl] = useState<FormattingTemplateSettings | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
@@ -302,9 +304,12 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
         if ("saved" in front) {
           setFm(front.saved.fm);
           setMeta(front.saved.meta);
+          const photo = front.saved.fm.committee_image_enabled ? front.saved.assets.find((asset) => asset.kind === "optional_image") : undefined;
+          setCommitteePhotoId(photo?.id ?? "");
         } else {
           setFm(null);
           setMeta(null);
+          setCommitteePhotoId("");
           messages.push(`Front matter could not be loaded (${front.failure}). The book will contain the cover, posters and back cover only.`);
         }
         if ("saved" in template) setTpl(template.saved.settings);
@@ -416,9 +421,9 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
     setAssets(null);
     setFailed([]);
     setPreparing(true);
-    const jobs = posters.length + (settings.cover_image_id ? 1 : 0) + LOGOS.filter((position) => settings[`header_${position}_logo_asset_id`]).length;
+    const jobs = posters.length + (settings.cover_image_id ? 1 : 0) + (committeePhotoId ? 1 : 0) + LOGOS.filter((position) => settings[`header_${position}_logo_asset_id`]).length;
     setProgress({ done: 0, total: jobs });
-    const next: Assets = { posters: {}, cover: "", logos: {} };
+    const next: Assets = { posters: {}, cover: "", logos: {}, committee: "" };
     const missing: string[] = [];
     const keep = (blob: Blob) => {
       const url = URL.createObjectURL(blob);
@@ -433,6 +438,16 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
           next.cover = keep(await getFormattingCoverImage(conferenceId, token, "poster"));
         } catch {
           missing.push("Cover background image");
+        }
+        tick();
+      });
+    }
+    if (committeePhotoId) {
+      tasks.push(async () => {
+        try {
+          next.committee = keep(await getFrontMatterAsset(conferenceId, committeePhotoId, token, "poster"));
+        } catch {
+          missing.push("Committee photo");
         }
         tick();
       });
@@ -483,7 +498,8 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
       window.removeEventListener("afterprint", done);
     };
     window.addEventListener("afterprint", done);
-    window.setTimeout(() => window.print(), 50);
+    // The sheets are laid out off screen first, so committee pages can shrink to fit before printing.
+    window.setTimeout(() => window.print(), 300);
   };
 
   if (loading) return <p className={styles.state} role="status">Loading the book…</p>;

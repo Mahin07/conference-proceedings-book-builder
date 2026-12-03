@@ -34,6 +34,7 @@ from app.poster_book_pdf import (
     _Renderer,
     _style,
     chunk_text,
+    committee_sections,
     mm,
     to_roman,
 )
@@ -71,7 +72,6 @@ class _ResearchRenderer(_Renderer):
         super().__init__(data, options)
         self.papers = papers
         self.opts = options
-        self.warnings: list[str] = []
         self.readers: dict[int, PdfReader] = {}
         self.layouts: dict[int, list[list[tuple[Paragraph, float]]]] = {}
         self.plan: list[_Plan] = []
@@ -173,9 +173,11 @@ class _ResearchRenderer(_Renderer):
         if fm:
             roman += 1
             plan.append(_Plan("rl", Page("title", to_roman(roman))))
-            if fm.get("org", {}).get("text", "").strip() or fm.get("tpc", {}).get("text", "").strip():
-                roman += 1
-                plan.append(_Plan("rl", Page("committee", to_roman(roman))))
+            for section in committee_sections(fm):
+                count = len(self.committee_layout(section))
+                for part in range(count):
+                    roman += 1
+                    plan.append(_Plan("rl", Page("committee", to_roman(roman), text=section, part=part + 1, parts=count)))
             parts = chunk_text(fm.get("preface", {}).get("text", ""), PREFACE_CHARS)
             for number, text in enumerate(parts):
                 roman += 1

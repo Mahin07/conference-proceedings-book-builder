@@ -904,3 +904,14 @@
 }
 
 .btn.on { border-color: #0b4f55; background: #0b4f55; color: #fff; }
+
+/* Committee pages: drawn to scale (an 11 pt name on a 360 px wide A4 page), so they fit the page as the PDF does. */
+.committee {
+  --cm-size: calc(11px * 360 / 595.28);
+}
+
+/* Book pages keep the book typefaces: the website's display face never reaches a printed page. */
+.slot {
+  --serif: var(--book-serif);
+  --sans: var(--book-sans);
+}

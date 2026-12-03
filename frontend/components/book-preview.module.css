@@ -2050,3 +2050,9 @@
 
 .appbar { background: #0b4f55; }
 .printButton { border-radius: 999px; }
+
+/* Book pages keep the book typefaces: the website's display face never reaches a printed page. */
+.sheet {
+  --serif: var(--book-serif);
+  --sans: var(--book-sans);
+}

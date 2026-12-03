@@ -7,13 +7,16 @@ export type Entry = { n: number; title: string; label: string };
 export type Page =
   | { k: "cover"; label: "" }
   | { k: "title"; label: string }
-  | { k: "committee"; label: string }
+  | { k: "committee"; label: string; section: CommitteeSection } // one page per committee list, as in the PDF
   | { k: "preface"; label: string; text: string; part: number; parts: number }
   | { k: "contents"; label: string; items: Entry[]; part: number; parts: number }
   | { k: "poster"; label: string; poster: Poster; pos: number } // left page: the poster image
   | { k: "info"; label: string; poster: Poster; pos: number } // right page: details from the CSV
   | { k: "blank"; label: "" }
   | { k: "back"; label: "" };
+
+/** "org": organizing committee, "tpc": technical programme committee. */
+export type CommitteeSection = "org" | "tpc";
 
 export const PREFACE_CHARS = 2300;
 export const MAX_PREFACE_PAGES = 60; // keep equal to MAX_PREFACE_PAGES in backend/app/poster_book_pdf.py
@@ -59,7 +62,11 @@ export function buildPages(posters: Poster[], fm: FrontMatterContent | null): Pa
   const nextRoman = () => toRoman(++roman);
   if (fm) {
     pages.push({ k: "title", label: nextRoman() });
-    if (fm.org.text.trim() || fm.tpc.text.trim()) pages.push({ k: "committee", label: nextRoman() });
+    // Same rule as committee_sections() in backend/app/poster_book_pdf.py: each committee list with text gets its own page.
+    // (The PDF adds a "continued" page only for a list too long to fit one page even in smaller type.)
+    for (const section of ["org", "tpc"] as const) {
+      if (fm[section].text.trim()) pages.push({ k: "committee", label: nextRoman(), section });
+    }
     const prefaceParts = chunkText(fm.preface.text, PREFACE_CHARS);
     prefaceParts.forEach((text, index) =>
       pages.push({ k: "preface", label: nextRoman(), text, part: index + 1, parts: prefaceParts.length }),

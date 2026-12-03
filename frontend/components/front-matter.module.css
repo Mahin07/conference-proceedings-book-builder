@@ -675,8 +675,12 @@
 }
 
 .cm b {
-  font-weight: 500;
+  font-weight: 700;
   display: block;
+}
+
+.cm {
+  overflow-wrap: anywhere;
 }
 
 .cm span {
@@ -1455,4 +1459,9 @@
 .topBreadcrumb > b {
   color: #0b4f55;
   font: 400 20px/1.2 var(--display);
+}
+
+/* Committee pages: the shared committee layout with an 11 pt name on the A4 page (11 pt / 210 mm = 1.85cqw). */
+.cmSheet {
+  --cm-size: 1.85cqw;
 }

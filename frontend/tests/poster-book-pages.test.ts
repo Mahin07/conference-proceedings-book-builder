@@ -38,6 +38,17 @@ describe("buildPages", () => {
     expect(kinds(even)).toEqual(["cover", "title", "committee", "contents", "blank", "poster", "info", "back"]);
   });
 
+  it("gives each committee list with text its own page, organizing committee first", () => {
+    const both = buildPages(posters(1), frontMatter({ org: { text: "# Chairs\nA | B" }, tpc: { text: "Dr. X" } } as never));
+    const committee = both.filter((page) => page.k === "committee");
+    expect(committee.map((page) => (page.k === "committee" ? [page.section, page.label] : []))).toEqual([
+      ["org", "ii"],
+      ["tpc", "iii"],
+    ]);
+    const tpcOnly = buildPages(posters(1), frontMatter({ tpc: { text: "Dr. X" } } as never));
+    expect(tpcOnly.filter((page) => page.k === "committee").map((page) => (page.k === "committee" ? page.section : ""))).toEqual(["tpc"]);
+  });
+
   it("works without front matter", () => {
     expect(kinds(buildPages(posters(2), null))).toEqual(["cover", "poster", "info", "poster", "info", "back"]);
   });

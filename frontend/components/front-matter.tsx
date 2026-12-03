@@ -29,7 +29,8 @@ import { useUniversityIdentity } from "../lib/university-identity";
 import styles from "./front-matter.module.css";
 import { ReadOnlyFence } from "./read-only-fence";
 
-import { NAV_ITEMS, isbnOK, prefaceSplit, parseCommittee, IMP_GROUPS, clone, withValue, buildImportItems, sectionFromParam } from "../lib/front-matter-helpers";
+import { NAV_ITEMS, isbnOK, prefaceSplit, IMP_GROUPS, clone, withValue, buildImportItems, sectionFromParam } from "../lib/front-matter-helpers";
+import { CommitteeSheet } from "./committee-sheet";
 import type { FrontMatterSectionKey, ImportSection, ImportResult, ImportItem } from "../lib/front-matter-helpers";
 type Props = {
   conference: Conference;
@@ -402,8 +403,6 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
   const prefaceRatio = fm.preface.text.length / 6600;
   const prefacePct = Math.round(prefaceRatio * 100);
   const prefaceIsOver = prefaceRatio > 1;
-  const committeeGroups = useMemo(() => parseCommittee(fm.org.text), [fm.org.text]);
-  const tpcNames = useMemo(() => fm.tpc.text.split("\n").map((s) => s.trim()).filter(Boolean), [fm.tpc.text]);
   const [prefPage1, prefPage2] = useMemo(() => prefaceSplit(fm.preface.text), [fm.preface.text]);
 
   // ---- Import from Word ----
@@ -1019,40 +1018,27 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                   </div>
                 </div>
               ) : activeKey === "committee" ? (
+                // The same committee pages the PDF prints (shared with the book previews); the photo follows the last list.
                 <div className={styles.spread}>
                   <div className={styles.pp}>
                     <div className={styles.in}>
-                      <h5>Organizing Committee</h5>
-                      {committeeGroups.map((g, gIdx) => (
-                        <div key={gIdx}>
-                          {g.header && <h6>{g.header}</h6>}
-                          <div className={`${styles.cm} ${g.people.length > 1 ? styles.cols2 : ""}`}>
-                            {g.people.map((p, pIdx) => (
-                              <div key={pIdx}>
-                                <b>{p.name}</b>
-                                {p.role && <span>{p.role}</span>}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
+                      <CommitteeSheet
+                        className={styles.cmSheet}
+                        photoUrl={!fm.tpc.text.trim() && fm.committee_image_enabled ? committeeImgUrl || undefined : undefined}
+                        section="org"
+                        text={fm.org.text}
+                      />
                     </div>
                     <div className={styles.pn}>ii</div>
                   </div>
                   <div className={styles.pp}>
                     <div className={styles.in}>
-                      <h5>Technical Programme Committee</h5>
-                      <div className={`${styles.cm} ${styles.cols2}`}>
-                        {tpcNames.map((n, idx) => (
-                          <div key={idx}>
-                            <b>{n}</b>
-                          </div>
-                        ))}
-                      </div>
-                      {fm.committee_image_enabled && committeeImgUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img alt="" src={committeeImgUrl} style={{ maxWidth: "100%", maxHeight: "30%", objectFit: "contain", marginTop: 14 }} />
-                      )}
+                      <CommitteeSheet
+                        className={styles.cmSheet}
+                        photoUrl={fm.tpc.text.trim() && fm.committee_image_enabled ? committeeImgUrl || undefined : undefined}
+                        section="tpc"
+                        text={fm.tpc.text}
+                      />
                     </div>
                     <div className={styles.pn}>iii</div>
                   </div>
@@ -1358,7 +1344,7 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     rows={12}
                     value={fm.org.text}
                   />
-                  <p className={styles.helpx}>Start a group with #. Write each person as Name | Role.</p>
+                  <p className={styles.helpx}>Start a group with #. Write each person as Name | Role. Each committee gets its own page; a very long list continues on the next page.</p>
                 </label>
 
                 <label className={styles.field}>
@@ -1370,7 +1356,7 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     rows={8}
                     value={fm.tpc.text}
                   />
-                  <p className={styles.helpx}>One name per line.</p>
+                  <p className={styles.helpx}>One name per line. You can add an affiliation as Name | Affiliation, and groups with #.</p>
                 </label>
 
                 <div className={styles.field}>

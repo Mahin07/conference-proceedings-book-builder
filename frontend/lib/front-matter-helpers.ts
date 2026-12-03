@@ -55,12 +55,13 @@ export function parseCommittee(text: string): CommitteeGroup[] {
     const trimmed = l.trim();
     if (!trimmed) return;
     if (trimmed.startsWith("#")) {
-      groups.push({ header: trimmed.replace(/^#\s*/, ""), people: [] });
+      groups.push({ header: trimmed.replace(/^#+\s*/, ""), people: [] });
     } else {
       if (!groups.length) groups.push({ header: "", people: [] });
-      const parts = trimmed.split("|");
-      const name = parts[0]?.trim() || "";
-      const role = parts[1]?.trim() || "";
+      // Everything after the first "|" is the role, exactly as the PDF reads it (parse_committee in poster_book_pdf.py).
+      const [first, ...rest] = trimmed.split("|");
+      const name = first.trim();
+      const role = rest.join("|").trim();
       if (name) {
         groups[groups.length - 1].people.push({ name, role });
       }

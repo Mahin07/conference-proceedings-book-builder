@@ -74,7 +74,8 @@ scripts/                  test-all.sh (whole pipeline), e2e-stack.sh (throwaway 
 docs/                     DEPLOYMENT.md, CONFERENCE_SOURCE.md, SUBSCRIPTIONS.md
 deploy/                   Caddyfile, backup.sh, monitor.sh
 .github/workflows/ci.yml  Continuous integration
-docker-compose.yml        Local PostgreSQL + API + web
+docker-compose.yml        Local PostgreSQL + API + web (production build of the website)
+docker-compose.dev.yml    Optional override: frontend development server with live reload
 .env.example              Development placeholders only
 ```
 
@@ -119,6 +120,15 @@ refuse the session cookie, so sign-in would fail. It is a public API address, no
 
 Stop the stack with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the PostgreSQL
 volume (this destroys all local data).
+
+The web container serves a production build of the website, so pages and sign-in are fast. After
+changing frontend code, run `docker compose up --build` again. To edit the frontend with live
+reloading instead, add the development override (each page is then compiled the first time it is
+opened, which is noticeably slower, especially on Windows):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
 
 ## Environment variables
 
@@ -274,14 +284,14 @@ scripts/test-all.sh           # add --e2e for the API + browser end-to-end tests
 removes that project and its volumes. It never touches another project's data, but it needs
 ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`).
 
-### Last recorded result (2026-12-02)
+### Last recorded result (2026-12-03)
 
 ```
-backend:     365 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities
-frontend:    69 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+backend:     378 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities (2026-12-02)
+frontend:    70 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
 end-to-end:  API 73/73, browser 75/75 (production Docker stack, scripts/e2e-stack.sh)
-             subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py)
-             mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true)
+             subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py, 2026-12-02)
+             mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true, 2026-12-02)
              email: real SMTP checks against Mailpit (STARTTLS, implicit TLS, untrusted certificate refused)
              axe WCAG 2.1 A/AA: 0 violations on all 34 pages, desktop and phone width (2026-12-01)
 ```

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiRequest, MeResponse, revokeSession, UNIVERSITY_SESSION_KEY } from "../lib/admin-api";
 import { canManageStaff, isUniversityRole, roleLabel } from "../lib/roles";
+import { forgetUniversityConferences } from "../lib/use-university-conference";
 import { UniversityIdentityProvider } from "../lib/university-identity";
 import { Breadcrumbs } from "./breadcrumbs";
 
@@ -28,6 +29,7 @@ export default function UniversityShell({ children }: { children: React.ReactNod
 
   const expireSession = useCallback(() => {
     window.sessionStorage.removeItem(UNIVERSITY_SESSION_KEY);
+    forgetUniversityConferences();
     setUser(null);
     router.replace("/university/login?reason=session");
   }, [router]);
@@ -85,6 +87,7 @@ export default function UniversityShell({ children }: { children: React.ReactNod
     const token = window.sessionStorage.getItem(UNIVERSITY_SESSION_KEY);
     if (token) await revokeSession(token, everywhere);
     window.sessionStorage.removeItem(UNIVERSITY_SESSION_KEY);
+    forgetUniversityConferences();
     setUser(null);
     router.replace("/university/login");
   }

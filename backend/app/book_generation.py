@@ -265,6 +265,16 @@ def build_book(
         )
         if (path := asset_path(asset_id, "formatting_template_header_logo")) is not None
     }
+    committee_image = None
+    if front.get("committee_image_enabled"):
+        for item in front_record.assets:
+            if item.section == "committee" and item.kind == "optional_image":
+                try:
+                    candidate = assets.path_for(item.storage_key)
+                except ValueError:
+                    candidate = None
+                committee_image = candidate if candidate is not None and candidate.is_file() else None
+                break
     source = conference.source_payload if isinstance(conference.source_payload, dict) else {}
     data = BookData(
         conference_title=conference.title,
@@ -276,6 +286,7 @@ def build_book(
         posters=posters,
         cover_image=asset_path(template.cover_image_id, "formatting_template_cover"),
         logos=logos,
+        committee_image=committee_image,
     )
     # The renderer only reads; end the read transaction so a long render holds no database locks.
     db.commit()

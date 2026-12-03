@@ -29,9 +29,14 @@ services:
     image: axllent/mailpit:v1.27.10
     ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
   web:
-    build: ./frontend
+    # The website runs as a production build, so pages open quickly. (The Next.js development server
+    # compiles each page the first time it is opened, which is slow, and slowest inside Docker on a
+    # Windows or macOS folder.) Rebuild after changing frontend code: docker compose up --build.
+    # For live reloading while editing the frontend, add docker-compose.dev.yml (see README).
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
     ports: ["3001:3000"]
     depends_on: [api]
-    volumes: [./frontend:/app, /app/node_modules]
 volumes:
   postgres_data:

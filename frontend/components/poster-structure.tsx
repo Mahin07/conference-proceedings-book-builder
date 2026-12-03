@@ -7,6 +7,7 @@ import type { Conference, FrontMatterContent, FrontMatterMetadata, Poster } from
 import { buildPages } from "../lib/poster-book-pages";
 import { buildChecks } from "../lib/poster-book-checks";
 import type { Page } from "../lib/poster-book-pages";
+import { COMMITTEE_TITLES } from "./committee-sheet";
 import styles from "./poster-structure.module.css";
 
 type Row = { index: number; sheet: number; side: "Right" | "Left"; page: Page };
@@ -20,7 +21,7 @@ function pageTitle(page: Page): string {
     case "title":
       return "Title page";
     case "committee":
-      return "Committee";
+      return COMMITTEE_TITLES[page.section];
     case "preface":
       return page.parts > 1 ? `Preface (${page.part} of ${page.parts})` : "Preface";
     case "contents":

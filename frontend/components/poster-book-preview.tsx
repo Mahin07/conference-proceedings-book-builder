@@ -10,6 +10,7 @@ import {
   getFormattingHeaderLogo,
   getFormattingTemplate,
   getFrontMatter,
+  getFrontMatterAsset,
   getPosterImage,
   listPosters,
   SESSION_KEY,
@@ -24,6 +25,7 @@ import type {
 } from "../lib/admin-api";
 import { buildPages } from "../lib/poster-book-pages";
 import type { Page } from "../lib/poster-book-pages";
+import { CommitteeSheet, COMMITTEE_TITLES } from "./committee-sheet";
 import { PosterInfoBody } from "./poster-info-page";
 import styles from "./poster-book-preview.module.css";
 
@@ -53,24 +55,6 @@ const PT = (MM * 25.4) / 72; // px per typographic point
 const LOGO_POSITIONS: HeaderLogoPosition[] = ["left", "center", "right"];
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-function CommitteeText({ text }: { text: string }) {
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-  return (
-    <>
-      {lines.map((line, index) => {
-        if (line.startsWith("#")) return <h5 key={index}>{line.replace(/^#+\s*/, "")}</h5>;
-        const [name, role] = line.split("|").map((part) => part.trim());
-        return (
-          <p key={index}>
-            <b>{name}</b>
-            {role ? <span>{role}</span> : null}
-          </p>
-        );
-      })}
-    </>
-  );
-}
-
 export function PosterBookPreview({ conference, conferenceId }: { conference: Conference; conferenceId: string }) {
   const [posters, setPosters] = useState<Poster[]>([]);
   const [fm, setFm] = useState<FrontMatterContent | null>(null);
@@ -79,6 +63,8 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
   const [tpl, setTpl] = useState<FormattingTemplateSettings | null>(null);
   const [tplError, setTplError] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
+  const [committeePhotoId, setCommitteePhotoId] = useState("");
+  const [committeePhotoUrl, setCommitteePhotoUrl] = useState("");
   const [logoUrls, setLogoUrls] = useState<Partial<Record<HeaderLogoPosition, string>>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -136,9 +122,12 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
         if ("saved" in front) {
           setFm(front.saved.fm);
           setMeta(front.saved.meta);
+          const photo = front.saved.fm.committee_image_enabled ? front.saved.assets.find((asset) => asset.kind === "optional_image") : undefined;
+          setCommitteePhotoId(photo?.id ?? "");
         } else {
           setFm(null);
           setMeta(null);
+          setCommitteePhotoId("");
           setFrontError(front.failure);
         }
       })
@@ -188,7 +177,28 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conferenceId, coverId, logoIds, Boolean(tpl)]);
 
+  // The committee photo, printed after the last committee list.
+  useEffect(() => {
+    const token = window.sessionStorage.getItem(SESSION_KEY);
+    setCommitteePhotoUrl("");
+    if (!token || !committeePhotoId) return;
+    let active = true;
+    let url = "";
+    getFrontMatterAsset(conferenceId, committeePhotoId, token, "poster")
+      .then((blob) => {
+        if (!active) return;
+        url = URL.createObjectURL(blob);
+        setCommitteePhotoUrl(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [conferenceId, committeePhotoId]);
+
   const pages = useMemo(() => buildPages(posters, fm), [posters, fm]);
+  const lastCommittee = useMemo(() => pages.reduce((found, page, i) => (page.k === "committee" ? i : found), -1), [pages]);
   const last = pages.length;
 
   const wide = !single && stageW >= 900;
@@ -322,7 +332,7 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
       case "title":
         return `Title page, page ${page.label}`;
       case "committee":
-        return `Committee, page ${page.label}`;
+        return `${COMMITTEE_TITLES[page.section]}, page ${page.label}`;
       case "preface":
         return `Preface, page ${page.label}`;
       case "contents":
@@ -417,13 +427,12 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
       return (
         <div className={`${styles.slot} ${styles.text}`}>
           <div className={styles.fill}>
-            <CommitteeText text={fm.org.text} />
-            {fm.tpc.text.trim() && (
-              <>
-                <h5>Technical programme committee</h5>
-                <p className={styles.names}>{fm.tpc.text.split("\n").map((name) => name.trim()).filter(Boolean).join(" · ")}</p>
-              </>
-            )}
+            <CommitteeSheet
+              className={styles.committee}
+              photoUrl={i === lastCommittee ? committeePhotoUrl : undefined}
+              section={page.section}
+              text={fm[page.section].text}
+            />
           </div>
           <span className={styles.folio}>{page.label}</span>
         </div>

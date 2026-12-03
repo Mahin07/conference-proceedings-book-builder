@@ -4,7 +4,12 @@ import styles from "./site.module.css";
 export function Wordmark() {
   return (
     <Link className={styles.wordmark} href="/">
-      Conference<span>Book</span>Manager
+      <span aria-hidden="true" className={styles.wordmarkMark}>
+        <i />
+        <i />
+        <i />
+      </span>
+      ConferenceBookManager
     </Link>
   );
 }
@@ -17,7 +22,6 @@ export function SiteHeader({ sections = false }: { sections?: boolean }) {
         <Wordmark />
         {sections && (
           <nav aria-label="Sections" className={styles.nav}>
-            <a href="#book">The book</a>
             <a href="#how-it-works">How it works</a>
             <a href="#plans">Plans</a>
             <a href="#faq">Questions</a>
@@ -46,7 +50,7 @@ export function SiteFooter() {
           <nav aria-labelledby="footer-product">
             <h2 id="footer-product">Product</h2>
             <ul>
-              <li><Link href="/#book">The Research Paper Book</Link></li>
+              <li><Link href="/#books">The two books</Link></li>
               <li><Link href="/#how-it-works">How it works</Link></li>
               <li><Link href="/#plans">Plans and pricing</Link></li>
               <li><Link href="/#faq">Questions</Link></li>

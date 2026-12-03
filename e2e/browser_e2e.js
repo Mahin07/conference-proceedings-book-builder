@@ -326,12 +326,12 @@ async function signIn(page, where, who) {
     const status = await op.locator("[role=status], [role=alert]").allInnerTexts();
     return status.join(" | ").slice(0, 160);
   });
-  await step(op, "research: preview renders the book; Next page works; Generate tab is a link", async () => {
+  await step(op, "research: preview renders the book; Next page works; Generate Book is a link in the book bar", async () => {
     await op.goto(`${researchBase()}/preview`); await settle(op, 3000);
     const thumbs = await op.locator("img, canvas").count();
     await op.getByRole("button", { name: "Next" }).first().click();
     await settle(op, 500);
-    const gen = op.getByRole("link", { name: "Generate", exact: true });
+    const gen = op.getByRole("link", { name: "Generate Book", exact: true });
     if (!(await gen.count())) throw new Error("Generate tab not a link");
     const soon = await op.locator("[aria-disabled=true]").count();
     return `${thumbs} images/canvases; ${soon} tabs marked unavailable`;

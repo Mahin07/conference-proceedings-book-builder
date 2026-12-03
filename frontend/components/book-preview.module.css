@@ -8,7 +8,7 @@
   overflow: hidden;
   background: #0d0d0d;
   color: #d6d6d2;
-  font: 13px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 13px var(--sans);
 }
 
 .top {
@@ -21,16 +21,16 @@
 
 .title {
   color: #f1f1ee;
-  font: 400 20px/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 400 20px/1.1 var(--serif);
 }
 
 .title small {
   display: block;
   margin-bottom: 6px;
   color: #8d8d89;
-  font: 500 10px Arial, sans-serif;
-  letter-spacing: .16em;
-  text-transform: uppercase;
+  font: 500 13px Arial, sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .find {
@@ -44,8 +44,8 @@
   display: grid;
   gap: 4px;
   color: #8d8d89;
-  font-size: 10px;
-  text-transform: uppercase;
+  font-size: 13px;
+  text-transform: none;
 }
 
 .find input {
@@ -146,7 +146,7 @@
   background-size: cover;
   box-shadow: 0 8px 24px #0006;
   color: #111;
-  font-family: "Newsreader Variable", "Newsreader", Georgia, serif;
+  font-family: var(--book-serif);
 }
 
 .sheet header {
@@ -197,7 +197,7 @@
 
 .sheet h1 {
   margin: 22px 0 12px;
-  font: 400 30px/1.08 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 400 30px/1.08 var(--book-serif);
   overflow-wrap: anywhere;
 }
 
@@ -258,7 +258,7 @@
   margin-top: auto;
   padding-top: 1.8cqw;
   color: #444;
-  font: 1.4cqw "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 1.4cqw var(--sans);
   letter-spacing: .03em;
 }
 
@@ -290,8 +290,8 @@
 }
 
 .coverContent small {
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .cover h1 {
@@ -376,7 +376,7 @@
   border: 0;
   background: none;
   color: #8d8d89;
-  font: 11px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 11px var(--book-sans);
   opacity: .58;
   transition: opacity .2s;
 }
@@ -942,7 +942,7 @@
 .sans,
 .sans h1,
 .sans p {
-  font-family: "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font-family: var(--sans);
 }
 
 .pageWarning {
@@ -1206,22 +1206,22 @@
 
   .titlePageInner > small {
     margin-bottom: 6cqw;
-    font: 500 1.7cqw/1.4 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
-    letter-spacing: .3em;
-    text-transform: uppercase;
+    font: 500 1.7cqw/1.4 var(--sans);
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
 
   .titlePageInner h1 {
     max-width: 90%;
     margin: 0 0 7cqw;
-    font: 400 5.2cqw/1.14 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 400 5.2cqw/1.14 var(--book-serif);
     letter-spacing: -.005em;
     overflow-wrap: anywhere;
   }
 
   .titlePageInner > strong {
     margin-bottom: 7cqw;
-    font: 300 12cqw/1 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 300 12cqw/1 var(--book-serif);
   }
 
   .titleRule {
@@ -1233,7 +1233,7 @@
   .titlePageInner > p {
     margin: 0;
     color: #333;
-    font: 2cqw/1.6 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 2cqw/1.6 var(--book-serif);
   }
 
   .titlePageInner .titlePublication {
@@ -1244,7 +1244,7 @@
   .contentsContent h1,
   .frontMatterContent h1 {
     margin: 0 0 5cqw;
-    font: 400 4.4cqw/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 400 4.4cqw/1.1 var(--book-serif);
     letter-spacing: -.005em;
   }
 
@@ -1267,7 +1267,7 @@
     margin-bottom: 1.5cqw;
     padding: 0;
     border: 0;
-    font: 1.6cqw/1.4 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 1.6cqw/1.4 var(--book-serif);
   }
 
   .contentsTitle {
@@ -1286,14 +1286,14 @@
 
   .frontMatterText {
     margin: 0;
-    font: 1.85cqw/1.62 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 1.85cqw/1.62 var(--book-serif);
     text-align: justify;
     white-space: pre-wrap;
     hyphens: auto;
   }
 
   .prefaceText {
-    font: 1.85cqw/1.62 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 1.85cqw/1.62 var(--book-serif);
     text-align: justify;
     hyphens: auto;
   }
@@ -1303,7 +1303,7 @@
   }
 
   .committeeGroups {
-    font: 1.95cqw/1.5 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 1.95cqw/1.5 var(--book-serif);
   }
 
   .committeeGroups section {
@@ -1314,9 +1314,9 @@
     margin: 4cqw 0 1.6cqw;
     padding-top: 2cqw;
     border-top: .12cqw solid #111;
-    font: 600 1.55cqw/1.35 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
-    letter-spacing: .18em;
-    text-transform: uppercase;
+    font: 600 1.55cqw/1.35 var(--sans);
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
 
   .committeeGroups section:first-child h2 {
@@ -1350,20 +1350,20 @@
 
   .paperContent h1 {
     margin: 0 0 2.4cqw;
-    font: 600 var(--paper-title-size)/1.2 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 600 var(--paper-title-size)/1.2 var(--serif);
     letter-spacing: -.005em;
   }
 
   .paperContent .authors {
     margin: 0 0 1.4cqw;
-    font: 400 var(--paper-body-size)/1.45 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 400 var(--paper-body-size)/1.45 var(--serif);
   }
 
   .paperContent .affiliations {
     margin: 0 0 2cqw;
     padding: 0;
     color: #333;
-    font: italic var(--paper-copy-size)/1.5 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: italic var(--paper-copy-size)/1.5 var(--serif);
     list-style: none;
   }
 
@@ -1380,21 +1380,21 @@
   .abstract h2 {
     margin: 0 0 1.2cqw;
     color: #111;
-    font: 600 1.45cqw/1.35 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
-    letter-spacing: .18em;
-    text-transform: uppercase;
+    font: 600 1.45cqw/1.35 var(--sans);
+    letter-spacing: 0.01em;
+    text-transform: none;
   }
 
   .abstract p {
     margin: 0;
-    font: 400 var(--paper-body-size)/1.58 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 400 var(--paper-body-size)/1.58 var(--serif);
     text-align: justify;
     hyphens: auto;
   }
 
   .keywords {
     margin: 2.4cqw 0 0;
-    font: 400 var(--paper-copy-size)/1.5 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 400 var(--paper-copy-size)/1.5 var(--serif);
   }
 
   .keywords strong {
@@ -1408,7 +1408,7 @@
 
   .paperContent .paperText {
     margin: 2.4cqw 0 0;
-    font: 400 var(--paper-copy-size)/1.5 "Newsreader Variable", "Newsreader", Georgia, serif;
+    font: 400 var(--paper-copy-size)/1.5 var(--serif);
     text-align: justify;
     white-space: pre-wrap;
     hyphens: auto;
@@ -1422,7 +1422,7 @@
   .paperContent.sans .abstract p,
   .paperContent.sans .keywords,
   .paperContent.sans .paperText {
-    font-family: "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+    font-family: var(--sans);
   }
 
   .paperContent .truncatedText {
@@ -1478,7 +1478,7 @@
   gap: 10px;
   overflow: hidden;
   color: #575755;
-  font: 400 13px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 400 13px var(--sans);
   white-space: nowrap;
 }
 
@@ -1503,7 +1503,7 @@
   gap: 28px;
   min-width: 0;
   color: #575755;
-  font: 400 12.5px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 400 12.5px var(--sans);
 }
 
 .dbflag {
@@ -1540,10 +1540,10 @@
   flex: none;
   border: 1px solid #000;
   padding: 3px 7px;
-  font: 500 10px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 500 13px var(--sans);
   font-style: normal;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .tabs {
@@ -1561,7 +1561,7 @@
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   color: #575755;
-  font: 500 13px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 500 13px var(--sans);
   padding: 16px 0 14px;
   text-decoration: none;
   white-space: nowrap;
@@ -1611,7 +1611,7 @@
 }
 
 .title small {
-  font: 500 10.5px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 500 10.5px var(--sans);
 }
 
 .find {
@@ -1622,7 +1622,7 @@
   width: 260px;
   gap: 0;
   color: #8d8d89;
-  font: 500 10.5px/1.2 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 500 10.5px/1.2 var(--sans);
   letter-spacing: .16em;
 }
 
@@ -1635,7 +1635,7 @@
   margin-top: 4px;
   padding: 9px 0;
   border-radius: 0;
-  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 var(--sans);
   letter-spacing: normal;
   outline: none;
   transition: border-color .15s, box-shadow .15s;
@@ -1703,7 +1703,7 @@
   border: 1px solid #555;
   background: transparent;
   color: #e6e6e2;
-  font: 500 12px/1 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 500 12px/1 var(--sans);
   letter-spacing: .02em;
   padding: 9px 13px;
   transition: background .2s, color .2s;
@@ -1792,7 +1792,7 @@
 /* ===== Navy & gold layer: the preview's own header and section tabs (not the book pages) ===== */
 .appbar {
   border-bottom: 1px solid #071427;
-  background: linear-gradient(90deg, #081a30, #0f2a4a);
+  background: linear-gradient(90deg, #062f33, #0b4f55);
 }
 
 .mark {
@@ -1806,10 +1806,10 @@
   margin-right: 10px;
   place-items: center;
   border-radius: 7px;
-  background: #c9a227;
-  color: #081a30;
+  background: #f5a623;
+  color: #062f33;
   content: "CB";
-  font: 700 12px/1 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 700 12px/1 var(--sans);
   vertical-align: middle;
 }
 
@@ -1831,7 +1831,7 @@
 
 .dbflag::before {
   border-radius: 50%;
-  background: #c9a227;
+  background: #f5a623;
 }
 
 .userBtn {
@@ -1841,8 +1841,8 @@
 .roleChip {
   border: 0;
   border-radius: 999px;
-  background: #c9a227;
-  color: #081a30;
+  background: #f5a623;
+  color: #062f33;
   letter-spacing: .04em;
   text-transform: none;
   font-size: 11px;
@@ -1851,7 +1851,7 @@
 .tabs {
   /* Contains the visually hidden "coming soon" labels, which otherwise widen the page on phones. */
   position: relative;
-  border-bottom: 1px solid #d8e0ea;
+  border-bottom: 1px solid #d5e2e0;
   background: #fff;
 }
 
@@ -1861,17 +1861,17 @@
 }
 
 .tabs a:hover {
-  color: #0f2a4a;
+  color: #0b4f55;
 }
 
 .tabs .tabOn {
-  border-bottom-color: #c9a227;
-  color: #0f2a4a;
+  border-bottom-color: #f5a623;
+  color: #0b4f55;
   font-weight: 600;
 }
 
 .tabs a:focus-visible {
-  outline: 2px solid #0f2a4a;
+  outline: 2px solid #0b4f55;
   outline-offset: 2px;
 }
 
@@ -1913,12 +1913,12 @@
 
   .top,
   .notice {
-    border-bottom-color: #1b3a63;
+    border-bottom-color: #0f6169;
   }
 
   .bar {
-    border-top-color: #1b3a63;
-    border-bottom-color: #1b3a63;
+    border-top-color: #0f6169;
+    border-bottom-color: #0f6169;
   }
 
   .top .title,
@@ -1945,35 +1945,35 @@
   }
 
   .find input:focus {
-    border-bottom-color: #c9a227;
-    box-shadow: 0 1px 0 #c9a227;
+    border-bottom-color: #f5a623;
+    box-shadow: 0 1px 0 #f5a623;
   }
 
   .results {
-    border-color: #1b3a63;
+    border-color: #0f6169;
     border-radius: 8px;
-    background: #0b1f38;
+    background: #083c41;
   }
 
   .results button {
-    border-bottom-color: #1b3a63;
+    border-bottom-color: #0f6169;
   }
 
   .stage {
-    background: radial-gradient(ellipse at 50% 42%, #23497a 0, #102c4f 52%, #081a30 100%);
+    background: radial-gradient(ellipse at 50% 42%, #23497a 0, #102c4f 52%, #062f33 100%);
   }
 
   .stage > .stageNav {
     border-color: #3a5478;
     border-radius: 50%;
-    background: rgb(8 26 48 / 60%);
+    background: rgb(6 47 51 / 60%);
     color: #fff;
   }
 
   .stage > .stageNav:hover:not(:disabled) {
-    border-color: #c9a227;
-    background: #c9a227;
-    color: #081a30;
+    border-color: #f5a623;
+    background: #f5a623;
+    color: #062f33;
   }
 
   .bar button {
@@ -1985,13 +1985,13 @@
   .bar button:hover:not(:disabled) {
     border-color: #fff;
     background: #fff;
-    color: #0f2a4a;
+    color: #0b4f55;
   }
 
   .bar .on {
-    border-color: #c9a227;
-    background: #c9a227;
-    color: #081a30;
+    border-color: #f5a623;
+    background: #f5a623;
+    color: #062f33;
   }
 
   .bar .ibtn {
@@ -2003,7 +2003,7 @@
   }
 
   .sep {
-    background: #1b3a63;
+    background: #0f6169;
   }
 
   .thumbs {
@@ -2045,3 +2045,8 @@
     border-radius: 8px;
   }
 }
+
+/* ------------------------------------------------------------------ Poster session layer (peacock & marigold) */
+
+.appbar { background: #0b4f55; }
+.printButton { border-radius: 999px; }

@@ -40,13 +40,6 @@ export default function UniversityBookWorkflowPage() {
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (
         <>
-          {bookType !== "poster" && (
-            <>
-              <p className="eyebrow">Conference, {conference.year} <span aria-hidden="true">/</span> {book.title}</p>
-              <h1>{conference.title}</h1>
-              <div className="university-book-workflow-rule" />
-            </>
-          )}
           {bookType === "research-paper" ? (
             <ResearchPaperWorkspace conference={conference} conferenceId={conferenceId} />
           ) : bookType === "poster" ? (

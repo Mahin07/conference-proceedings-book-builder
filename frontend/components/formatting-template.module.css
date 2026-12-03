@@ -8,7 +8,7 @@
   min-height: 100%;
   background: var(--paper);
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 var(--sans);
 }
 
 .page button,
@@ -39,15 +39,15 @@
 .head p {
   margin: 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .head h1 {
   margin: 12px 0 8px;
-  font: 300 40px/1 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 300 40px/1 var(--serif);
   letter-spacing: -.02em;
 }
 
@@ -187,7 +187,7 @@
   justify-content: space-between;
   padding: 18px 28px;
   cursor: pointer;
-  font: 500 19px/1 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 500 19px/1 var(--sans);
   list-style: none;
 }
 
@@ -485,7 +485,7 @@
   background: #fff;
   box-shadow: 0 1px 0 #aaa, 0 24px 40px -22px #555;
   box-sizing: border-box;
-  font-family: "Newsreader Variable", "Newsreader", Georgia, serif;
+  font-family: var(--serif);
   color: #111;
 }
 
@@ -498,7 +498,7 @@
 .sans,
 .sans h2,
 .sans p {
-  font-family: "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font-family: var(--sans);
 }
 
 .body {
@@ -642,15 +642,15 @@
 .right > p {
   margin: 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .right h3 {
   margin: 12px 0 4px;
-  font: 400 28px/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 400 28px/1.1 var(--serif);
 }
 
 .right small {
@@ -796,16 +796,18 @@
 
 /* ===== Navy & gold layer (editor only). The A4 sheet keeps its print colours. ===== */
 .page {
-  --ink: #0f2a4a;
-  --rule: #d8e0ea;
-  --muted: #475569;
-  --paper: #f3f6fa;
+  --ink: #0b4f55;
+  --rule: #d5e2e0;
+  --muted: #3e5457;
+  --paper: #f5f8f7;
   --sheet: #ffffff;
-  --gold: #c9a227;
-  color: #1e293b;
+  --gold: #f5a623;
+  color: #1d3336;
 }
 
 .sheetBox {
+  --serif: var(--book-serif);
+  --sans: var(--book-sans);
   --ink: #111;
   --rule: #d1d1cc;
   --muted: #656561;
@@ -820,7 +822,7 @@
 
 .head p,
 .right > p {
-  color: #8a6a12;
+  color: #8a5a00;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -843,15 +845,15 @@
 .tools button:hover:not(:disabled),
 .previewLink:hover,
 .coverActions button:hover:not(:disabled) {
-  background: #e8eef6;
+  background: #e3f1f0;
 }
 
 .tools .primary:hover:not(:disabled) {
-  background: #1b3a63;
+  background: #0f6169;
 }
 
 .center {
-  background: radial-gradient(ellipse at 50% 24%, #ffffff 0, #e8eef6 55%, #d3deeb 100%);
+  background: radial-gradient(ellipse at 50% 24%, #ffffff 0, #e3f1f0 55%, #d3deeb 100%);
 }
 
 .rulerTop,
@@ -871,7 +873,7 @@
 .left input:not([type="range"]),
 .left select {
   padding: 7px 10px;
-  border: 1px solid #c3cdda;
+  border: 1px solid #b9cbc9;
   border-radius: 7px;
   background: #fff;
 }

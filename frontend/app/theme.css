@@ -1,18 +1,18 @@
 /*
-  ConferenceBookManager: royal navy & gold theme.
-  Loaded after globals.css (app/layout.tsx), so it restyles the shared components in one place.
+  ConferenceBookManager: shared interface theme.
+  Loaded after globals.css (app/layout.tsx); app/poster-session.css loads after this file and carries the
+  "Poster session" look (peacock & marigold, Rozha One headings over Hind text) for the workspace and account pages.
 
-  Palette (tokens in globals.css :root):
-    navy  #0f2a4a  structure, primary actions, headings
-    navy-900 #0b1f38  sidebars
-    gold  #c9a227  highlights only: active navigation, badges, rules, text on navy (6.2:1)
-    gold-text #8a6a12  gold text on white (5.3:1)
-    sky   #e8eef6  panels and table heads; slate #1e293b body text
+  Palette (tokens in globals.css :root; the older --navy-* and --gold-* names now hold the new colours):
+    peacock  #0b4f55  structure, primary actions, headings
+    peacock-900 #083c41  dark surfaces
+    marigold #f5a623  the bright accent: main calls to action, active states, badges (with dark text)
+    marigold-text #8a5a00  marigold as text on light grounds
+    sky-blue #8fd3ef, mint #cdebd9, coral #f08a6e  poster colours for covers, tiles and illustrations
   The book-page renderings (preview, poster preview, front-matter and template page mock-ups) keep
-  their own black-on-white colours on purpose: they show what will print.
+  book typography and their own colours on purpose: they show what will print.
   The platform admin panel has its own slate & teal console theme (.admin-theme, end of file).
-  Editors with their own stylesheets (front matter, formatting template, previews) carry a
-  "Navy & gold layer" at the end of their module CSS.
+  Editors with their own stylesheets carry a "Poster session layer" at the end of their module CSS.
 */
 
 /* ------------------------------------------------------------------ base */
@@ -34,7 +34,7 @@ h3:not(:where([class*="_sheet"], [class*="_slot"], [class*="_info"], [class*="_p
 :focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 3px;
-  box-shadow: 0 0 0 5px rgb(201 162 39 / 35%);
+  box-shadow: 0 0 0 5px rgb(245 166 35 / 35%);
 }
 
 ::selection {
@@ -86,7 +86,7 @@ input[type="radio"] {
   padding: 22px 16px 18px;
   border-right: 0;
   background:
-    radial-gradient(120% 60% at 0% 0%, rgb(201 162 39 / 12%), transparent 60%),
+    radial-gradient(120% 60% at 0% 0%, rgb(245 166 35 / 12%), transparent 60%),
     linear-gradient(180deg, var(--navy-900), var(--navy-950));
   color: #dbe4f0;
 }
@@ -97,7 +97,7 @@ input[type="radio"] {
   gap: 10px;
   padding: 4px 8px;
   color: #fff;
-  font: 500 18px/1.15 var(--serif);
+  font: 500 18px/1.15 var(--sans);
 }
 
 .app-brand-light {
@@ -191,7 +191,7 @@ input[type="radio"] {
 .app-sidebar .nav-link-active,
 .app-sidebar .nav-link[aria-current="page"] {
   position: relative;
-  background: rgb(201 162 39 / 16%);
+  background: rgb(245 166 35 / 16%);
   color: #fff;
   font-weight: 600;
 }
@@ -391,7 +391,7 @@ input[type="radio"] {
     display: block;
     border: 0;
     border-radius: 0;
-    background: rgb(8 26 48 / 45%);
+    background: rgb(6 47 51 / 45%);
   }
 
   .app-topbar-crumbs {
@@ -504,7 +504,7 @@ input[type="radio"] {
 }
 
 .page-lede {
-  color: #475569;
+  color: #3e5457;
   font-size: 15px;
 }
 
@@ -526,7 +526,7 @@ input[type="radio"] {
 .button-primary {
   background: var(--navy);
   color: #fff;
-  box-shadow: 0 6px 14px -8px rgb(15 42 74 / 70%);
+  box-shadow: 0 6px 14px -8px rgb(11 79 85 / 70%);
 }
 
 .button-primary:hover:not(:disabled) {
@@ -553,7 +553,7 @@ input[type="radio"] {
 .field-label input,
 .field-label select,
 .field-label textarea {
-  border-color: #c3cdda;
+  border-color: #b9cbc9;
   border-radius: 8px;
   background: #fff;
 }
@@ -562,12 +562,12 @@ input[type="radio"] {
 .field-label select:focus,
 .field-label textarea:focus {
   border-color: var(--navy);
-  outline: 2px solid rgb(201 162 39 / 45%);
+  outline: 2px solid rgb(245 166 35 / 45%);
   outline-offset: 1px;
 }
 
 .field-hint {
-  color: #5b6b82;
+  color: #4a5e61;
 }
 
 /* ------------------------------------------------------------------ cards, tables, states */
@@ -636,7 +636,7 @@ tbody tr:hover {
 
 .center-state {
   background:
-    radial-gradient(60% 50% at 50% 0%, rgb(201 162 39 / 12%), transparent 70%),
+    radial-gradient(60% 50% at 50% 0%, rgb(245 166 35 / 12%), transparent 70%),
     var(--sky-50);
   color: var(--navy);
 }
@@ -659,9 +659,9 @@ tbody tr:hover {
   padding: clamp(26px, 4vw, 44px);
   border-radius: 16px;
   background:
-    radial-gradient(70% 90% at 100% 0%, rgb(201 162 39 / 26%), transparent 60%),
+    radial-gradient(70% 90% at 100% 0%, rgb(245 166 35 / 26%), transparent 60%),
     linear-gradient(135deg, var(--navy) 0%, var(--navy-900) 70%);
-  box-shadow: 0 18px 40px -24px rgb(11 31 56 / 80%);
+  box-shadow: 0 18px 40px -24px rgb(8 60 65 / 80%);
   color: #fff;
 }
 
@@ -752,7 +752,7 @@ tbody tr:hover {
   width: 100%;
   min-height: 42px;
   padding: 8px 12px;
-  border: 1px solid #c3cdda;
+  border: 1px solid #b9cbc9;
   border-radius: 8px;
   background: #fff;
   color: var(--slate);
@@ -763,7 +763,7 @@ tbody tr:hover {
 .dash-field input:focus,
 .dash-field select:focus {
   border-color: var(--navy);
-  outline: 2px solid rgb(201 162 39 / 45%);
+  outline: 2px solid rgb(245 166 35 / 45%);
   outline-offset: 1px;
 }
 
@@ -771,7 +771,7 @@ tbody tr:hover {
   display: grid;
   margin: 0;
   padding-bottom: 4px;
-  color: #5b6b82;
+  color: #4a5e61;
   font-size: 12px;
   text-align: right;
 }
@@ -786,7 +786,7 @@ tbody tr:hover {
   align-items: center;
   gap: 8px;
   margin: 14px 2px 18px;
-  color: #475569;
+  color: #3e5457;
   font-size: 13px;
 }
 
@@ -795,7 +795,7 @@ tbody tr:hover {
   height: 8px;
   border-radius: 50%;
   background: var(--gold);
-  box-shadow: 0 0 0 3px rgb(201 162 39 / 20%);
+  box-shadow: 0 0 0 3px rgb(245 166 35 / 20%);
 }
 
 .dash-grid {
@@ -818,7 +818,7 @@ tbody tr:hover {
 
 .dash-card:hover {
   border-color: #b9c8dc;
-  box-shadow: 0 1px 2px rgb(15 42 74 / 6%), 0 18px 36px -18px rgb(15 42 74 / 30%);
+  box-shadow: 0 1px 2px rgb(11 79 85 / 6%), 0 18px 36px -18px rgb(11 79 85 / 30%);
 }
 
 .dash-cover {
@@ -855,7 +855,7 @@ tbody tr:hover {
 
 .dash-status-archived {
   background: var(--sky);
-  color: #475569;
+  color: #3e5457;
 }
 
 .dash-card h2 {
@@ -867,7 +867,7 @@ tbody tr:hover {
 
 .dash-caption {
   margin: 0;
-  color: #475569;
+  color: #3e5457;
   font-size: 14px;
 }
 
@@ -879,7 +879,7 @@ tbody tr:hover {
   gap: 12px;
   margin-top: auto;
   padding-top: 16px;
-  color: #5b6b82;
+  color: #4a5e61;
   font-size: 13px;
 }
 
@@ -919,25 +919,25 @@ tbody tr:hover {
 
 .dash-empty p {
   margin: 0;
-  color: #475569;
+  color: #3e5457;
 }
 
 .dash-endnote {
   margin: 22px 2px 0;
-  color: #5b6b82;
+  color: #4a5e61;
   font-size: 13px;
 }
 
 /* Book covers on the dashboard: navy, white with gold rule, and gold-on-navy. */
 .university-book-cover-0 {
   background: linear-gradient(160deg, var(--navy-700), var(--navy-900));
-  color: #f7edcc;
+  color: #fdebc8;
 }
 
 .university-book-cover-1 {
   background: #fff;
   color: var(--navy);
-  box-shadow: inset 0 0 0 1px var(--line), inset 0 4px 0 var(--gold), 3px 0 0 -1px #c3cdda, 6px 0 0 -2px #e8eef6;
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 4px 0 var(--gold), 3px 0 0 -1px #b9cbc9, 6px 0 0 -2px #e3f1f0;
 }
 
 .university-book-cover-2 {
@@ -981,7 +981,7 @@ tbody tr:hover {
 .university-login .login-aside,
 .lg-art {
   background:
-    radial-gradient(80% 60% at 90% 10%, rgb(201 162 39 / 22%), transparent 60%),
+    radial-gradient(80% 60% at 90% 10%, rgb(245 166 35 / 22%), transparent 60%),
     linear-gradient(155deg, var(--navy) 0%, var(--navy-950) 80%);
 }
 
@@ -1034,14 +1034,14 @@ tbody tr:hover {
 }
 
 .university-login .login-form-wrap .field-label input {
-  border-color: #c3cdda;
+  border-color: #b9cbc9;
   border-radius: 8px;
   background: #fff;
 }
 
 .university-login .login-form-wrap .field-label input:focus {
   border-color: var(--navy);
-  box-shadow: 0 0 0 3px rgb(201 162 39 / 30%);
+  box-shadow: 0 0 0 3px rgb(245 166 35 / 30%);
 }
 
 .university-login .login-form-wrap .password-toggle {
@@ -1086,7 +1086,7 @@ tbody tr:hover {
 .lg-form input[type="text"] {
   min-height: 46px;
   padding: 10px 12px;
-  border: 1px solid #c3cdda;
+  border: 1px solid #b9cbc9;
   border-radius: 8px;
   background: #fff;
 }
@@ -1094,7 +1094,7 @@ tbody tr:hover {
 .lg-form .inp:focus,
 .lg-form input:focus {
   border-color: var(--navy);
-  box-shadow: 0 0 0 3px rgb(201 162 39 / 30%);
+  box-shadow: 0 0 0 3px rgb(245 166 35 / 30%);
 }
 
 .lg-form .lbl,

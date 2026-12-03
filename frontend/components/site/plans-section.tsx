@@ -49,33 +49,43 @@ export function PlansSection() {
         </p>
       )}
       <div className={styles.plans}>
-        {data.plans.map((plan) => (
-          <article aria-labelledby={`plan-${plan.code}`} className={`${styles.plan} ${plan.is_featured ? styles.planFeatured : ""}`} key={plan.code}>
-            <h3 className={styles.planName} id={`plan-${plan.code}`}>
-              {plan.name}
-              {plan.is_featured && <small>Suits most universities</small>}
-            </h3>
-            <p className={styles.planSummary}>{plan.summary}</p>
-            <p className={styles.price}>
-              {formatPrice(plan.price_minor, plan.currency)}
-              <span>per year</span>
-            </p>
-            <p className={styles.planMeta}>
-              {durationLabel(plan.duration_months)}, billed once{plan.currency === "INR" ? ". Prices in Indian rupees." : "."}
-            </p>
-            <ul className={styles.planList}>
-              {limitLines(plan.limits).map((line) => (
-                <li className={styles.limit} key={line}>
-                  {line}
-                </li>
-              ))}
-              {plan.features.map((feature) => (
-                <li key={feature}>{feature}</li>
-              ))}
-            </ul>
-            <Link className={styles.button} href={`/university/register?plan=${encodeURIComponent(plan.code)}`}>
-              Choose {plan.name}
-            </Link>
+        {data.plans.map((plan, index) => (
+          <article
+            aria-labelledby={`plan-${plan.code}`}
+            className={`${styles.plan} ${plan.is_featured ? styles.planFeatured : ""} ${styles[`planTone${plan.is_featured ? 1 : index % 3}`] ?? ""}`}
+            key={plan.code}
+          >
+            <span aria-hidden="true" className={styles.planStrap} />
+            <div className={styles.planHead}>
+              <span aria-hidden="true" className={styles.planSlot} />
+              <h3 className={styles.planName} id={`plan-${plan.code}`}>
+                {plan.name}
+                {plan.is_featured && <small>Suits most universities</small>}
+              </h3>
+              <p className={styles.planSummary}>{plan.summary}</p>
+            </div>
+            <div className={styles.planBody}>
+              <p className={styles.price}>
+                {formatPrice(plan.price_minor, plan.currency)}
+                <span>per year</span>
+              </p>
+              <p className={styles.planMeta}>
+                {durationLabel(plan.duration_months)}, billed once{plan.currency === "INR" ? ". Prices in Indian rupees." : "."}
+              </p>
+              <ul className={styles.planList}>
+                {limitLines(plan.limits).map((line) => (
+                  <li className={styles.limit} key={line}>
+                    {line}
+                  </li>
+                ))}
+                {plan.features.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+              <Link className={styles.button} href={`/university/register?plan=${encodeURIComponent(plan.code)}`}>
+                Choose {plan.name}
+              </Link>
+            </div>
           </article>
         ))}
       </div>

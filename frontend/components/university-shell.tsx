@@ -7,18 +7,15 @@ import { ApiError, apiRequest, MeResponse, revokeSession, UNIVERSITY_SESSION_KEY
 import { canManageStaff, isUniversityRole, roleLabel } from "../lib/roles";
 import { UniversityIdentityProvider } from "../lib/university-identity";
 import { Breadcrumbs } from "./breadcrumbs";
-import { JumpMenu } from "./jump-menu";
 
 const links = [
   {
     href: "/university",
     label: "Conferences",
-    icon: "❖",
-    match: (path: string) => path === "/university" || (path.startsWith("/university/conferences/") && path !== "/university/conferences"),
+    match: (path: string) => path === "/university" || path.startsWith("/university/conferences"),
   },
-  { href: "/university/conferences", label: "Records", icon: "☰", match: (path: string) => path === "/university/conferences" },
 ];
-const staffLink = { href: "/university/staff", label: "Staff", icon: "✦", match: (path: string) => path === "/university/staff" };
+const staffLink = { href: "/university/staff", label: "Staff", match: (path: string) => path === "/university/staff" };
 
 export default function UniversityShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -28,9 +25,6 @@ export default function UniversityShell({ children }: { children: React.ReactNod
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => setMenuOpen(false), [pathname]);
 
   const expireSession = useCallback(() => {
     window.sessionStorage.removeItem(UNIVERSITY_SESSION_KEY);
@@ -114,6 +108,8 @@ export default function UniversityShell({ children }: { children: React.ReactNod
   }
 
   const navLinks = canManageStaff(user.role) ? [...links, staffLink] : links;
+  // Book pages carry their own trail in the book bar; other conference pages get a short breadcrumb.
+  const showCrumbs = pathname.startsWith("/university/conferences/") && !/\/books\/[^/]+/.test(pathname);
   const organization = user.university_name || "Your organization";
   const initials = organization
     .split(/\s+/)
@@ -122,103 +118,79 @@ export default function UniversityShell({ children }: { children: React.ReactNod
     .map((word) => word[0].toUpperCase())
     .join("");
 
-  // The full-screen book preview keeps the page to itself.
-  if (isResearchPaperPreview) {
-    return (
-      <div className="university-frame university-frame-preview">
-        <main className="university-page-content university-page-content-preview">
-          <UniversityIdentityProvider user={user}>{children}</UniversityIdentityProvider>
-        </main>
-      </div>
-    );
-  }
-
   return (
-    <div className="admin-frame app-frame university-frame">
+    <div className={`uni-frame${isResearchPaperPreview ? " uni-frame-preview" : ""}`}>
       <a className="skip-link" href="#workspace-main">
         Skip to content
       </a>
-      <aside className={`sidebar app-sidebar${menuOpen ? " sidebar-open" : ""}`} aria-label="Workspace">
-        <Link className="brand app-brand" href="/university" onClick={() => setMenuOpen(false)}>
-          <span aria-hidden="true" className="app-brand-mark">
-            CB
-          </span>
-          <span>
-            Conference<span className="app-brand-light">Book</span>Manager
-          </span>
-        </Link>
-        <div className="app-org">
-          <span aria-hidden="true" className="app-org-badge">
-            {initials || "U"}
-          </span>
-          <span className="app-org-text">
-            <strong title={organization}>{organization}</strong>
-            {user.organization_code ? <small>{user.organization_code}</small> : <small>Workspace</small>}
-          </span>
-        </div>
-        <nav aria-label="University workspace" className="university-nav app-nav">
-          {navLinks.map((link) => (
-            <Link
-              aria-current={link.match(pathname) ? "page" : undefined}
-              className={`nav-link university-nav-link${link.match(pathname) ? " nav-link-active" : ""}`}
-              href={link.href}
-              key={link.href}
-              onClick={() => setMenuOpen(false)}
-            >
-              <span aria-hidden="true" className="app-nav-icon">
-                {link.icon}
+      <header className="uni-topbar">
+        <div className="uni-topbar-inner">
+          <Link className="uni-brand" href="/university">
+            <span aria-hidden="true" className="uni-brand-mark">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span className="uni-brand-name">ConferenceBookManager</span>
+          </Link>
+          <nav aria-label="University workspace" className="uni-nav">
+            {navLinks.map((link) => (
+              <Link
+                aria-current={link.match(pathname) ? "page" : undefined}
+                className="uni-nav-link"
+                href={link.href}
+                key={link.href}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="uni-account">
+            <span className="uni-org" title={organization}>
+              <span aria-hidden="true" className="uni-org-badge">
+                {initials || "U"}
               </span>
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="sidebar-foot university-account app-account">
-          <span className="university-role-badge">{roleLabel(user.role)}</span>
-          <span className="university-account-email" title={user.email}>
-            {user.email}
-          </span>
-          <div className="app-account-actions">
-            <button className="text-button" onClick={() => void signOut()} type="button">
+              <span className="uni-org-text">
+                <strong>{organization}</strong>
+                <small>{user.organization_code || user.email}</small>
+              </span>
+            </span>
+            <span className="university-role-badge">{roleLabel(user.role)}</span>
+            <details className="uni-menu">
+              <summary aria-label="Account options">
+                <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="18">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+                </svg>
+              </summary>
+              <div className="uni-menu-panel">
+                <p>
+                  Signed in as <strong>{user.email}</strong>
+                </p>
+                <button className="uni-menu-action" onClick={() => void signOut(true)} type="button">
+                  Sign out on all devices
+                </button>
+              </div>
+            </details>
+            <button className="uni-signout" onClick={() => void signOut()} type="button">
               Sign out
             </button>
-            <button
-              className="text-button"
-              onClick={() => void signOut(true)}
-              title="Ends your session on every device where you are signed in"
-              type="button"
-            >
-              All devices
-            </button>
           </div>
         </div>
-      </aside>
-      {menuOpen && <button aria-label="Close navigation" className="app-scrim" onClick={() => setMenuOpen(false)} type="button" />}
-      <div className="main-column app-main">
-        <header className="topbar app-topbar">
-          <button
-            aria-expanded={menuOpen}
-            className="menu-toggle"
-            onClick={() => setMenuOpen((open) => !open)}
-            type="button"
-          >
-            {menuOpen ? "Close" : "Menu"}
-          </button>
-          <div className="app-topbar-crumbs">
-            {!pathname.startsWith("/university/login") && !pathname.startsWith("/university/register") && <Breadcrumbs />}
-          </div>
-          <div className="app-topbar-tools">
-            <JumpMenu />
-          </div>
-        </header>
-        {user.role === "viewer" && (
-          <div className="university-readonly-banner" role="status">
-            Viewer access: you can view conference books and download PDFs, but owners and editors make changes.
+      </header>
+      {user.role === "viewer" && (
+        <div className="university-readonly-banner" role="status">
+          Viewer access: you can view conference books and download PDFs, but owners and editors make changes.
+        </div>
+      )}
+      <main className="university-page-content uni-main" id="workspace-main">
+        {showCrumbs && (
+          <div className="uni-crumbs">
+            <Breadcrumbs />
           </div>
         )}
-        <main className="university-page-content" id="workspace-main">
-          <UniversityIdentityProvider user={user}>{children}</UniversityIdentityProvider>
-        </main>
-      </div>
+        <UniversityIdentityProvider user={user}>{children}</UniversityIdentityProvider>
+      </main>
     </div>
   );
 }

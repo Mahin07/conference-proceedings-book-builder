@@ -1,6 +1,7 @@
 import { ContactLinks } from "../components/site/contact-links";
-import { BookSpread, ContentsSheet } from "../components/site/contents-sheet";
+import { ContentsSheet } from "../components/site/contents-sheet";
 import { PlansSection } from "../components/site/plans-section";
+import { PosterWall } from "../components/site/poster-wall";
 import { SiteFooter, SiteHeader } from "../components/site/site-chrome";
 import styles from "../components/site/site.module.css";
 
@@ -18,15 +19,35 @@ const STEPS = [
   ["Create the PDF", "One print-ready file with contents, running heads and page numbers, built in the background while you work."],
 ];
 
-const FEATURES = [
-  ["Paper import", "PDF and Word uploads, size and type checks, and a warning when the same file is uploaded twice."],
-  ["Poster Books", "Import poster images with a CSV of titles and authors; every image is checked before it is accepted."],
-  ["Formatting templates", "Margins, type and page numbering set once per book and applied to every page."],
-  ["Preflight", "Missing metadata, unprocessed files and unsupported characters are flagged before printing."],
-  ["Background generation", "Large books build in the background with progress you can follow, cancel or retry."],
-  ["Staff roles", "Owners, editors and viewers: invite colleagues and decide who may edit, generate or delete."],
-  ["Conference data sync", "Read conferences straight from your institution's database, read-only, with a preview before every sync."],
-  ["History and audit log", "Every generated PDF and every important change is recorded with who did it and when."],
+type Icon = "upload" | "poster" | "template" | "check" | "clock" | "people" | "sync" | "history";
+
+const FEATURES: [Icon, string, string][] = [
+  ["upload", "Paper import", "PDF and Word uploads, size and type checks, and a warning when the same file is uploaded twice."],
+  ["poster", "Poster Books", "Import poster images with a CSV of titles and authors; every image is checked before it is accepted."],
+  ["template", "Formatting templates", "Margins, type and page numbering set once per book and applied to every page."],
+  ["check", "Preflight", "Missing metadata, unprocessed files and unsupported characters are flagged before printing."],
+  ["clock", "Background generation", "Large books build in the background with progress you can follow, cancel or retry."],
+  ["people", "Staff roles", "Owners, editors and viewers: invite colleagues and decide who may edit, generate or delete."],
+  ["sync", "Conference data sync", "Read conferences straight from your institution's database, read-only, with a preview before every sync."],
+  ["history", "History and audit log", "Every generated PDF and every important change is recorded with who did it and when."],
+];
+
+const ICON_PATHS: Record<Icon, string> = {
+  upload: "M12 16V4m0 0-5 5m5-5 5 5M5 20h14",
+  poster: "M5 3h14v18H5zM8 7h8M8 11h8M8 15h5",
+  template: "M4 4h16v16H4zM4 9h16M9 9v11",
+  check: "M4 12l5 5L20 6",
+  clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+  people: "M16 19c0-2.2-1.8-4-4-4s-4 1.8-4 4M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 18c0-1.7-1.1-3-2.6-3.6M3.9 18c0-1.7 1.1-3 2.6-3.6",
+  sync: "M20 11a8 8 0 0 0-14.3-4.9L4 8m0-4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16m0 4v-4h-4",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5M12 8v4l3 2",
+};
+
+const REASONS = [
+  ["The authors' work stays untouched", "Papers are placed into the book page by page, not retyped, so formulas, figures and references arrive exactly as submitted."],
+  ["Nothing goes to print unchecked", "Preflight and a full preview show every page and every problem before the PDF is made, while there is still time to fix it."],
+  ["Your data belongs to your institution", "Each organization's conferences, papers and staff are kept separate, and the conference database is only ever read, never changed."],
+  ["The last week before the conference gets shorter", "A late paper or a changed order means a new PDF in minutes, with the contents and page numbers already right."],
 ];
 
 const FAQ = [
@@ -64,6 +85,14 @@ const FAQ = [
   ],
 ];
 
+function FeatureIcon({ name }: { name: Icon }) {
+  return (
+    <svg aria-hidden="true" fill="none" height="22" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="22">
+      <path d={ICON_PATHS[name]} />
+    </svg>
+  );
+}
+
 export default function LandingPage() {
   return (
     <div className={styles.site}>
@@ -72,227 +101,181 @@ export default function LandingPage() {
       </a>
       <SiteHeader sections />
       <main id="main">
-        <section aria-labelledby="hero-title" className={styles.hero}>
-          <div className={`${styles.wrap} ${styles.heroGrid}`}>
-            <div>
-              <p className={styles.heroKicker}>
-                <b>New</b> Annual plans for universities and organizers
-              </p>
-              <h1 className={styles.heroTitle} id="hero-title">
-                Your conference, bound as a book.
+        <section aria-labelledby="hero-title" className={styles.lpHero}>
+          <div className={`${styles.wrap} ${styles.lpHeroGrid}`}>
+            <div className={styles.lpHeroCopy}>
+              <p className={styles.lpKicker}>Proceedings for universities and conference organizers</p>
+              <h1 className={styles.lpTitle} id="hero-title">
+                The whole conference, bound in two books.
               </h1>
-              <p className={styles.heroLede}>
-                ConferenceBookManager turns accepted papers and posters into a typeset proceedings volume, with contents, front matter, running
-                heads and page numbers, ready for print. No typesetter, no copy-pasting into a word processor.
+              <p className={styles.lpLede}>
+                Upload the accepted papers and the poster images. ConferenceBookManager typesets a Research Paper Book and a Poster Book for every
+                conference, with contents, front matter, running heads and page numbers, ready for print.
               </p>
-              <div className={styles.heroActions}>
+              <div className={styles.lpActions}>
                 <a className={`${styles.button} ${styles.buttonGold}`} href="#plans">
                   See annual plans
                 </a>
-                <a className={styles.buttonQuiet} href="#how-it-works">
+                <a className={styles.lpGhost} href="#how-it-works">
                   How it works
                 </a>
               </div>
-              <p className={styles.heroNote}>For universities, departments and independent conference organizers.</p>
             </div>
-            <ContentsSheet />
+            <PosterWall animate className={styles.lpWall} label="A poster session wall: nine posters from one conference" />
           </div>
           <div className={styles.wrap}>
-            <dl className={styles.heroStats}>
+            <dl className={styles.lpFacts}>
               <div>
-                <dt className="visually-hidden">Book types</dt>
-                <dd style={{ margin: 0 }}>
-                  <b>2 books</b>
-                  <span>Research Paper Book and Poster Book per conference</span>
-                </dd>
+                <dt>Two books</dt>
+                <dd>A Research Paper Book and a Poster Book for every conference</dd>
               </div>
               <div>
-                <dt className="visually-hidden">Output</dt>
-                <dd style={{ margin: 0 }}>
-                  <b>A4 PDF</b>
-                  <span>Print-ready, with contents and page numbers</span>
-                </dd>
+                <dt>A4 PDF</dt>
+                <dd>Print-ready, with contents and page numbers</dd>
               </div>
               <div>
-                <dt className="visually-hidden">Team</dt>
-                <dd style={{ margin: 0 }}>
-                  <b>3 roles</b>
-                  <span>Owners, editors and viewers</span>
-                </dd>
+                <dt>Three roles</dt>
+                <dd>Owners, editors and viewers for your team</dd>
               </div>
               <div>
-                <dt className="visually-hidden">Payment</dt>
-                <dd style={{ margin: 0 }}>
-                  <b>1 payment</b>
-                  <span>A year, by UPI, card or net banking</span>
-                </dd>
+                <dt>One payment</dt>
+                <dd>A year, by UPI, card or net banking</dd>
               </div>
             </dl>
           </div>
         </section>
 
-        <section aria-labelledby="about-title" className={styles.section}>
+        <section aria-labelledby="books-title" className={styles.lpSection} id="books">
           <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="about-title">
-                One workspace from submissions to the printed volume
+            <div className={styles.lpHead}>
+              <h2 className={styles.lpH2} id="books-title">
+                Two books for every conference
               </h2>
-              <p className={styles.intro}>
-                Proceedings are usually assembled by hand in the last week before a conference: files renamed, page numbers typed in, the contents
-                rebuilt every time a paper moves. ConferenceBookManager does that assembly for you and keeps every paper exactly as its authors
-                submitted it.
+              <p className={styles.lpIntro}>
+                Proceedings are usually assembled by hand in the last week before a conference. Here both books are built from the files your
+                committee already has, and rebuilt whenever something changes.
               </p>
             </div>
-            <div className={styles.audiences}>
-              <div className={styles.audience}>
-                <h3 className={styles.h3}>Universities</h3>
-                <p>
-                  Run the proceedings for every conference your schools host from one institutional account. Each conference has its own Research
-                  Paper Book and Poster Book, and your staff work in them with the permissions you give them.
-                </p>
-                <ul className={styles.ticks}>
-                  <li>Conferences can be read from your own conference database</li>
-                  <li>Owners, editors and viewers for different departments</li>
-                  <li>Your data is kept apart from every other institution</li>
-                </ul>
-              </div>
-              <div className={styles.audience}>
-                <h3 className={styles.h3}>Independent conference organizers</h3>
-                <p>
-                  Societies, associations and organizing committees get the same tools without an institution behind them. Register, invite your
-                  committee and publish the book under your conference's name.
-                </p>
-                <ul className={styles.ticks}>
-                  <li>Annual plan, no long contracts</li>
-                  <li>Your committee signs in with their own accounts</li>
-                  <li>Print-ready PDF you can send to any printer or repository</li>
-                </ul>
-              </div>
+            <div className={styles.lpBooks}>
+              <article className={`${styles.lpBook} ${styles.lpBookPapers}`}>
+                <div aria-hidden="true" className={styles.lpCover}>
+                  <span>Proceedings of the</span>
+                  <b>National Conference on Sustainable Engineering</b>
+                  <em>Research Paper Book, 2026</em>
+                </div>
+                <div className={styles.lpBookText}>
+                  <h3>Research Paper Book</h3>
+                  <ul>
+                    <li>Front matter: preface, committees and messages, numbered in roman</li>
+                    <li>Contents built from your paper order, with authors and starting pages</li>
+                    <li>The conference name on every page as a running head</li>
+                    <li>Each paper&apos;s original pages fitted to A4, never retyped</li>
+                    <li>Continuous page numbers that always match the contents</li>
+                  </ul>
+                </div>
+              </article>
+              <article className={`${styles.lpBook} ${styles.lpBookPosters}`}>
+                <div aria-hidden="true" className={styles.lpCover}>
+                  <span>NCSE 2026</span>
+                  <b>Poster Book</b>
+                  <i className={styles.lpCoverGrid}>
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </i>
+                  <em>Catalogue of the poster sessions</em>
+                </div>
+                <div className={styles.lpBookText}>
+                  <h3>Poster Book</h3>
+                  <ul>
+                    <li>Every poster with its title, authors and abstract</li>
+                    <li>Ordered by session and department</li>
+                    <li>Poster images imported with one CSV of titles and authors</li>
+                    <li>Every image checked before it is accepted</li>
+                  </ul>
+                </div>
+              </article>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="book-title" className={styles.section} id="book">
-          <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="book-title">
-                What goes into a Research Paper Book
-              </h2>
-              <p className={styles.intro}>
-                Every part of the volume is assembled from the papers and settings you already have in the workspace, and rebuilt whenever you
-                change them.
-              </p>
-            </div>
-            <div className={styles.anatomy}>
-              <BookSpread />
-              <ol className={styles.parts}>
-                <li>
-                  <span className={styles.partKey}>1</span>
-                  <b>Front matter</b>
-                  <p>Preface, organizing and technical committees, messages and acknowledgements, numbered in roman.</p>
-                </li>
-                <li>
-                  <span className={styles.partKey}>2</span>
-                  <b>Contents</b>
-                  <p>Built from your paper order, with titles, authors and the page each paper starts on.</p>
-                </li>
-                <li>
-                  <span className={styles.partKey}>3</span>
-                  <b>Running heads</b>
-                  <p>The conference name stamped on every page, set once in the formatting template.</p>
-                </li>
-                <li>
-                  <span className={styles.partKey}>4</span>
-                  <b>The papers themselves</b>
-                  <p>Each paper's original pages, fitted to A4 without retyping, so the authors' layout and equations survive.</p>
-                </li>
-                <li>
-                  <span className={styles.partKey}>5</span>
-                  <b>Page numbers</b>
-                  <p>Continuous numbering across the whole volume, matching the contents exactly.</p>
-                </li>
-              </ol>
-            </div>
-            <p className={styles.posterNote}>
-              Poster sessions get their own Poster Book: a catalogue of every poster with its title, authors and abstract, ordered by session and
-              department, from the same workspace.
-            </p>
-          </div>
-        </section>
-
-        <section aria-labelledby="how-title" className={styles.section} id="how-it-works">
-          <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="how-title">
+        <section aria-labelledby="how-title" className={`${styles.lpSection} ${styles.lpProgramme}`} id="how-it-works">
+          <div className={`${styles.wrap} ${styles.lpProgrammeGrid}`}>
+            <div className={styles.lpHead}>
+              <h2 className={styles.lpH2} id="how-title">
                 How it works
               </h2>
-              <p className={styles.intro}>Five steps, in the order your committee already works.</p>
+              <p className={styles.lpIntro}>Five steps, in the order your committee already works. A late paper or a changed order means a new PDF in minutes.</p>
+              <div className={styles.lpSheet}>
+                <ContentsSheet />
+              </div>
             </div>
-            <ol className={styles.steps}>
-              {STEPS.map(([title, text]) => (
+            <ol className={styles.lpSteps}>
+              {STEPS.map(([title, text], index) => (
                 <li key={title}>
-                  <b>{title}</b>
-                  <p>{text}</p>
+                  <span aria-hidden="true" className={styles.lpStepNo}>
+                    {index + 1}
+                  </span>
+                  <span>
+                    <b>{title}</b>
+                    <span>{text}</span>
+                  </span>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        <section aria-labelledby="features-title" className={styles.section}>
+        <section aria-labelledby="features-title" className={styles.lpSection}>
           <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="features-title">
+            <div className={styles.lpHead}>
+              <h2 className={styles.lpH2} id="features-title">
                 Included in every plan
               </h2>
-              <p className={styles.intro}>The tools are the same on every plan; plans differ in how many conferences and staff they cover.</p>
+              <p className={styles.lpIntro}>Everything a committee needs between the last accepted paper and the printer.</p>
             </div>
-            <dl className={styles.features}>
-              {FEATURES.map(([term, description]) => (
-                <div className={styles.feature} key={term}>
-                  <dt>{term}</dt>
-                  <dd>{description}</dd>
-                </div>
+            <ul className={styles.lpFeatures}>
+              {FEATURES.map(([icon, term, description]) => (
+                <li className={styles.lpFeature} key={term}>
+                  <span className={styles.lpIcon}>
+                    <FeatureIcon name={icon} />
+                  </span>
+                  <h3>{term}</h3>
+                  <p>{description}</p>
+                </li>
               ))}
-            </dl>
+            </ul>
           </div>
         </section>
 
-        <section aria-labelledby="why-title" className={styles.section}>
+        <section aria-labelledby="why-title" className={`${styles.lpSection} ${styles.lpWhy}`}>
           <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="why-title">
+            <div className={styles.lpHead}>
+              <h2 className={styles.lpH2} id="why-title">
                 Why institutions choose it
               </h2>
             </div>
-            <div className={styles.reasons}>
-              <div className={styles.reason}>
-                <h3>The authors' work stays untouched</h3>
-                <p>Papers are placed into the book page by page, not retyped, so formulas, figures and references arrive exactly as submitted.</p>
-              </div>
-              <div className={styles.reason}>
-                <h3>Nothing goes to print unchecked</h3>
-                <p>Preflight and a full preview show every page and every problem before the PDF is made, while there is still time to fix it.</p>
-              </div>
-              <div className={styles.reason}>
-                <h3>Your data belongs to your institution</h3>
-                <p>Each organization's conferences, papers and staff are kept separate, and the conference database is only ever read, never changed.</p>
-              </div>
-              <div className={styles.reason}>
-                <h3>The last week before the conference gets shorter</h3>
-                <p>A late paper or a changed order means a new PDF in minutes, with the contents and page numbers already right.</p>
-              </div>
+            <div className={styles.lpReasons}>
+              {REASONS.map(([title, text]) => (
+                <div className={styles.lpReason} key={title}>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="plans-title" className={`${styles.section} ${styles.plansBand}`} id="plans">
+        <section aria-labelledby="plans-title" className={`${styles.lpSection} ${styles.lpPlans}`} id="plans">
           <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="plans-title">
+            <div className={styles.lpHead}>
+              <h2 className={styles.lpH2} id="plans-title">
                 Annual plans
               </h2>
-              <p className={styles.intro}>
+              <p className={styles.lpIntro}>
                 One payment a year covers your organization. Choose a plan, register your organization, pay securely, and set your password from the
                 activation email.
               </p>
@@ -301,12 +284,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="faq-title" className={styles.section} id="faq">
-          <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2} id="faq-title">
+        <section aria-labelledby="faq-title" className={styles.lpSection} id="faq">
+          <div className={`${styles.wrap} ${styles.lpFaqGrid}`}>
+            <div className={styles.lpHead}>
+              <h2 className={styles.lpH2} id="faq-title">
                 Questions
               </h2>
+              <p className={styles.lpIntro}>The short answers. Anything else, write to us.</p>
             </div>
             <div className={styles.faq}>
               {FAQ.map(([question, answer]) => (
@@ -319,9 +303,9 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="contact-title" className={styles.section}>
-          <div className={`${styles.wrap} ${styles.contact}`}>
-            <h2 className={styles.h2} id="contact-title">
+        <section aria-labelledby="contact-title" className={styles.lpContact}>
+          <div className={`${styles.wrap} ${styles.lpContactInner}`}>
+            <h2 className={styles.lpH2} id="contact-title">
               Questions before you subscribe?
             </h2>
             <ContactLinks />

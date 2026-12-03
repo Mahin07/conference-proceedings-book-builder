@@ -49,7 +49,7 @@ async function withFakeGateway(context) {
   let paymentUrl = "";
   await step(p, "landing: plans load from the backend with sample-price notice", async () => {
     await p.goto(BASE + "/");
-    await p.getByRole("heading", { name: "Your conference, bound as a book." }).waitFor();
+    await p.getByRole("heading", { name: "The whole conference, bound in two books." }).waitFor();
     await p.getByRole("heading", { name: /^Institution/ }).waitFor();
     await p.getByText("Sample prices.").waitFor();
     return await p.locator("#plans").getByText(/₹/).allInnerTexts().then((t) => t.join(" | "));

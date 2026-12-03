@@ -26,8 +26,6 @@ import {
   SESSION_KEY,
   sessionHeaders,
 } from "../lib/admin-api";
-import { roleLabel } from "../lib/roles";
-import { useUniversityIdentity } from "../lib/university-identity";
 import styles from "./book-preview.module.css";
 
 import { parseCommittee, paperTitle, makePages, expandPdfPages, pagePreviewText } from "../lib/book-preview-pages";
@@ -599,91 +597,6 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-const TAB_ITEMS = [
-  "Book",
-  "Structure",
-  "Formatting",
-  "Front matter",
-  "Research papers",
-  "Contents",
-  "Preview",
-  "Preflight",
-  "Generate",
-  "History",
-  "Backup & Export",
-] as const;
-
-/** App bar + book tabs. Tabs with a screen are links; the rest are shown as visibly unavailable. */
-function PreviewChrome({
-  conferenceId,
-  bookType,
-  conferenceTitle,
-  userName,
-  role,
-}: {
-  conferenceId: string;
-  bookType: string;
-  conferenceTitle: string;
-  userName: string;
-  role: string;
-}) {
-  const conf = `/university/conferences/${encodeURIComponent(conferenceId)}`;
-  const base = `${conf}/books/${encodeURIComponent(bookType)}`;
-  const hrefs: Record<string, string | null> = {
-    Book: base,
-    // "Structure" is the book workspace, where papers are arranged and pages checked.
-    Structure: `${base}/workspace`,
-    Formatting: `${base}/formatting-template`,
-    "Front matter": `${base}/front-matter`,
-    "Research papers": `${base}/papers`,
-    Preview: `${base}/preview`,
-    Generate: `${base}/generate`,
-    History: `${base}/history`,
-  };
-  return (
-    <>
-      <header className={styles.appbar}>
-        <Link className={styles.mark} href="/university" aria-label="ConferenceBookManager, conference selection">
-          ConferenceBookManager
-        </Link>
-        <nav className={styles.crumbs} aria-label="Breadcrumb">
-          <Link href="/university">Conferences</Link>
-          <i>/</i>
-          <Link href={conf}>{conferenceTitle || "Conference"}</Link>
-          <i>/</i>
-          <b>Book preview</b>
-        </nav>
-        <div className={styles.appRight}>
-          <span className={styles.dbflag}>Conference source</span>
-          <span className={styles.userBtn}>
-            <span title={userName}>{userName}</span>
-            <i className={styles.roleChip}>{role}</i>
-          </span>
-        </div>
-      </header>
-      <nav className={styles.tabs} aria-label="Book sections">
-        {TAB_ITEMS.map((item) => {
-          const href = hrefs[item] ?? null;
-          const on = item === "Preview";
-          if (!href) {
-            return (
-              <span key={item} className={styles.tabSoon} aria-disabled="true" title={`${item}: not available yet`}>
-                {item}
-                <span className={styles.visuallyHidden}> (not available yet)</span>
-              </span>
-            );
-          }
-          return (
-            <Link key={item} href={href} className={on ? styles.tabOn : undefined} aria-current={on ? "page" : undefined}>
-              {item}
-            </Link>
-          );
-        })}
-      </nav>
-    </>
-  );
-}
-
 export function BookPreview({
   conferenceId,
   bookType,
@@ -703,7 +616,6 @@ export function BookPreview({
   const [query, setQuery] = useState("");
   const [pageQuery, setPageQuery] = useState("");
   const [full, setFull] = useState(false);
-  const { user } = useUniversityIdentity();
   const [fitIssues, setFitIssues] = useState<number[] | null>(null);
   const [overflowSpace, setOverflowSpace] = useState<Record<number, number>>({});
   const [paperScales, setPaperScales] = useState<Record<number, number>>({});
@@ -1057,18 +969,8 @@ export function BookPreview({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [changeLayout, go, next, pages.length, previous, spread]);
 
-  const chrome = (body: ReactNode) => (
-    <div className={styles.page}>
-      <PreviewChrome
-        conferenceId={conferenceId}
-        bookType={bookType}
-        conferenceTitle={data?.conference.title ?? ""}
-        userName={user.email}
-        role={roleLabel(user.role)}
-      />
-      {body}
-    </div>
-  );
+  // The workspace top bar and the book bar above give the navigation; the preview keeps the page to itself.
+  const chrome = (body: ReactNode) => <div className={styles.page}>{body}</div>;
   if (error && !data) {
     return chrome(
       <p className={styles.state} role="alert">

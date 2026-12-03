@@ -168,6 +168,11 @@ export default function UniversityDashboardPage() {
           : ""}
         Conference details are maintained in your conference database or by the platform team, not here.
       </p>
+      <p className="dash-table-row">
+        <Link className="dash-table-link" href="/university/conferences">
+          See all conferences as a table
+        </Link>
+      </p>
 
       <section aria-label="Available conferences">
         {loading ? (

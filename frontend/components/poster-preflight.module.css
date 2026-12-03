@@ -1,11 +1,11 @@
 .wrap {
-  --ink: #0f2a4a;
-  --rule: #d8e0ea;
-  --muted: #475569;
+  --ink: #0b4f55;
+  --rule: #d5e2e0;
+  --muted: #3e5457;
   display: grid;
   gap: 22px;
   color: var(--ink);
-  font: 400 14px/1.5 "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 400 14px/1.5 var(--sans);
 }
 
 .wrap button:focus-visible,
@@ -28,19 +28,19 @@
 
 .verdict span {
   color: var(--muted);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .verdict h2 {
   margin: 4px 0;
-  font: 400 34px/1.1 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 400 34px/1.1 var(--serif);
 }
 
 .verdict p {
   margin: 0;
-  color: #1e293b;
+  color: #1d3336;
 }
 
 .ok {
@@ -56,7 +56,7 @@
 }
 
 .run {
-  border-left-color: #5b6b82;
+  border-left-color: #4a5e61;
 }
 
 .verdictActions {
@@ -68,7 +68,7 @@
 .progress {
   grid-column: 1 / -1;
   height: 6px;
-  background: #d8e0ea;
+  background: #d5e2e0;
 }
 
 .progress i {
@@ -97,14 +97,14 @@
 }
 
 .stats b {
-  font: 400 28px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 400 28px/1.15 var(--serif);
 }
 
 .stats span {
   color: var(--muted);
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 
 .toggle {
@@ -124,7 +124,7 @@
 
 .panel h2 {
   margin: 0;
-  font: 400 24px/1.15 "Newsreader Variable", "Newsreader", Georgia, serif;
+  font: 400 24px/1.15 var(--serif);
 }
 
 .head {
@@ -172,7 +172,7 @@
   height: 10px;
   margin-top: 6px;
   border-radius: 50%;
-  background: #5b6b82;
+  background: #4a5e61;
 }
 
 .pass .dot {
@@ -190,7 +190,7 @@
 .tag {
   border: 1px solid #cfcfca;
   padding: 2px 9px;
-  color: #475569;
+  color: #3e5457;
   font-size: 11px;
 }
 
@@ -212,7 +212,7 @@
   margin: 8px 0 4px;
   overflow: auto;
   padding-left: 18px;
-  color: #1e293b;
+  color: #1d3336;
   font-size: 12.5px;
 }
 
@@ -239,12 +239,12 @@
   padding: 0 16px;
   color: var(--ink);
   cursor: pointer;
-  font: 500 12.5px "Hanken Grotesk Variable", "Hanken Grotesk", Arial, sans-serif;
+  font: 500 12.5px var(--sans);
   text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {
-  background: #e8eef6;
+  background: #e3f1f0;
 }
 
 .btn:disabled {
@@ -286,4 +286,60 @@
 .btn {
   border-radius: 8px;
   font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ Poster session layer (peacock & marigold) */
+
+.stats {
+  gap: 12px;
+  border: 0;
+  background: transparent;
+}
+
+.stats > div {
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(11 79 85 / 8%);
+}
+
+.stats > div:nth-child(4n + 1) { background: #f5a623; }
+.stats > div:nth-child(4n + 2) { background: #8fd3ef; }
+.stats > div:nth-child(4n + 3) { background: #cdebd9; }
+.stats > div:nth-child(4n + 4) { background: #fde3da; }
+.stats > div:last-child { border-right: 0; }
+.stats b { color: #062f33; font: 400 30px/1.1 var(--display); }
+.stats span { color: rgb(6 47 51 / 80%); font-weight: 600; }
+
+.btn {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1.5px solid #0b4f55;
+  border-radius: 999px;
+  color: #0b4f55;
+  font: 600 14px/1 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.btn:hover:not(:disabled) {
+  background: #eef7f6;
+}
+
+.panel {
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(11 79 85 / 8%), 0 14px 32px -18px rgb(11 79 85 / 28%);
+}
+
+.tag {
+  border: 0;
+  border-radius: 999px;
+  background: #e3f1f0;
+  color: #062f33;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }

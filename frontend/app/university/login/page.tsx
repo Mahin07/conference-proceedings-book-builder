@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PosterWall } from "../../../components/site/poster-wall";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { ApiError, apiRequest, MeResponse, revokeSession, signIn, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
@@ -94,14 +95,17 @@ function UniversityLoginForm() {
   return (
     <main className="login university-login">
       <section className="lg-art login-aside" aria-label="ConferenceBookManager introduction">
-        <p className="lbl">Academic publishing studio</p>
-        <div>
-          <div className="lg-word">Conference<br />Book<br />Manager</div>
-          <p className="lg-line">Turn conference submissions into a professionally typeset proceedings book.</p>
+        <Link className="auth-brand" href="/">
+          ConferenceBookManager
+        </Link>
+        <div className="auth-copy">
+          <p className="auth-title">The whole conference, bound in two books.</p>
+          <p className="lg-line">Turn accepted papers and posters into a typeset proceedings volume, ready for print.</p>
         </div>
+        <PosterWall count={6} className="auth-wall" />
         <div className="lg-foot login-aside-footer">
-          <span>Research paper edition</span>
-          <span>For faculty and editorial teams</span>
+          <span>Research Paper Book</span>
+          <span>Poster Book</span>
         </div>
       </section>
 

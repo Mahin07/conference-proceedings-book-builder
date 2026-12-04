@@ -1216,3 +1216,127 @@
 }
 
 .uni-frame .page-heading h1 { font-size: clamp(36px, 4vw, 54px); }
+
+/* ---------------------------------------------------------------- Papers: adding a whole folder */
+.research-paper-dropzone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.research-paper-dropzone [role="status"] {
+  margin: 6px 0 0;
+  color: var(--peacock);
+  font-weight: 600;
+}
+
+.research-paper-folder-plan {
+  margin-top: 16px;
+  padding: 18px 20px;
+  border: 1.5px solid var(--peacock-100);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.research-paper-folder-plan h3 {
+  margin: 0 0 6px;
+  color: var(--peacock);
+  font: 400 22px/1.2 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.research-paper-folder-plan p {
+  margin: 0 0 10px;
+  color: var(--rp-gray);
+  font-size: 13px;
+}
+
+.research-paper-folder-list {
+  max-height: 190px;
+  margin: 0 0 12px;
+  padding: 8px 12px 8px 38px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--peacock-50);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.research-paper-folder-list li {
+  padding: 2px 0;
+}
+
+.research-paper-folder-plan .research-paper-folder-note {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--marigold-100);
+  color: var(--marigold-text);
+  overflow-wrap: anywhere;
+}
+
+.research-paper-folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.research-paper-batch {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--mint);
+  color: #12402b;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.research-paper-batch.is-running {
+  background: var(--peacock-50);
+  color: var(--peacock-950);
+}
+
+.research-paper-batch p {
+  margin: 0;
+}
+
+.research-paper-batch-title {
+  font-weight: 700;
+}
+
+.research-paper-batch-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--peacock-100);
+}
+
+.research-paper-batch-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--marigold);
+  transition: width 0.3s ease;
+}
+
+.research-paper-batch .research-paper-batch-problem {
+  color: #8b2b20;
+}
+
+.research-paper-batch .research-paper-link-button {
+  justify-self: start;
+}
+
+.research-paper-queue-more {
+  margin: 8px 0 0;
+  color: var(--rp-gray);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .research-paper-batch-bar i {
+    transition: none;
+  }
+}

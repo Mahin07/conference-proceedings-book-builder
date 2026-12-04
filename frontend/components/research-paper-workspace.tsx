@@ -16,14 +16,43 @@ import {
 } from "../lib/admin-api";
 import type { Conference, ResearchPaper } from "../lib/admin-api";
 import { useModalFocus } from "../lib/use-modal-focus";
+import { dropHasFolder, filesFromFolderInput, pathInside, planFolderUpload, readDroppedEntries } from "../lib/paper-folder";
+import type { FolderPlan } from "../lib/paper-folder";
 import { useUniversityIdentity } from "../lib/university-identity";
 
 type PendingUpload = {
   id: string;
   file: File;
-  status: "uploading" | "processing" | "failed";
+  status: "queued" | "uploading" | "processing" | "failed";
   error?: string;
+  /** Path inside a chosen folder ("Day 2/paper.pdf"); shown instead of the bare file name. */
+  label?: string;
+  /** Part of a folder upload (so stopping it can drop the papers still waiting). */
+  batch?: boolean;
 };
+
+type UploadOutcome = { ok: boolean; error?: string; duplicateOf?: string };
+
+/** A folder being added: what is done so far and what to report at the end. */
+type FolderBatch = {
+  name: string;
+  total: number;
+  done: number;
+  added: number;
+  failed: { name: string; error: string }[];
+  duplicates: { name: string; of: string }[];
+  skipped: string[];
+  systemFiles: number;
+  running: boolean;
+  stopped: boolean;
+};
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function listNames(names: string[], limit = 6): string {
+  const shown = names.slice(0, limit).join(", ");
+  return names.length > limit ? `${shown} and ${names.length - limit} more` : shown;
+}
 
 type Props = {
   conference: Conference;
@@ -67,6 +96,27 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const insertInputRef = useRef<HTMLInputElement>(null);
   const draggedPaperId = useRef<string | null>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const stopBatch = useRef(false);
+  const [folderPlan, setFolderPlan] = useState<FolderPlan | null>(null);
+  const [folderReading, setFolderReading] = useState(false);
+  const [batch, setBatch] = useState<FolderBatch | null>(null);
+  const batchRunning = Boolean(batch?.running);
+
+  // A folder that was not confirmed is forgotten when the dialog closes.
+  useEffect(() => {
+    if (!uploadOpen) setFolderPlan(null);
+  }, [uploadOpen]);
+
+  // Leaving the page stops a folder upload part-way; ask first.
+  useEffect(() => {
+    if (!batchRunning) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [batchRunning]);
 
   const showNotice = useCallback((message: string) => {
     setNotice(message);
@@ -112,17 +162,18 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [deletePaper, deleting, insertAfterPaper, inserting, previewPaper, replacePaper, replacing, uploadOpen]);
 
-  const processUpload = async (entry: PendingUpload) => {
+  const processUpload = async (entry: PendingUpload, quiet = false): Promise<UploadOutcome> => {
     const token = window.sessionStorage.getItem(SESSION_KEY);
     if (!token) {
+      const error = "Your session has expired. Sign in again.";
       setPending((current) =>
         current.map((item) =>
           item.id === entry.id
-            ? { ...item, status: "failed", error: "Your session has expired. Sign in again." }
+            ? { ...item, status: "failed", error }
             : item,
         ),
       );
-      return;
+      return { ok: false, error };
     }
 
     setPending((current) =>
@@ -135,16 +186,17 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
     try {
       uploaded = await uploadResearchPaper(conferenceId, entry.file, token);
     } catch (error: unknown) {
+      const message = errorMessage(error);
       setPending((current) =>
         current.map((item) =>
-          item.id === entry.id ? { ...item, status: "failed", error: errorMessage(error) } : item,
+          item.id === entry.id ? { ...item, status: "failed", error: message } : item,
         ),
       );
-      return;
+      return { ok: false, error: message };
     }
 
     setPapers((current) => [...current.filter((item) => item.id !== uploaded.id), uploaded]);
-    if (uploaded.duplicate_of) {
+    if (uploaded.duplicate_of && !quiet) {
       showNotice(
         `“${entry.file.name}” is identical to “${uploaded.duplicate_of.original_filename}”, which is already in this book. Delete one copy if it was uploaded twice by mistake.`,
       );
@@ -163,17 +215,67 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
     } finally {
       setPending((current) => current.filter((item) => item.id !== entry.id));
     }
+    return { ok: true, duplicateOf: uploaded.duplicate_of?.original_filename };
   };
 
   const acceptFiles = async (files: FileList | File[]) => {
-    const entries = Array.from(files).map((file) => ({
+    const entries: PendingUpload[] = Array.from(files).map((file) => ({
       id: crypto.randomUUID(),
       file,
-      status: "uploading" as const,
+      status: "queued",
     }));
     if (entries.length === 0) return;
     setPending((current) => [...current, ...entries]);
     for (const entry of entries) await processUpload(entry);
+  };
+
+  /** Adds every paper of a confirmed folder, one at a time so the book keeps the file-name order. */
+  const addFolder = async (plan: FolderPlan) => {
+    setFolderPlan(null);
+    stopBatch.current = false;
+    const entries: PendingUpload[] = plan.papers.map((item) => ({
+      id: crypto.randomUUID(),
+      file: item.file,
+      label: pathInside(plan, item),
+      status: "queued",
+      batch: true,
+    }));
+    setBatch({
+      name: plan.name,
+      total: entries.length,
+      done: 0,
+      added: 0,
+      failed: [],
+      duplicates: [],
+      skipped: plan.skipped.map((item) => pathInside(plan, item)),
+      systemFiles: plan.systemFiles,
+      running: true,
+      stopped: false,
+    });
+    setPending((current) => [...current, ...entries]);
+    for (const entry of entries) {
+      if (stopBatch.current) break;
+      const outcome = await processUpload(entry, true);
+      const name = entry.label ?? entry.file.name;
+      setBatch((current) =>
+        current && {
+          ...current,
+          done: current.done + 1,
+          added: current.added + (outcome.ok ? 1 : 0),
+          failed: outcome.ok ? current.failed : [...current.failed, { name, error: outcome.error ?? "Not added" }],
+          duplicates: outcome.duplicateOf ? [...current.duplicates, { name, of: outcome.duplicateOf }] : current.duplicates,
+        },
+      );
+    }
+    const stopped = stopBatch.current;
+    if (stopped) setPending((current) => current.filter((item) => !(item.batch && item.status === "queued")));
+    setBatch((current) => current && { ...current, running: false, stopped });
+  };
+
+  const onFolderChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files && files.length > 0) setFolderPlan(planFolderUpload(filesFromFolderInput(files)));
+    event.target.value = "";
   };
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -184,6 +286,18 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDragging(false);
+    if (dropHasFolder(event.dataTransfer.items)) {
+      // Folder contents can only be read from entries taken during the drop event itself.
+      const entries = Array.from(event.dataTransfer.items)
+        .map((item) => item.webkitGetAsEntry())
+        .filter((entry): entry is FileSystemEntry => Boolean(entry));
+      setFolderReading(true);
+      void readDroppedEntries(entries)
+        .then((found) => setFolderPlan(planFolderUpload(found, "the dropped items")))
+        .catch(() => setListError("The dropped folder could not be read. Use Choose a folder instead."))
+        .finally(() => setFolderReading(false));
+      return;
+    }
     void acceptFiles(event.dataTransfer.files);
   };
 
@@ -340,7 +454,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
         </div>
         {canEdit && (
           <button className="research-paper-button is-primary" onClick={() => setUploadOpen(true)} type="button">
-            Upload paper
+            Upload papers
           </button>
         )}
       </section>
@@ -404,13 +518,13 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
             </h2>
             {canEdit && (
               <>
-                <p>Accepted files are DOCX and PDF. Each one becomes a single A4 page in the book.</p>
+                <p>Accepted files are DOCX and PDF. Add one file, several at once, or a whole folder.</p>
                 <button
                   className="research-paper-button is-primary"
                   onClick={() => setUploadOpen(true)}
                   type="button"
                 >
-                  Upload paper
+                  Upload papers
                 </button>
               </>
             )}
@@ -452,11 +566,12 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
         )}
       </section>
 
-      {pending.length > 0 && (
+      {(pending.length > 0 || batch) && (
         <div aria-live="polite" className="research-paper-upload-progress">
-          {pending.map((item) => (
+          {batch && <FolderBatchReport batch={batch} onDismiss={() => setBatch(null)} onStop={() => (stopBatch.current = true)} />}
+          {pending.filter((item) => item.status !== "queued").map((item) => (
             <div className="research-paper-queue-row" key={item.id}>
-              <strong>{item.file.name}</strong>
+              <strong title={item.label ?? item.file.name}>{item.label ?? item.file.name}</strong>
               <span className={item.status === "failed" ? "is-error" : ""}>
                 {item.status === "uploading" ? "Uploading" : item.status === "processing" ? "Extracting" : item.error}
               </span>
@@ -482,6 +597,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
               )}
             </div>
           ))}
+          <QueuedCount pending={pending} />
         </div>
       )}
 
@@ -512,8 +628,8 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
               }}
               onDrop={onDrop}
             >
-              <h3>Drop document here</h3>
-              <p>DOCX or PDF, up to 20 MB each</p>
+              <h3>Drop papers or a whole folder here</h3>
+              <p>DOCX or PDF, up to 20 MB each. A folder is read with its subfolders; other files are left out.</p>
               <input
                 ref={inputRef}
                 accept=".pdf,.docx"
@@ -522,14 +638,46 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                 onChange={onFileChange}
                 type="file"
               />
-              <button className="research-paper-button" onClick={() => inputRef.current?.click()} type="button">
-                Browse files
-              </button>
+              <input
+                ref={(element) => {
+                  folderInputRef.current = element;
+                  // Not in React's input types: lets the picker choose a folder (Chrome, Edge, Firefox, Safari).
+                  element?.setAttribute("webkitdirectory", "");
+                }}
+                data-testid="paper-folder-input"
+                hidden
+                multiple
+                onChange={onFolderChange}
+                type="file"
+              />
+              <div className="research-paper-dropzone-actions">
+                <button className="research-paper-button" onClick={() => inputRef.current?.click()} type="button">
+                  Browse files
+                </button>
+                <button
+                  className="research-paper-button"
+                  disabled={batchRunning}
+                  onClick={() => folderInputRef.current?.click()}
+                  type="button"
+                >
+                  Choose a folder
+                </button>
+              </div>
+              {folderReading && <p role="status">Reading the folder…</p>}
             </div>
+            {folderPlan && (
+              <FolderPlanCard
+                busy={batchRunning}
+                onAdd={() => void addFolder(folderPlan)}
+                onCancel={() => setFolderPlan(null)}
+                plan={folderPlan}
+              />
+            )}
+            {batch && <FolderBatchReport batch={batch} onDismiss={() => setBatch(null)} onStop={() => (stopBatch.current = true)} />}
             <div className="research-paper-modal-queue">
-              {pending.map((item) => (
+              {pending.filter((item) => item.status !== "queued").map((item) => (
                 <div className="research-paper-queue-row" key={item.id}>
-                  <strong>{item.file.name}</strong>
+                  <strong title={item.label ?? item.file.name}>{item.label ?? item.file.name}</strong>
                   <span className={item.status === "failed" ? "is-error" : ""}>
                     {item.status === "uploading" ? "Uploading" : item.status === "processing" ? "Extracting" : "Not added"}
                   </span>
@@ -556,6 +704,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                   )}
                 </div>
               ))}
+              <QueuedCount pending={pending} />
             </div>
             <div className="research-paper-modal-actions">
               <button className="research-paper-button" onClick={() => setUploadOpen(false)} type="button">
@@ -874,5 +1023,104 @@ function PaperPagePreview({ paper, conference }: { paper: ResearchPaper; confere
       {metadata?.keywords.length ? <span className="research-paper-page-keywords">Keywords: {metadata.keywords.join(", ")}</span> : null}
       <span className="research-paper-page-number">— 001</span>
     </span>
+  );
+}
+
+function QueuedCount({ pending }: { pending: PendingUpload[] }) {
+  const waiting = pending.filter((item) => item.status === "queued").length;
+  if (waiting === 0) return null;
+  return <p className="research-paper-queue-more">{plural(waiting, "more paper")} waiting</p>;
+}
+
+/** What a chosen folder contains, before anything is uploaded. */
+function FolderPlanCard({ plan, busy, onAdd, onCancel }: { plan: FolderPlan; busy: boolean; onAdd: () => void; onCancel: () => void }) {
+  const count = plan.papers.length;
+  const left = plan.skipped.map((item) => pathInside(plan, item));
+  return (
+    <section aria-labelledby="folder-plan-title" className="research-paper-folder-plan">
+      <h3 id="folder-plan-title">
+        {count > 0 ? `${plural(count, "paper")} in “${plan.name}”` : `No PDF or DOCX files in “${plan.name}”`}
+      </h3>
+      {count > 0 && (
+        <>
+          <p>
+            They are added after the papers already in this book, in file-name order (Paper 2 before Paper 10), folder by folder.
+            You can reorder them afterwards.
+          </p>
+          <ol className="research-paper-folder-list">
+            {plan.papers.map((item) => (
+              <li key={item.path}>{pathInside(plan, item)}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {(left.length > 0 || plan.systemFiles > 0) && (
+        <p className="research-paper-folder-note">
+          {left.length > 0 && `Left out because they are not PDF or DOCX: ${listNames(left)}.`}
+          {left.length > 0 && plan.systemFiles > 0 && " "}
+          {plan.systemFiles > 0 && `${plural(plan.systemFiles, "hidden or system file")} (such as Thumbs.db or Word lock files) ignored.`}
+        </p>
+      )}
+      <div className="research-paper-folder-actions">
+        {count > 0 && (
+          <button className="research-paper-button is-primary" disabled={busy} onClick={onAdd} type="button">
+            Add {plural(count, "paper")}
+          </button>
+        )}
+        <button className="research-paper-button" onClick={onCancel} type="button">
+          {count > 0 ? "Cancel" : "Close"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Progress of a folder upload, then what happened: added, not added, duplicates and files left out. */
+function FolderBatchReport({ batch, onStop, onDismiss }: { batch: FolderBatch; onStop: () => void; onDismiss: () => void }) {
+  const percent = batch.total ? Math.round((batch.done / batch.total) * 100) : 100;
+  return (
+    <section aria-live="polite" className={`research-paper-batch${batch.running ? " is-running" : ""}`}>
+      {batch.running ? (
+        <>
+          <p className="research-paper-batch-title">
+            Adding papers from “{batch.name}”: {batch.done} of {batch.total} done
+            {batch.failed.length > 0 && `, ${batch.failed.length} not added`}
+          </p>
+          <div aria-hidden="true" className="research-paper-batch-bar">
+            <i style={{ width: `${percent}%` }} />
+          </div>
+          <p className="research-paper-batch-note">Keep this page open until it finishes.</p>
+          <button className="research-paper-link-button" onClick={onStop} type="button">
+            Stop after this paper
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="research-paper-batch-title">
+            Added {batch.added} of {plural(batch.total, "paper")} from “{batch.name}”
+            {batch.stopped && batch.done < batch.total && `; stopped before the last ${batch.total - batch.done}`}.
+          </p>
+          {batch.failed.length > 0 && (
+            <p className="research-paper-batch-problem">
+              Not added ({batch.failed.length}): {batch.failed.slice(0, 4).map((item) => `${item.name} (${item.error.replace(/\.+$/, "")})`).join("; ")}
+              {batch.failed.length > 4 && ` and ${batch.failed.length - 4} more`}. Retry or remove {batch.failed.length === 1 ? "it" : "them"} in the list below.
+            </p>
+          )}
+          {batch.duplicates.length > 0 && (
+            <p className="research-paper-batch-note">
+              Identical to a paper already in this book: {batch.duplicates.slice(0, 4).map((item) => `${item.name} (same as ${item.of})`).join("; ")}
+              {batch.duplicates.length > 4 && ` and ${batch.duplicates.length - 4} more`}.{" "}
+              {batch.duplicates.length === 1 ? "Delete one copy if it was added by mistake." : "Delete one copy of each if they were added by mistake."}
+            </p>
+          )}
+          {batch.skipped.length > 0 && (
+            <p className="research-paper-batch-note">Left out (not PDF or DOCX): {listNames(batch.skipped)}.</p>
+          )}
+          <button className="research-paper-link-button" onClick={onDismiss} type="button">
+            Dismiss
+          </button>
+        </>
+      )}
+    </section>
   );
 }

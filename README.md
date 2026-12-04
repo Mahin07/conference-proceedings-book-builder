@@ -14,7 +14,7 @@ by the application.
 - FastAPI authentication, role authorization and tenant-scoped APIs.
 - Platform administration for universities, registrations and conferences.
 - University conference selection and separate Research Paper and Poster Book workflows.
-- Paper upload, extraction, review, ordering and server-side PDF generation.
+- Paper upload (single files, several at once, or a whole folder), extraction, review, ordering and server-side PDF generation.
 - Poster staging, import, editing, ordering and server-side PDF generation.
 - Formatting templates, front matter, preview, history and generated-PDF downloads.
 - PDF books are built by a background job queue (progress, cancel, retry, duplicate prevention,
@@ -218,6 +218,14 @@ the details again reopens it. Uploading a file identical to one already in the c
 allowed but flagged in the response (`duplicate_of`) and in the workspace. Scanned/image-only
 PDFs are reported as having no selectable text; OCR is not performed.
 
+A whole folder can be added at once (**Choose a folder**, or drag the folder onto the upload box).
+Before anything is uploaded the workspace lists what it found: PDF and DOCX files, including those in
+subfolders, in natural file-name order ("Paper 2" before "Paper 10", folder by folder), plus the other
+files it will leave out; hidden and system files (Thumbs.db, .DS_Store, Word `~$` lock files) are
+ignored. Confirmed papers are uploaded one at a time so the book follows that order; the upload can be
+stopped part-way, and a report lists papers not added, duplicates and files left out
+(`frontend/lib/paper-folder.ts`).
+
 ## Poster import
 
 Owners stage PNG/JPEG poster images and a CSV (`title, authors, filename, page, abstract,
@@ -288,8 +296,8 @@ ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`)
 
 ```
 backend:     378 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities (2026-12-02)
-frontend:    70 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
-end-to-end:  API 73/73, browser 75/75 (production Docker stack, scripts/e2e-stack.sh)
+frontend:    80 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+end-to-end:  API 73/73, browser 76/76 (production Docker stack, scripts/e2e-stack.sh)
              subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py, 2026-12-02)
              mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true, 2026-12-02)
              email: real SMTP checks against Mailpit (STARTTLS, implicit TLS, untrusted certificate refused)

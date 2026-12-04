@@ -253,6 +253,41 @@ async function signIn(page, where, who) {
     if (Number(after) !== Number(before) - 1) throw new Error(`${before} -> ${after}`);
     return `${before} -> ${after}`;
   });
+  await step(op, "research: add a whole folder (natural order, other files left out)", async () => {
+    // A folder like a user would have: numbered papers, a subfolder, notes and system files. Added to the
+    // poster conference's (otherwise unused) Research Paper Book so the counts above and below are unaffected.
+    const root = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "cbm-folder-")), "Session papers");
+    fs.mkdirSync(path.join(root, "Day 2"), { recursive: true });
+    fs.copyFileSync(path.join(FX, "paper2.pdf"), path.join(root, "Paper 10 - second.pdf"));
+    fs.copyFileSync(path.join(FX, "paper3.pdf"), path.join(root, "Paper 2 - first.pdf"));
+    fs.copyFileSync(path.join(FX, "paper4.docx"), path.join(root, "Day 2", "Paper 11 - third.docx"));
+    fs.writeFileSync(path.join(root, "notes.txt"), "not a paper\n");
+    fs.writeFileSync(path.join(root, "Thumbs.db"), Buffer.alloc(64));
+    await op.goto(`${BASE}/university/conferences/${ids.poster}/books/research-paper`); await settle(op, 1000);
+    await op.getByRole("button", { name: "Upload paper" }).first().click();
+    await op.locator("[data-testid=paper-folder-input]").setInputFiles(root);
+    const plan = op.locator(".research-paper-folder-plan");
+    await plan.waitFor({ timeout: 15000 });
+    const order = await plan.locator("li").allInnerTexts();
+    const expected = ["Paper 2 - first.pdf", "Paper 10 - second.pdf", "Day 2/Paper 11 - third.docx"];
+    if (JSON.stringify(order) !== JSON.stringify(expected)) throw new Error(`order ${JSON.stringify(order)}`);
+    const note = await plan.locator(".research-paper-folder-note").innerText();
+    if (!/notes\.txt/.test(note) || !/1 hidden or system file/.test(note)) throw new Error(`note: ${note}`);
+    if (AxeBuilder) {
+      const result = await new AxeBuilder({ page: op }).include(".research-paper-modal-panel").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      if (result.violations.length) throw new Error("axe: " + result.violations.map((v) => `${v.id}:${v.nodes.length}`).join(", "));
+    }
+    await op.getByRole("button", { name: "Add 3 papers" }).click();
+    const report = op.locator(".research-paper-modal .research-paper-batch:not(.is-running)");
+    await report.waitFor({ timeout: 90000 });
+    const text = await report.innerText();
+    if (!/Added 3 of 3 papers from “Session papers”/.test(text)) throw new Error(text);
+    await op.keyboard.press("Escape");
+    await settle(op, 800);
+    if (!/3 manuscripts/.test(await op.locator("body").innerText())) throw new Error("expected 3 manuscripts");
+    await op.goto(researchBase()); await settle(op, 800);
+    return `${order.join(" → ")}; notes.txt left out`;
+  });
   await step(op, "research: search filter narrows the list", async () => {
     await op.getByPlaceholder(/title or author/i).first().fill("Marathi");
     await settle(op, 400);

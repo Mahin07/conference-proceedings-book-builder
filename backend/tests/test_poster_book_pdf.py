@@ -94,3 +94,79 @@ def test_both_font_families_render(tmp_path: Path, family: str) -> None:
     data.template = {"paper_font_family": family}
     pdf, _ = render_poster_book(data)
     assert pdf.startswith(b"%PDF")
+
+
+# --- The cover picture's position and zoom (the template's "adjust picture" controls) ----------------
+from app.poster_book_pdf import cover_image_box, draw_image_cover  # noqa: E402
+
+
+def test_cover_image_box_matches_the_preview_maths() -> None:
+    # A 1000 x 500 landscape picture on a 100 x 200 portrait page: height decides, so 400 x 200.
+    assert cover_image_box(1000, 500, 100, 200) == (-150.0, 0.0, 400.0, 200.0)  # centred
+    assert cover_image_box(1000, 500, 100, 200, x=0)[0] == 0.0  # left edge on the page's left edge
+    assert cover_image_box(1000, 500, 100, 200, x=100)[0] == -300.0  # right edge on the page's right edge
+    left, bottom, width, height = cover_image_box(1000, 500, 100, 200, x=50, y=0, zoom=200)
+    assert (width, height) == (800.0, 400.0)
+    assert left == -350.0
+    assert bottom == -200.0  # y=0 keeps the picture's top edge on the page's top edge (PDF y grows upwards)
+    assert cover_image_box(1000, 500, 100, 200, y=100, zoom=200)[1] == 0.0
+    # Out-of-range values are clamped rather than leaving a gap on the page.
+    assert cover_image_box(1000, 500, 100, 200, x=-20, y=140, zoom=50) == cover_image_box(1000, 500, 100, 200, x=0, y=100, zoom=100)
+
+
+class _Canvas:
+    def __init__(self) -> None:
+        self.images: list[tuple] = []
+
+    def saveState(self) -> None: ...
+    def restoreState(self) -> None: ...
+    def clipPath(self, *args, **kwargs) -> None: ...
+
+    def beginPath(self):
+        class _Path:
+            def rect(self, *args) -> None: ...
+        return _Path()
+
+    def drawImage(self, image, x, y, w, h, **kwargs) -> None:
+        self.images.append((image, x, y, w, h))
+
+
+def test_draw_image_cover_uses_position_and_zoom(tmp_path: Path) -> None:
+    picture = _image(tmp_path / "wide.png", (1000, 500))
+    canvas = _Canvas()
+    assert draw_image_cover(canvas, picture, 100, 200, x=0, y=50, zoom=150)
+    _, left, bottom, width, height = canvas.images[0]
+    assert (left, width, height) == (0.0, 600.0, 300.0)
+    assert bottom == -50.0
+
+
+def test_draw_image_cover_turns_phone_photos_upright(tmp_path: Path) -> None:
+    # Stored 400 x 200 with EXIF "rotate 90": browsers show it 200 x 400, and so must the PDF.
+    path = tmp_path / "phone.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (400, 200), (200, 40, 40)).save(path, "JPEG", exif=exif)
+    canvas = _Canvas()
+    assert draw_image_cover(canvas, path, 100, 200)
+    _, left, bottom, width, height = canvas.images[0]
+    assert (width, height) == (100.0, 200.0)  # portrait now fills the portrait page exactly
+    assert (left, bottom) == (0.0, 0.0)
+
+
+def test_cover_position_and_zoom_reach_the_pdf(tmp_path: Path, monkeypatch) -> None:
+    from app import poster_book_pdf
+
+    calls: list[tuple] = []
+    real = poster_book_pdf.draw_image_cover
+
+    def spy(c, path, w, h, x=50, y=50, zoom=100):
+        calls.append((x, y, zoom))
+        return real(c, path, w, h, x, y, zoom)
+
+    monkeypatch.setattr(poster_book_pdf, "draw_image_cover", spy)
+    book = _book(tmp_path, 1)
+    book.cover_image = _image(tmp_path / "cover.png", (1200, 600))
+    book.template = {**book.template, "cover_image_x": 0, "cover_image_y": 30, "cover_image_zoom": 180}
+    pdf, _ = render_poster_book(book)
+    assert calls == [(0, 30, 180)]  # front cover only; the back cover has no picture
+    assert "Cover Title" in " ".join(PdfReader(BytesIO(pdf)).pages[0].extract_text().split())

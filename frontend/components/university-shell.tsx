@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Loading } from "@/components/ui/loading";
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from "@/components/ui/navigation-menu";
-import { cn } from "@/lib/utils";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 
 const links = [
   {
@@ -96,9 +96,9 @@ export default function UniversityShell({ children }: { children: React.ReactNod
     };
   }, [attempt, expireSession, router]);
 
-  async function signOut(everywhere = false) {
+  async function signOut() {
     const token = window.sessionStorage.getItem(UNIVERSITY_SESSION_KEY);
-    if (token) await revokeSession(token, everywhere);
+    if (token) await revokeSession(token);
     window.sessionStorage.removeItem(UNIVERSITY_SESSION_KEY);
     forgetUniversityConferences();
     setUser(null);
@@ -167,45 +167,46 @@ export default function UniversityShell({ children }: { children: React.ReactNod
             </NavigationMenuList>
           </NavigationMenu>
           <div className="uni-account">
-            <span className="uni-org" title={organization}>
-              <span aria-hidden="true" className="uni-org-badge">
-                {initials || "U"}
-              </span>
-              <span className="uni-org-text">
-                <strong>{organization}</strong>
-                <small>{user.organization_code || user.email}</small>
-              </span>
-            </span>
-            <Badge className="university-role-badge">{roleLabel(user.role)}</Badge>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button aria-label="Account options" className="border-white/35 bg-transparent text-white hover:bg-white/12 hover:text-white data-[state=open]:bg-white/12" size="icon" variant="outline">
-                  <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="18">
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-                  </svg>
+                <Button
+                  className="uni-profile-trigger inline-flex h-auto min-h-11 items-center gap-1.5 bg-transparent py-1 pr-2.5 pl-1 text-white hover:bg-white/12 hover:text-white data-[state=open]:bg-white/12"
+                  type="button"
+                  variant="ghost">
+                  <span aria-hidden="true" className="uni-org-badge">
+                    {initials || "U"}
+                  </span>
+                  <ChevronDownIcon aria-hidden="true" className="uni-profile-chevron" />
+                  {/* Named by hidden text, not aria-label, so the visible initials never contradict the name. */}
+                  <span className="sr-only">Profile and settings for {user.email}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[min(280px,calc(100vw-32px))] rounded-2xl p-2" sideOffset={10}>
-                <DropdownMenuLabel className="px-2 py-2 text-[14px] font-normal text-muted-foreground [overflow-wrap:anywhere]">
-                  Signed in as <strong className="font-semibold text-peacock">{user.email}</strong>
+              <DropdownMenuContent align="end" className="uni-profile-menu w-[min(300px,calc(100vw-24px))] rounded-2xl p-2" sideOffset={10}>
+                <DropdownMenuLabel className="uni-profile-card grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 px-2 pt-2 pb-3 font-normal">
+                  <span aria-hidden="true" className="uni-org-badge">
+                    {initials || "U"}
+                  </span>
+                  <span className="uni-profile-text">
+                    <strong>{organization}</strong>
+                    <small>{user.email}</small>
+                    {user.organization_code && <small>Code {user.organization_code}</small>}
+                  </span>
+                  <Badge className="university-role-badge">{roleLabel(user.role)}</Badge>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer rounded-xl px-2 py-2.5 text-[14px] font-semibold text-peacock" onSelect={() => void signOut(true)}>
-                  Sign out on all devices
+                <DropdownMenuItem asChild className="uni-profile-item cursor-pointer gap-2.5 rounded-xl px-2.5 py-2.5 text-[14px] font-semibold text-peacock no-underline [&_svg]:text-peacock">
+                  <Link href="/university/settings">
+                    <SettingsIcon aria-hidden="true" />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="uni-profile-item cursor-pointer gap-2.5 rounded-xl px-2.5 py-2.5 text-[14px] font-semibold text-peacock [&_svg]:text-peacock" onSelect={() => void signOut()}>
+                  <LogOutIcon aria-hidden="true" />
+                  Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button
-              variant="outline"
-              onClick={() => void signOut()}
-              type="button"
-              className={cn(
-                "uni-signout",
-                "border-white/60 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white"
-              )}>
-              Sign out
-            </Button>
           </div>
         </div>
       </header>

@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     # Browser session cookies are Secure in production by default; override only for special setups.
     session_cookie_secure: bool | None = None
     frontend_origin: str = "http://localhost:3001"
+    # More browser origins allowed to call the API, comma separated (for example "https://books.example.edu").
+    frontend_origins: str = ""
+    # Allow any localhost / private-network origin (see app/cors.py). Unset: on for local installs only.
+    cors_allow_local_network: bool | None = None
+    # Sign-in errors say whether the email or the password is wrong. false: one generic "Invalid email or password".
+    login_separate_errors: bool = True
     app_environment: str = "production"
     public_registration_enabled: bool = False
     platform_admin_bootstrap_enabled: bool = False

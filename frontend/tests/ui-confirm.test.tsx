@@ -25,6 +25,19 @@ describe("SaveButton", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it("shows problems before asking when validate fails", async () => {
+    const onSave = vi.fn();
+    let valid = false;
+    render(<SaveButton onSave={onSave} validate={() => valid}>Change password</SaveButton>);
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await act(async () => {});
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    valid = true;
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("does nothing when the question is cancelled", async () => {
     const onSave = vi.fn();
     render(<SaveButton onSave={onSave}>Save</SaveButton>);

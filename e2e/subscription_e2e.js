@@ -143,7 +143,10 @@ async function withFakeGateway(context) {
     await a.getByLabel(/^password/i).fill(PASSWORD);
     await a.getByRole("button", { name: /sign in/i }).click();
     await a.waitForURL(/\/university$/);
-    await a.locator(".university-role-badge", { hasText: "Owner" }).waitFor();
+    // The role shows in the profile menu (one profile button on the right of the header).
+    await a.getByRole("button", { name: /Profile and settings/ }).click();
+    await a.locator(".uni-profile-card .university-role-badge", { hasText: "Owner" }).waitFor();
+    await a.keyboard.press("Escape");
     // The used link cannot be used again.
     await a.goto(activation);
     await a.getByLabel("New password").fill(PASSWORD + "x");

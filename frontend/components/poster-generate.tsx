@@ -35,6 +35,7 @@ import type { Page } from "../lib/poster-book-pages";
 import { CommitteeSheet } from "./committee-sheet";
 import { PosterInfoBody } from "./poster-info-page";
 import { useUniversityIdentity } from "../lib/university-identity";
+import { CoverPicture, coverFrame } from "./cover-picture";
 import styles from "./poster-generate.module.css";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ const FALLBACK: FormattingTemplateSettings = {
   header_center_logo_asset_id: null, header_center_logo_asset_name: "", header_center_logo_asset_content_type: "", header_right_logo_asset_id: null,
   header_right_logo_asset_name: "", header_right_logo_asset_content_type: "", footer_on: true, footer_text: "", footer_position: "outer", footer_rule: true,
   toc_leaders: true, toc_numbers: true, toc_size: 10, cover_title_size: 28, cover_text_size: 12, cover_text_align: "center", cover_overlay: 45,
+  cover_image_x: 50, cover_image_y: 50, cover_image_zoom: 100,
   cover_image_id: null, cover_image_name: "", cover_image_content_type: "",
 };
 
@@ -77,7 +79,6 @@ function Sheet({ page, tpl, fm, meta, conference, assets }: SheetProps) {
   if (page.k === "blank") return <section className={styles.sheet} aria-hidden="true" />;
 
   if (page.k === "cover" || page.k === "back") {
-    const overlay = tpl.cover_overlay / 100;
     const image = page.k === "cover" && assets.cover;
     const title = fm?.cover.title || conference.title;
     const year = fm?.cover.year || String(conference.year);
@@ -85,15 +86,10 @@ function Sheet({ page, tpl, fm, meta, conference, assets }: SheetProps) {
     const lines = [meta?.publisher, meta?.venue, meta?.date, meta?.isbn ? `ISBN ${meta.isbn}` : ""].filter(Boolean) as string[];
     return (
       <section
-        className={`${styles.sheet} ${styles.cover}`}
-        style={{
-          textAlign: tpl.cover_text_align,
-          fontFamily: family,
-          backgroundImage: image ? `linear-gradient(rgba(0,0,0,${overlay}), rgba(0,0,0,${overlay})), url("${image}")` : undefined,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
+        className={`${styles.sheet} ${styles.cover} ${image ? "cbm-cover-host" : ""}`}
+        style={{ textAlign: tpl.cover_text_align, fontFamily: family }}
       >
+        {image && <CoverPicture frame={coverFrame(tpl)} overlay={tpl.cover_overlay} src={image} />}
         <div>
           {page.k === "cover" ? (
             <>

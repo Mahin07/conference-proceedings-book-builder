@@ -82,8 +82,17 @@ def test_template_cover_image_lifecycle(client: TestClient, db: Session):
     assert uploaded.json()["settings"]["cover_image_name"] == "cover.png"
     retrieved = client.get(f"/conferences/{conference.id}/formatting-template/cover-image", headers=headers)
     assert retrieved.status_code == 200 and retrieved.content == png
+    # Move and zoom the picture, as the cover editor does; out-of-range values are refused.
+    adjusted = {**uploaded.json()["settings"], "cover_image_x": 12.5, "cover_image_y": 80, "cover_image_zoom": 165}
+    saved = client.put(f"/conferences/{conference.id}/formatting-template", json=adjusted, headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["settings"]["cover_image_x"], saved.json()["settings"]["cover_image_y"], saved.json()["settings"]["cover_image_zoom"]) == (12.5, 80, 165)
+    for bad_value in ({"cover_image_zoom": 50}, {"cover_image_zoom": 500}, {"cover_image_x": 101}, {"cover_image_y": -1}):
+        assert client.put(f"/conferences/{conference.id}/formatting-template", json={**adjusted, **bad_value}, headers=headers).status_code == 422
     replaced = client.post(f"/conferences/{conference.id}/formatting-template/cover-image", headers=headers, files={"file": ("cover-2.png", png, "image/png")})
     assert replaced.status_code == 200 and replaced.json()["settings"]["cover_image_name"] == "cover-2.png"
+    # A new picture starts centred and unzoomed.
+    assert (replaced.json()["settings"]["cover_image_x"], replaced.json()["settings"]["cover_image_y"], replaced.json()["settings"]["cover_image_zoom"]) == (50, 50, 100)
     assert client.delete(f"/conferences/{conference.id}/formatting-template/cover-image", headers=headers).status_code == 204
     assert client.get(f"/conferences/{conference.id}/formatting-template/cover-image", headers=headers).status_code == 404
 

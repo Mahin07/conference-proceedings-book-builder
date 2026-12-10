@@ -136,7 +136,10 @@ async function axe(p) {
     await a.getByLabel(/^password/i).fill(PASSWORD);
     await a.getByRole("button", { name: /sign in/i }).click();
     await a.waitForURL(/\/university$/);
-    await a.locator(".university-role-badge", { hasText: "Owner" }).waitFor();
+    // The role shows in the profile menu (one profile button on the right of the header).
+    await a.getByRole("button", { name: /Profile and settings/ }).click();
+    await a.locator(".uni-profile-card .university-role-badge", { hasText: "Owner" }).waitFor();
+    await a.keyboard.press("Escape");
   });
   await step(p, "status reopened later still shows the TEST / MOCK receipt", async () => {
     await p.goto(paymentUrl);

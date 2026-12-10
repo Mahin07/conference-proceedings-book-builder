@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.encoders import jsonable_encoder
@@ -9,6 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.config import MOCK_PAYMENT_ENVIRONMENTS, get_settings
+from app.cors import allowed_origin_regex, allowed_origins
 from app.dependencies import (
     DbSession,
     CurrentMembership,
@@ -74,33 +74,10 @@ app = FastAPI(
     redoc_url="/redoc" if _docs_enabled else None,
     openapi_url="/openapi.json" if _docs_enabled else None,
 )
-frontend_origins = [settings.frontend_origin]
-frontend_origin_parts = urlsplit(settings.frontend_origin)
-frontend_origin_alias = {"localhost": "127.0.0.1", "127.0.0.1": "localhost"}.get(
-    frontend_origin_parts.hostname
-)
-if settings.app_environment.lower() == "development" and frontend_origin_alias is not None:
-    alias_netloc = frontend_origin_parts.netloc.replace(
-        frontend_origin_parts.hostname or "", frontend_origin_alias, 1
-    )
-    frontend_origins.append(
-        urlunsplit(
-            (
-                frontend_origin_parts.scheme,
-                alias_netloc,
-                frontend_origin_parts.path,
-                frontend_origin_parts.query,
-                frontend_origin_parts.fragment,
-            )
-        )
-    )
-if settings.app_environment.lower() == "development":
-    for _extra in ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001", "http://127.0.0.1:3001"]:
-        if _extra not in frontend_origins:
-            frontend_origins.append(_extra)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=frontend_origins,
+    allow_origins=allowed_origins(settings),
+    allow_origin_regex=allowed_origin_regex(settings),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", SCOPE_HEADER, CSRF_HEADER],
@@ -217,6 +194,22 @@ def register(payload: RegisterRequest, request: Request, response: Response, db:
     return token_response(request, response, create_access_token(user.id, user.token_version))
 
 
+def login_failure(user: User | None, password_ok: bool) -> dict[str, str] | str:
+    """The 401 answer to a failed sign-in.
+
+    By default it names the field that is wrong, so the sign-in page can show the message under the
+    email or the password box. That tells a caller whether an email has an account; the failed-attempt
+    limits above still apply to every answer. LOGIN_SEPARATE_ERRORS=false restores one generic answer.
+    """
+    if not get_settings().login_separate_errors:
+        return "Invalid email or password"
+    if user is None:
+        return {"message": "No account uses this email address. Check it for typos.", "field": "email"}
+    if not password_ok:
+        return {"message": "Wrong password. Try again or reset it.", "field": "password"}
+    return {"message": "This account is turned off. Ask your university's owner to turn it back on.", "field": "email"}
+
+
 @app.post("/auth/login", response_model=TokenResponse, tags=["auth"])
 def login(payload: LoginRequest, request: Request, response: Response, db: DbSession) -> TokenResponse:
     email = payload.email.lower()
@@ -236,10 +229,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: DbSes
     if user is None or not user.is_active or not password_ok:
         limits.login_account.record_failure(account_key)
         limits.login_ip.record_failure(ip)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=login_failure(user, password_ok))
     limits.login_account.reset(account_key)
     has_membership = db.scalar(select(Membership.id).where(Membership.user_id == user.id))
     if has_membership is None and not user.is_platform_admin:

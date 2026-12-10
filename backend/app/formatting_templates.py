@@ -315,6 +315,7 @@ def upload_cover_image(conference_id: str, db: DbSession, current: EditMembershi
     db.add(asset); db.flush()
     settings = FormattingTemplateSettings.model_validate(record.settings_json)
     settings.cover_image_id = asset.id; settings.cover_image_name = asset.original_filename; settings.cover_image_content_type = asset.content_type
+    settings.cover_image_x = 50; settings.cover_image_y = 50; settings.cover_image_zoom = 100  # a new picture starts centred
     record.settings_json = settings.model_dump(mode="json"); record.updated_by_user_id = current.user.id
     db.commit(); db.refresh(record)
     return _response(record)
@@ -347,5 +348,6 @@ def remove_cover_image(conference_id: str, db: DbSession, current: EditMembershi
         asset = db.scalar(select(Document).where(Document.id == settings.cover_image_id, Document.book_id == record.book_id, Document.kind == "formatting_template_cover"))
         if asset is not None: db.delete(asset)
     settings.cover_image_id = None; settings.cover_image_name = ""; settings.cover_image_content_type = ""
+    settings.cover_image_x = 50; settings.cover_image_y = 50; settings.cover_image_zoom = 100
     record.settings_json = settings.model_dump(mode="json"); record.updated_by_user_id = current.user.id
     db.commit()

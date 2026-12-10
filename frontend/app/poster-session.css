@@ -318,6 +318,45 @@
   color: var(--peacock);
 }
 
+/* One profile button opens the account menu (identity, Settings, Sign out). */
+.uni-profile-chevron { width: 16px; height: 16px; opacity: .8; }
+
+.uni-profile-card .uni-org-badge { grid-row: span 2; align-self: start; }
+
+.uni-profile-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.uni-profile-text strong {
+  color: var(--peacock-950);
+  font-size: 14.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.uni-profile-text small {
+  color: #3e5457;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.uni-profile-card .university-role-badge {
+  grid-column: 2;
+  justify-self: start;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--marigold);
+  color: var(--peacock-950);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 .uni-frame .university-readonly-banner {
   margin: 0;
   padding: 10px clamp(16px, 3vw, 32px);
@@ -356,6 +395,9 @@
   .uni-brand-name { font-size: 18px; }
   .uni-account { gap: 6px; }
   .uni-signout { padding: 7px 12px; }
+  /* Brand and profile button share the first row on phones. */
+  .uni-topbar-inner { column-gap: 10px; }
+  .uni-profile-chevron { display: none; }
 }
 
 /* ================================================================== book bar: conference, book switch and the book's pages */
@@ -795,6 +837,7 @@
 }
 
 .university-login .lg-form .inp.bad { border-color: var(--berry); box-shadow: none; }
+.university-login .lg-form .msg.field-error { color: var(--berry); font-weight: 600; }
 .university-login .lg-form .pwrow .inp { padding-right: 70px; }
 .university-login .lg-form .pwrow button { right: 14px; bottom: 15px; color: var(--peacock); font-weight: 600; }
 
@@ -1414,3 +1457,137 @@
 }
 .research-paper-list.is-grid .research-paper-extraction-note,
 .research-paper-list.is-grid .research-paper-editor { grid-column: 1 / -1; }
+
+/* ================================================================== Settings (/university/settings) */
+.settings-page { padding: 0 clamp(16px, 3vw, 32px) 64px; }
+
+.settings-section {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  gap: 20px 48px;
+  padding: 32px 0;
+  border-bottom: 1px solid var(--line, #d5e2e0);
+}
+
+.settings-section-intro h2 {
+  margin: 0 0 6px;
+  color: var(--peacock-950);
+  font: 400 26px/1.15 "Rozha One", Georgia, serif;
+}
+
+.settings-section-intro p,
+.settings-note {
+  margin: 0;
+  color: #3e5457;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.settings-section-body {
+  display: grid;
+  max-width: 620px;
+  align-content: start;
+  gap: 16px;
+}
+
+.settings-facts {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--line, #d5e2e0);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.settings-facts > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 18px;
+}
+
+.settings-facts > div + div { border-top: 1px solid var(--line, #d5e2e0); }
+
+.settings-facts dt { color: #3e5457; font-size: 14px; font-weight: 600; }
+
+.settings-facts dd {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+
+.settings-facts dd > span { color: #3e5457; font-size: 13.5px; }
+
+.settings-page .settings-role {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--marigold);
+  color: var(--peacock-950);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.settings-form {
+  display: grid;
+  gap: 16px;
+  padding: 20px 20px 4px;
+  border: 1px solid var(--line, #d5e2e0);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.settings-field {
+  display: grid;
+  gap: 6px;
+  color: var(--peacock-950);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-field small { color: #3e5457; font-size: 13px; font-weight: 400; }
+.settings-field small.settings-error { color: var(--berry, #b23a48); font-weight: 600; }
+
+.settings-form .notice,
+.settings-form .error-panel { margin: 0; }
+
+.settings-actions { justify-content: space-between; margin-top: 4px; }
+
+.settings-rows {
+  display: grid;
+  border: 1px solid var(--line, #d5e2e0);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.settings-row + .settings-row { border-top: 1px solid var(--line, #d5e2e0); }
+.settings-row > svg { width: 20px; height: 20px; color: var(--peacock); }
+.settings-row > div { display: grid; gap: 2px; min-width: 0; }
+.settings-row strong { color: var(--peacock-950); font-size: 14.5px; }
+.settings-row span { color: #3e5457; font-size: 13.5px; }
+
+@media (max-width: 860px) {
+  .settings-section { grid-template-columns: 1fr; gap: 14px; padding: 26px 0; }
+  .settings-facts > div { grid-template-columns: 1fr; gap: 4px; }
+}
+
+@media (max-width: 520px) {
+  .settings-row { grid-template-columns: 20px minmax(0, 1fr); }
+  .settings-row > :last-child { grid-column: 1 / -1; justify-self: start; }
+  .settings-actions { justify-content: flex-end; }
+}
+
+/* Platform admin Settings: the console's own type, and its page padding. */
+.admin-settings { padding: 0 0 48px; }
+.admin-settings .settings-section-intro h2 { color: #13202c; font: 700 20px/1.25 var(--sans, "Hanken Grotesk", Arial, sans-serif); }

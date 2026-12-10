@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from PIL import Image
+from PIL import Image, ImageOps
 from reportlab import rl_config
 from reportlab.lib.colors import Color, HexColor, white
 from reportlab.lib.pagesizes import A4
@@ -52,7 +52,7 @@ TEMPLATE_DEFAULTS: dict = {
     "header_logos": True, "header_left_logo": True, "header_center_logo": True, "header_right_logo": True,
     "header_logo_size": 14, "footer_on": True, "footer_text": "", "footer_position": "outer", "footer_rule": True,
     "toc_leaders": True, "toc_numbers": True, "toc_size": 10, "cover_title_size": 28, "cover_text_size": 12,
-    "cover_text_align": "center", "cover_overlay": 45,
+    "cover_text_align": "center", "cover_overlay": 45, "cover_image_x": 50, "cover_image_y": 50, "cover_image_zoom": 100,
 }
 
 
@@ -301,19 +301,47 @@ def draw_image_fit(c, path: Path | None, x: float, y: float, w: float, h: float)
     return True
 
 
-def draw_image_cover(c, path: Path | None, w: float, h: float) -> bool:
+def cover_image_box(iw: float, ih: float, w: float, h: float, x: float = 50, y: float = 50, zoom: float = 100) -> tuple[float, float, float, float]:
+    """Where a cover picture lands on a w x h page: (left, bottom, width, height) in page units.
+
+    The picture first just covers the page (like CSS object-fit: cover), is then enlarged by zoom
+    percent, and x/y (0-100) pick which part shows: 0 puts the picture's left/top edge on the page's,
+    100 its right/bottom edge, 50 centres it. The previews in the browser use the same maths
+    (object-position x% y%, scale(zoom), transform-origin x% y%), so the PDF matches what was set.
+    """
+    px = min(max(float(x), 0.0), 100.0) / 100
+    py = min(max(float(y), 0.0), 100.0) / 100
+    scale = max(w / iw, h / ih) * max(float(zoom), 100.0) / 100
+    dw, dh = iw * scale, ih * scale
+    return (w - dw) * px, (h - dh) * (1 - py), dw, dh
+
+
+def _cover_source(path: Path, size: tuple[int, int]):
+    """The image to draw and its upright size: phone photos often store their rotation in EXIF,
+    which browsers apply and reportlab does not."""
+    try:
+        with Image.open(path) as image:
+            orientation = image.getexif().get(0x0112, 1)
+            if orientation in (None, 1):
+                return str(path), size
+            upright = ImageOps.exif_transpose(image)
+            upright.load()
+            return ImageReader(upright), upright.size
+    except Exception:  # keep the plain file if the EXIF data cannot be read
+        return str(path), size
+
+
+def draw_image_cover(c, path: Path | None, w: float, h: float, x: float = 50, y: float = 50, zoom: float = 100) -> bool:
     size = _checked_size(path) if path else None
     if size is None:
         return False
-    iw, ih = size
-    reader = str(path)
-    scale = max(w / iw, h / ih)
-    dw, dh = iw * scale, ih * scale
+    reader, (iw, ih) = _cover_source(path, size)
+    left, bottom, dw, dh = cover_image_box(iw, ih, w, h, x, y, zoom)
     c.saveState()
     clip = c.beginPath()
     clip.rect(0, 0, w, h)
     c.clipPath(clip, stroke=0, fill=0)
-    c.drawImage(reader, (w - dw) / 2, (h - dh) / 2, dw, dh, mask="auto")
+    c.drawImage(reader, left, bottom, dw, dh, mask="auto")
     c.restoreState()
     return True
 
@@ -696,7 +724,7 @@ class _Renderer:
         c.setFillColor(INK)
         c.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)
         image = None if back else d.cover_image
-        if image and draw_image_cover(c, image, PAGE_W, PAGE_H):
+        if image and draw_image_cover(c, image, PAGE_W, PAGE_H, t["cover_image_x"], t["cover_image_y"], t["cover_image_zoom"]):
             c.saveState()
             c.setFillColor(Color(0, 0, 0, alpha=t["cover_overlay"] / 100))
             c.rect(0, 0, PAGE_W, PAGE_H, stroke=0, fill=1)

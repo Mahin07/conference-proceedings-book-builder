@@ -1,5 +1,6 @@
 """Cookie sessions + CSRF, and that bearer tokens keep working unchanged."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.bootstrap_platform_admin import create_first_platform_admin
@@ -103,3 +104,27 @@ def test_invitation_acceptance_can_start_a_cookie_session(client, db) -> None:
     accepted = client.post("/invitations/accept", headers=UNI, json={"token": token, "password": "A-long-enough-password-1"})
     assert accepted.json()["token_type"] == "cookie"
     assert client.get("/auth/me", headers=UNI).json()["role"] == "viewer"
+
+
+@pytest.mark.parametrize(
+    ("origin", "expected"),
+    [
+        ("https://books.example.edu", True),  # a real deployment always uses Secure cookies
+        ("http://books.example.edu", True),
+        ("http://localhost:3001", False),  # a local http install could not keep Secure cookies on a LAN address
+        ("http://192.168.1.20:3001", False),
+    ],
+)
+def test_secure_cookie_default_in_production(monkeypatch, origin: str, expected: bool) -> None:
+    from app import session_cookies
+    from app.config import get_settings
+
+    monkeypatch.setenv("APP_ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET", "a-production-secret-that-is-long-enough-1234567890")
+    monkeypatch.setenv("FRONTEND_ORIGIN", origin)
+    monkeypatch.delenv("SESSION_COOKIE_SECURE", raising=False)
+    get_settings.cache_clear()
+    try:
+        assert session_cookies._secure() is expected
+    finally:
+        get_settings.cache_clear()

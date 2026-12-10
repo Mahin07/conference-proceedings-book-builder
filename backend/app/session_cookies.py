@@ -13,10 +13,12 @@
 from __future__ import annotations
 
 import secrets
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request, Response, status
 
 from app.config import get_settings
+from app.cors import is_local_host
 from app.schemas import TokenResponse
 
 SCOPE_HEADER = "X-CBM-Session"
@@ -41,7 +43,14 @@ def requested_scope(request: Request) -> str | None:
 
 def _secure() -> bool:
     settings = get_settings()
-    return settings.session_cookie_secure if settings.session_cookie_secure is not None else settings.app_environment.lower() == "production"
+    if settings.session_cookie_secure is not None:
+        return settings.session_cookie_secure
+    if settings.app_environment.lower() != "production":
+        return False
+    # A local install served over plain http (http://localhost:3001, or a phone on the same Wi-Fi opening
+    # http://192.168.x.x:3001) cannot keep Secure cookies, so signing in would silently fail there.
+    origin = urlsplit(settings.frontend_origin.strip())
+    return not (origin.scheme == "http" and is_local_host(origin.hostname))
 
 
 def issue(response: Response, request: Request, token: str, scope: str) -> None:

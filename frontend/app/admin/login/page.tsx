@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useRef, useState } from "react";
 import { ApiError, apiRequest, MeResponse, ADMIN_SESSION_KEY, revokeSession, signIn } from "../../../lib/admin-api";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,11 +16,17 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setEmailError("");
+    setPasswordError("");
     setSubmitting(true);
     try {
       const session = await signIn(email, password, "admin");
@@ -33,12 +39,20 @@ function LoginForm() {
       window.sessionStorage.setItem(ADMIN_SESSION_KEY, session);
       router.replace("/admin");
     } catch (requestError) {
+      const fieldErrors = requestError instanceof ApiError && requestError.status === 401 ? requestError.fields ?? {} : {};
       if (requestError instanceof ApiError && requestError.status === 403) {
         setError("This account does not have Platform Admin access.");
+      } else if (fieldErrors.email) {
+        setEmailError(fieldErrors.email);
+        window.requestAnimationFrame(() => emailRef.current?.focus());
+      } else if (fieldErrors.password) {
+        setPasswordError(fieldErrors.password);
+        setPassword("");
+        window.requestAnimationFrame(() => passwordRef.current?.focus());
       } else {
         setError(
           requestError instanceof ApiError && requestError.status === 401
-            ? "Invalid email or password."
+            ? requestError.message || "Invalid email or password."
             : requestError instanceof Error
               ? requestError.message
               : "Sign in could not be completed. Try again.",
@@ -83,26 +97,48 @@ function LoginForm() {
             <Label className="field-label" htmlFor="admin-email">
               Email address
               <Input
+                aria-describedby={emailError ? "admin-email-error" : undefined}
+                aria-invalid={emailError ? "true" : undefined}
                 autoComplete="username"
                 id="admin-email"
                 name="email"
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (emailError) setEmailError("");
+                }}
+                ref={emailRef}
                 required
                 type="email"
                 value={email}
               />
+              {emailError && (
+                <span className="field-error text-destructive" id="admin-email-error" role="alert">
+                  {emailError}
+                </span>
+              )}
             </Label>
             <Label className="field-label" htmlFor="admin-password">
               Password
               <Input
+                aria-describedby={passwordError ? "admin-password-error" : undefined}
+                aria-invalid={passwordError ? "true" : undefined}
                 autoComplete="current-password"
                 id="admin-password"
                 name="password"
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (passwordError) setPasswordError("");
+                }}
+                ref={passwordRef}
                 required
                 type="password"
                 value={password}
               />
+              {passwordError && (
+                <span className="field-error text-destructive" id="admin-password-error" role="alert">
+                  {passwordError}
+                </span>
+              )}
             </Label>
             <Button
               variant="default"

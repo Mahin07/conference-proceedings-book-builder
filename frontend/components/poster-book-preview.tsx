@@ -27,6 +27,7 @@ import { buildPages } from "../lib/poster-book-pages";
 import type { Page } from "../lib/poster-book-pages";
 import { CommitteeSheet, COMMITTEE_TITLES } from "./committee-sheet";
 import { PosterInfoBody } from "./poster-info-page";
+import { CoverPicture, coverFrame } from "./cover-picture";
 import styles from "./poster-book-preview.module.css";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -387,17 +388,12 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
       const title = fm?.cover.title || conference.title;
       const year = fm?.cover.year || String(conference.year);
       const org = fm?.cover.org || conference.organization || "";
-      const overlay = tpl ? tpl.cover_overlay / 100 : 0;
       return (
         <div
-          className={`${styles.slot} ${styles.cover}`}
-          style={{
-            textAlign: tpl?.cover_text_align,
-            backgroundImage: coverUrl ? `linear-gradient(rgba(0,0,0,${overlay}), rgba(0,0,0,${overlay})), url("${coverUrl}")` : undefined,
-            backgroundSize: coverUrl ? "cover" : undefined,
-            backgroundPosition: coverUrl ? "center" : undefined,
-          }}
+          className={`${styles.slot} ${styles.cover} ${coverUrl ? "cbm-cover-host" : ""}`}
+          style={{ textAlign: tpl?.cover_text_align }}
         >
+          {coverUrl && <CoverPicture frame={coverFrame(tpl)} overlay={tpl ? tpl.cover_overlay : 0} src={coverUrl} />}
           <div>
             {fm?.title.pre && <small>{fm.title.pre}</small>}
             <h3 style={tpl ? { fontSize: tpl.cover_title_size * PT } : undefined}>{title}</h3>

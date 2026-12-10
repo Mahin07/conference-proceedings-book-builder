@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { PosterWall } from "../../../components/site/poster-wall";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useRef, useState } from "react";
 import { ApiError, apiRequest, MeResponse, revokeSession, signIn, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
 import { isUniversityRole } from "../../../lib/roles";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ function UniversityLoginForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,11 +68,20 @@ function UniversityLoginForm() {
       router.replace(destination);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
-        setError(
-          credentialsAccepted
-            ? "Your sign-in session could not be verified. Please try again."
-            : "Invalid email or password.",
-        );
+        const fieldErrors = credentialsAccepted ? {} : requestError.fields ?? {};
+        if (fieldErrors.email) {
+          setEmailError(fieldErrors.email);
+          window.requestAnimationFrame(() => emailRef.current?.focus());
+        } else if (fieldErrors.password) {
+          setPasswordError(fieldErrors.password);
+          window.requestAnimationFrame(() => passwordRef.current?.focus());
+        } else {
+          setError(
+            credentialsAccepted
+              ? "Your sign-in session could not be verified. Please try again."
+              : requestError.message || "Invalid email or password.",
+          );
+        }
       } else if (requestError instanceof ApiError && requestError.status === 403) {
         setError("This account does not have active university access.");
       } else {
@@ -128,6 +139,7 @@ function UniversityLoginForm() {
                 autoComplete="username"
                 className={`inp ${emailError ? "bad" : ""}`}
                 id="lgEmail"
+                ref={emailRef}
                 name="email"
                 onChange={(event) => {
                   setEmail(event.target.value);
@@ -154,6 +166,7 @@ function UniversityLoginForm() {
                   autoComplete="current-password"
                   className={`inp ${passwordError ? "bad" : ""}`}
                   id="lgPw"
+                  ref={passwordRef}
                   name="password"
                   onChange={(event) => {
                     setPassword(event.target.value);

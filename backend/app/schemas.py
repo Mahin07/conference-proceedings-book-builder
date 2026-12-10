@@ -35,6 +35,13 @@ class ResetPasswordRequest(BaseModel):
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
 
 
+class ChangePasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+
+
 class MessageResponse(BaseModel):
     message: str
 
@@ -409,6 +416,11 @@ class FormattingTemplateSettings(BaseModel):
     cover_text_size: float = Field(default=12, ge=8, le=20)
     cover_text_align: str = Field(default="center", pattern="^(left|center)$")
     cover_overlay: int = Field(default=45, ge=0, le=85)
+    # Where the cover picture sits, like a crop in a design tool: zoom is a percentage of the size that just
+    # covers the page (100 = fill); x/y choose which part of the picture shows (0 = left/top edge, 50 = centre).
+    cover_image_x: float = Field(default=50, ge=0, le=100)
+    cover_image_y: float = Field(default=50, ge=0, le=100)
+    cover_image_zoom: float = Field(default=100, ge=100, le=400)
     cover_image_id: str | None = Field(default=None, max_length=36)
     cover_image_name: str = Field(default="", max_length=512)
     cover_image_content_type: str = Field(default="", max_length=255)

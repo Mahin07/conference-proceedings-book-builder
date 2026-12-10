@@ -30,6 +30,7 @@ import { useUniversityIdentity } from "../lib/university-identity";
 import { PosterInfoBody } from "./poster-info-page";
 import styles from "./formatting-template.module.css";
 import { ReadOnlyFence } from "./read-only-fence";
+import { CoverPicture, COVER_ZOOM_MAX, COVER_ZOOM_MIN, DEFAULT_COVER_FRAME, coverFrame, sameFrame, useCoverAdjust, type CoverFrame } from "./cover-picture";
 
 import { positions, defaults, pickAssets, logoField, pt, mm, defaultsFor } from "../lib/formatting-defaults";
 import type { Props, LogoUrls, PageKind, BookData, BookPage, Notice } from "../lib/formatting-defaults";
@@ -303,6 +304,13 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
     setSaved((current) => (current ? { ...current, ...pickAssets(response) } : response));
   };
 
+  /** The server centres a newly uploaded picture and saves that, so the editor follows. */
+  const adoptFrame = (next: CoverFrame) => {
+    const fields = { cover_image_x: next.x, cover_image_y: next.y, cover_image_zoom: next.zoom };
+    setSettings((current) => ({ ...current, ...fields }));
+    setSaved((current) => (current ? { ...current, ...fields } : current));
+  };
+
   const uploadCover = async (file: File) => {
     const token = sessionToken();
     if (!token) return;
@@ -314,6 +322,7 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
     try {
       const response = await uploadFormattingCoverImage(conferenceId, file, token, bookType);
       adoptAssets(response.settings);
+      adoptFrame(coverFrame(response.settings));
       setCoverObjectUrl(await getFormattingCoverImage(conferenceId, token, bookType));
       setPageIndex(0);
       say("Cover image saved.");
@@ -330,7 +339,14 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
     setBusy("cover");
     try {
       await removeFormattingCoverImage(conferenceId, token, bookType);
-      const cleared = { cover_image_id: null, cover_image_name: "", cover_image_content_type: "" };
+      const cleared = {
+        cover_image_id: null,
+        cover_image_name: "",
+        cover_image_content_type: "",
+        cover_image_x: DEFAULT_COVER_FRAME.x,
+        cover_image_y: DEFAULT_COVER_FRAME.y,
+        cover_image_zoom: DEFAULT_COVER_FRAME.zoom,
+      };
       setSettings((current) => ({ ...current, ...cleared }));
       setSaved((current) => (current ? { ...current, ...cleared } : current));
       if (coverObjectUrl.current) URL.revokeObjectURL(coverObjectUrl.current);
@@ -471,6 +487,13 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
   }, []);
 
   const showCoverImage = page.kind === "cover" && Boolean(coverUrl);
+  const frame = coverFrame(settings);
+  const setFrame = useCallback(
+    (next: CoverFrame) =>
+      setSettings((current) => ({ ...current, cover_image_x: next.x, cover_image_y: next.y, cover_image_zoom: next.zoom })),
+    [],
+  );
+  const coverAdjust = useCoverAdjust({ src: coverUrl, enabled: showCoverImage && canEdit, frame, onChange: setFrame });
   // Poster pages are numbered by their place in the book (image = odd, information = even).
   const pageNumber = !entry ? 0 : isPoster ? safeIndex - 2 : entry.number;
   const numberSide =
@@ -796,6 +819,24 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                   </div>
                 )}
                 <Range label="Overlay" value={settings.cover_overlay} min={0} max={85} step={5} unit="%" onChange={(v) => set("cover_overlay", v)} />
+                {settings.cover_image_id && (
+                  <>
+                    <Range label="Picture zoom" value={frame.zoom} min={COVER_ZOOM_MIN} max={COVER_ZOOM_MAX} step={1} unit="%" onChange={(v) => setFrame({ ...frame, zoom: v })} />
+                    <Range label="Picture left–right" value={frame.x} min={0} max={100} step={1} unit="%" onChange={(v) => setFrame({ ...frame, x: v })} />
+                    <Range label="Picture up–down" value={frame.y} min={0} max={100} step={1} unit="%" onChange={(v) => setFrame({ ...frame, y: v })} />
+                    <div className={styles.coverActions}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={sameFrame(frame, DEFAULT_COVER_FRAME)}
+                        type="button"
+                        onClick={() => setFrame(DEFAULT_COVER_FRAME)}>
+                        Reset picture
+                      </Button>
+                    </div>
+                    <p>Or drag the picture on the cover preview to move it. Hold Ctrl (⌘ on Mac) and scroll, or pinch, to zoom.</p>
+                  </>
+                )}
                 <p>PNG, JPG or WebP, up to 10 MB. Used on the cover only. Without an image the cover stays exactly as it is.</p>
               </div>
               </ReadOnlyFence>
@@ -866,17 +907,15 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
               </div>
               <div className={styles.sheetBox}>
                 <article
-                  className={`${styles.paper} ${sans ? styles.sans : ""}`}
+                  {...coverAdjust.hostProps}
+                  aria-label={showCoverImage && canEdit ? "Cover preview. Drag the picture to move it." : undefined}
+                  className={`${styles.paper} ${sans ? styles.sans : ""} ${showCoverImage ? "cbm-cover-host" : ""}`}
                   style={{
                     padding: `${mm(settings.page_top)} ${mm(settings.page_side)} ${mm(settings.page_bottom)}`,
-                    backgroundImage: showCoverImage
-                      ? `linear-gradient(rgba(0,0,0,${settings.cover_overlay / 100}), rgba(0,0,0,${settings.cover_overlay / 100})), url("${coverUrl}")`
-                      : undefined,
-                    backgroundSize: showCoverImage ? "cover" : undefined,
-                    backgroundPosition: showCoverImage ? "center" : undefined,
                     color: showCoverImage ? "#fff" : undefined,
                   }}
                 >
+                  {showCoverImage && <CoverPicture frame={frame} overlay={settings.cover_overlay} src={coverUrl} />}
                   {page.kind === "contents" ? (
                     <div className={styles.body}>
                       <h2 style={{ fontSize: pt(settings.paper_title_size) }}>
@@ -1002,7 +1041,34 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                     </>
                   )}
                 </article>
+                {coverAdjust.ghost}
               </div>
+              {showCoverImage && canEdit && (
+                <div className={styles.coverTools} role="group" aria-label="Cover picture">
+                  <span>{coverAdjust.dragging ? "Moving picture…" : "Drag the picture to move it"}</span>
+                  <div className={styles.coverZoom}>
+                    <span id="coverZoomLabel">Zoom</span>
+                    <Slider
+                      aria-labelledby="coverZoomLabel"
+                      max={COVER_ZOOM_MAX}
+                      min={COVER_ZOOM_MIN}
+                      onValueChange={([zoom]) => setFrame({ ...frame, zoom })}
+                      step={1}
+                      thumbLabel="Picture zoom"
+                      value={[frame.zoom]}
+                    />
+                    <b>{Math.round(frame.zoom)}%</b>
+                  </div>
+                  <Button
+                    disabled={sameFrame(frame, DEFAULT_COVER_FRAME)}
+                    onClick={() => setFrame(DEFAULT_COVER_FRAME)}
+                    size="sm"
+                    type="button"
+                    variant="outline">
+                    Reset
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
           </TabsContent>

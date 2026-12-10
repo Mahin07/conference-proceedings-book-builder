@@ -4754,3 +4754,64 @@ tbody tr:last-child td {
   overflow-wrap: anywhere;
 }
 
+
+/* ---------- Cover background picture (components/cover-picture.tsx) ----------
+   Zero specificity on the host, so a page class that already positions the element keeps it. */
+:where(.cbm-cover-host) {
+  position: relative;
+  isolation: isolate;
+}
+
+.cbm-cover-picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cbm-cover-shade {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+[data-cover-adjust="ready"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+[data-cover-adjust="dragging"] {
+  cursor: grabbing;
+  touch-action: none;
+  user-select: none;
+}
+
+/* While dragging: the parts of the picture outside the page, shown faintly around it. */
+.cbm-cover-ghost {
+  position: fixed;
+  z-index: 60;
+  display: block;
+  background-size: 100% 100%;
+  opacity: .38;
+  pointer-events: none;
+}
+
+/* Platform admin: one profile button opens the account menu. */
+.admin-profile-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #fff;
+  font: 700 13px/1 var(--sans, Arial, sans-serif);
+}
+
+.admin-profile-text { display: grid; min-width: 0; gap: 2px; line-height: 1.25; }
+.admin-profile-text strong { color: #13202c; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.admin-profile-text small { color: #4b5866; font-size: 12.5px; }

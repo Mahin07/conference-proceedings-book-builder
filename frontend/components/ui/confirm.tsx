@@ -78,18 +78,21 @@ type SaveButtonProps = Omit<ButtonProps, "onClick" | "type"> & {
   confirmDescription?: React.ReactNode
   confirmTitle?: React.ReactNode
   confirmLabel?: string
+  /** Checks run before the question; return false (after showing the problems) to stop there. */
+  validate?: () => boolean
 }
 
 /**
  * Every save button: asks "Are you sure?" first, then saves.
  * Inside a <form> without onSave, it checks the form and then submits it, so the form's own onSubmit runs.
  */
-function SaveButton({ onSave, confirmDescription, confirmTitle, confirmLabel, children = "Save", ...props }: SaveButtonProps) {
+function SaveButton({ onSave, confirmDescription, confirmTitle, confirmLabel, validate, children = "Save", ...props }: SaveButtonProps) {
   const [confirm, confirmDialog] = useConfirm()
   const ref = React.useRef<HTMLButtonElement>(null)
   const ask = async () => {
     const form = ref.current?.form ?? null
     if (!onSave && form && !form.reportValidity()) return
+    if (validate && !validate()) return
     const ok = await confirm({ title: confirmTitle, description: confirmDescription, confirmLabel })
     if (!ok) return
     if (onSave) await onSave()

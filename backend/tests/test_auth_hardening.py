@@ -71,11 +71,51 @@ def test_the_lock_applies_to_one_account_only(client: TestClient, db: Session) -
     assert login(client, email_for("alpha", "editor"))
 
 
-def test_unknown_emails_get_the_same_answer_and_are_limited_too(client: TestClient) -> None:
+def test_unknown_emails_are_limited_too(client: TestClient) -> None:
     ghost = "nobody@example.com"
     for _ in range(5):
         assert _bad_login(client, ghost).status_code == 401
     assert _bad_login(client, ghost).status_code == 429
+
+
+def test_sign_in_errors_name_the_wrong_field(client: TestClient, db: Session) -> None:
+    register_university(client, "alpha")
+    email = email_for("alpha")
+
+    wrong_password = _bad_login(client, email)
+    assert wrong_password.status_code == 401
+    assert wrong_password.json()["detail"]["field"] == "password"
+    assert "Wrong password" in wrong_password.json()["detail"]["message"]
+
+    unknown = client.post("/auth/login", json={"email": "nobody@example.com", "password": DEFAULT_PASSWORD})
+    assert unknown.status_code == 401
+    assert unknown.json()["detail"]["field"] == "email"
+    assert "No account uses this email" in unknown.json()["detail"]["message"]
+
+    user = db.scalar(select(User).where(User.email == email))
+    user.is_active = False
+    db.commit()
+    turned_off = client.post("/auth/login", json={"email": email, "password": DEFAULT_PASSWORD})
+    assert turned_off.status_code == 401
+    assert turned_off.json()["detail"]["field"] == "email"
+    assert "turned off" in turned_off.json()["detail"]["message"]
+    # A wrong password on a turned-off account says only that the password is wrong.
+    assert _bad_login(client, email).json()["detail"]["field"] == "password"
+
+
+def test_sign_in_errors_can_be_one_generic_answer(client: TestClient, monkeypatch) -> None:
+    from app.config import get_settings
+
+    register_university(client, "alpha")
+    monkeypatch.setenv("LOGIN_SEPARATE_ERRORS", "false")
+    get_settings.cache_clear()
+    try:
+        wrong_password = _bad_login(client, email_for("alpha"))
+        unknown = client.post("/auth/login", json={"email": "nobody@example.com", "password": DEFAULT_PASSWORD})
+    finally:
+        get_settings.cache_clear()
+    assert wrong_password.status_code == unknown.status_code == 401
+    assert wrong_password.json() == unknown.json() == {"detail": "Invalid email or password"}
 
 
 # ---------------------------------------------------------------- password reset

@@ -26,6 +26,7 @@ import {
   SESSION_KEY,
   sessionHeaders,
 } from "../lib/admin-api";
+import { CoverPicture, coverFrame } from "./cover-picture";
 import styles from "./book-preview.module.css";
 
 import { parseCommittee, paperTitle, makePages, expandPdfPages, pagePreviewText } from "../lib/book-preview-pages";
@@ -332,7 +333,7 @@ function PageSheet({
           : ""
       } ${page.kind === "back-cover" ? styles.backCover : ""} ${
         overflow ? styles.overflow : ""
-      }`}
+      } ${page.kind === "cover" && coverUrl ? "cbm-cover-host" : ""}`}
       data-page-index={pageIndex}
       style={{
         "--page-top": `${settings.page_top}mm`,
@@ -342,12 +343,11 @@ function PageSheet({
         "--paper-body-size": `${settings.paper_body_size * paperScale}pt`,
         "--paper-copy-size": `${settings.paper_body_size * 0.85 * paperScale}pt`,
         marginBottom: overflowHeight ? `${overflowHeight}px` : undefined,
-        backgroundImage:
-          page.kind === "cover" && coverUrl
-            ? `linear-gradient(rgba(0,0,0,${settings.cover_overlay / 100}), rgba(0,0,0,${settings.cover_overlay / 100})), url(${coverUrl})`
-            : undefined,
       } as CSSProperties}
     >
+      {page.kind === "cover" && coverUrl && (
+        <CoverPicture frame={coverFrame(settings)} overlay={settings.cover_overlay} src={coverUrl} />
+      )}
       {isCover ? (
         <div
           className={styles.coverContent}
@@ -1404,14 +1404,11 @@ export function BookPreview({
           >
             <span
               aria-hidden="true"
-              className={`${styles.thumbPage} ${styles[page.kind]}`}
-              style={{
-                backgroundImage:
-                  page.kind === "cover" && coverUrl
-                    ? `linear-gradient(rgba(0,0,0,${data.template.cover_overlay / 100}), rgba(0,0,0,${data.template.cover_overlay / 100})), url(${coverUrl})`
-                    : undefined,
-              }}
+              className={`${styles.thumbPage} ${styles[page.kind]} ${page.kind === "cover" && coverUrl ? "cbm-cover-host" : ""}`}
             >
+              {page.kind === "cover" && coverUrl && (
+                <CoverPicture frame={coverFrame(data.template)} overlay={data.template.cover_overlay} src={coverUrl} />
+              )}
               <strong>{page.title}</strong>
               <small>{pagePreviewText(page).slice(0, 220)}</small>
             </span>

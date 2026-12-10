@@ -225,6 +225,15 @@ export function sessionHeaders(token: string | null | undefined, method = "GET")
   return { Authorization: `Bearer ${token}` };
 }
 
+/** Changes the signed-in user's password; other devices are signed out, this one stays signed in. */
+export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<void> {
+  await apiRequest<{ access_token: string; token_type: string }>(
+    "/auth/change-password",
+    { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) },
+    token,
+  );
+}
+
 /** Signs in and starts a cookie session; returns the marker to keep in sessionStorage. */
 export async function signIn(email: string, password: string, scope: SessionScope): Promise<string> {
   await apiRequest<{ access_token: string; token_type: string }>("/auth/login", {
@@ -233,6 +242,23 @@ export async function signIn(email: string, password: string, scope: SessionScop
     body: JSON.stringify({ email, password }),
   });
   return cookieSession(scope);
+}
+
+/**
+ * What to say when a request never reached the API (offline, server stopped, or the browser blocked
+ * it because this site's address is not allowed by the API's FRONTEND_ORIGIN / FRONTEND_ORIGINS).
+ */
+export function networkErrorMessage(): string {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return "You're offline. Check your internet connection, then try again.";
+  }
+  let server = "the server";
+  try {
+    server = new URL(apiBaseUrl()).host;
+  } catch {
+    // keep the generic wording
+  }
+  return `Can't connect to ${server}. Check your internet connection and that the server is running, then try again.`;
 }
 
 export async function apiRequest<T>(
@@ -251,11 +277,9 @@ export async function apiRequest<T>(
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers, cache: "no-store", credentials: "include" });
-  } catch {
-    throw new ApiError(
-      "The API request could not reach the server. Check the API address and that CORS allows this frontend origin.",
-      0,
-    );
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(networkErrorMessage(), 0);
   }
 
   if (response.status === 204) return undefined as T;
@@ -290,7 +314,13 @@ export async function apiRequest<T>(
           : "The request was not accepted.";
     if (payload && typeof payload === "object" && "detail" in payload) {
       const detail = payload.detail;
-      if (typeof detail === "string" && response.status !== 401 && response.status !== 403) {
+      const structured =
+        detail && typeof detail === "object" && !Array.isArray(detail) ? (detail as { message?: unknown; field?: unknown }) : null;
+      if (response.status === 401 && !token && structured && typeof structured.message === "string") {
+        // A failed sign-in that says which box is wrong: {"message": "...", "field": "email" | "password"}.
+        message = structured.message;
+        if (typeof structured.field === "string") fields[structured.field] = structured.message;
+      } else if (typeof detail === "string" && response.status !== 401 && response.status !== 403) {
         message = detail;
       } else if (
         detail &&
@@ -302,6 +332,7 @@ export async function apiRequest<T>(
         response.status !== 403
       ) {
         message = (detail as { message: string }).message;
+        if (typeof structured?.field === "string") fields[structured.field] = message;
       } else if (Array.isArray(detail)) {
         for (const issue of detail) {
           if (
@@ -604,7 +635,7 @@ export type FormattingTemplateSettings = {
   header_center_logo_asset_id: string | null; header_center_logo_asset_name: string; header_center_logo_asset_content_type: string;
   header_right_logo_asset_id: string | null; header_right_logo_asset_name: string; header_right_logo_asset_content_type: string;
   footer_on: boolean; footer_text: string; footer_position: "left" | "center" | "right" | "outer"; footer_rule: boolean;
-  toc_leaders: boolean; toc_numbers: boolean; toc_size: number; cover_title_size: number; cover_text_size: number; cover_text_align: "left" | "center"; cover_overlay: number; cover_image_id: string | null; cover_image_name: string; cover_image_content_type: string;
+  toc_leaders: boolean; toc_numbers: boolean; toc_size: number; cover_title_size: number; cover_text_size: number; cover_text_align: "left" | "center"; cover_overlay: number; cover_image_x: number; cover_image_y: number; cover_image_zoom: number; cover_image_id: string | null; cover_image_name: string; cover_image_content_type: string;
 };
 export type FormattingTemplateResponse = { name: string; settings: FormattingTemplateSettings; updated_at: string | null };
 export function getFormattingTemplate(conferenceId: string, token: string, bookType = "research-paper"): Promise<FormattingTemplateResponse> {

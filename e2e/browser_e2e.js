@@ -196,6 +196,23 @@ async function signIn(page, where, who) {
   const ownerCtx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const op = await ownerCtx.newPage();
   watch(op, "[owner]");
+  await step(op, "sign-in: wrong email and wrong password each show under their own box", async () => {
+    await op.goto(`${BASE}/university/login`); await settle(op);
+    await op.fill('input[type="email"]', `nobody-${RUN}@alpha.example.org`);
+    await op.fill('input[type="password"]', "Some-password-123");
+    await op.getByRole("button", { name: /sign in/i }).click();
+    const emailMsg = op.locator("#lgEmailMsg");
+    await emailMsg.waitFor({ timeout: 10000 });
+    if (!/No account uses this email/.test(await emailMsg.innerText())) throw new Error(await emailMsg.innerText());
+    await op.fill('input[type="email"]', OWNER.email);
+    await op.fill('input[type="password"]', "Not-the-right-password-1");
+    await op.getByRole("button", { name: /sign in/i }).click();
+    const pwMsg = op.locator("#lgPwMsg");
+    await pwMsg.waitFor({ timeout: 10000 });
+    if (!/Wrong password/.test(await pwMsg.innerText())) throw new Error(await pwMsg.innerText());
+    if (await emailMsg.count()) throw new Error("email error still shown");
+    return `${await emailMsg.count()} email errors; password: ${await pwMsg.innerText()}`;
+  });
   await step(op, "owner: keyboard-only sign in (Tab/Enter)", async () => {
     await op.goto(`${BASE}/university/login`); await settle(op);
     await op.locator('input[type="email"]').focus();
@@ -374,14 +391,48 @@ async function signIn(page, where, who) {
     await op.reload(); await settle(op, 1200);
     return `top margin now ${await op.getByRole("slider").first().getAttribute("aria-valuenow")} mm after reload`;
   });
-  await step(op, "research: cover image upload", async () => {
+  await step(op, "research: header logo and cover image upload", async () => {
     const inputs = op.locator('input[type="file"]');
     const n = await inputs.count();
     if (!n) throw new Error("no file input on template page");
-    await inputs.first().setInputFiles(path.join(FX, "cover.jpg"));
-    await settle(op, 1500);
+    await inputs.first().setInputFiles(path.join(FX, "cover.jpg")); // the first slot is the left header logo
+    await op.getByText("Left header logo saved.").first().waitFor({ timeout: 10000 });
+    // The cover's own input takes WebP too (logos take PNG/JPG only).
+    await op.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles(path.join(FX, "cover.jpg"));
+    await op.getByText("Cover image saved.").first().waitFor({ timeout: 10000 });
+    await settle(op, 800);
     const status = await op.locator("[role=status], [role=alert]").allInnerTexts();
     return status.join(" | ").slice(0, 160);
+  });
+  await step(op, "research: cover picture can be dragged and zoomed; the position is saved", async () => {
+    await op.goto(`${researchBase()}/formatting-template`); await settle(op, 1500);
+    await op.getByRole("tab", { name: "Cover" }).click(); await settle(op, 600);
+    const paper = op.locator("article[data-cover-adjust]");
+    await paper.waitFor({ timeout: 8000 });
+    // The fixture is A4-shaped, so it only has room to move once zoomed in.
+    const zoom = op.getByRole("slider", { name: "Picture zoom" }).last();
+    await zoom.focus();
+    for (let i = 0; i < 20; i++) await op.keyboard.press("ArrowRight");
+    await paper.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await op.waitForTimeout(300);
+    const box = await paper.boundingBox();
+    const y = box.y + Math.min(160, box.height / 3);
+    await op.mouse.move(box.x + box.width / 2, y);
+    await op.mouse.down();
+    await op.mouse.move(box.x + box.width / 2 + 120, y + 30, { steps: 6 });
+    if (!(await op.locator(".cbm-cover-ghost").count())) throw new Error("no picture outline while dragging");
+    await op.mouse.up();
+    const read = async () =>
+      Promise.all(["Picture zoom", "Picture left–right"].map((n) => op.getByRole("slider", { name: n, includeHidden: true }).first().getAttribute("aria-valuenow")));
+    const [z, x] = await read();
+    if (Number(z) !== 120 || !(Number(x) < 50)) throw new Error(`zoom ${z}, x ${x}`);
+    await op.getByRole("button", { name: "Save template" }).first().click();
+    await confirmYes(op);
+    await op.getByText("All changes saved").first().waitFor({ timeout: 10000 });
+    await op.reload(); await settle(op, 1500);
+    const [z2, x2] = await read();
+    if (z2 !== z || x2 !== x) throw new Error(`after reload zoom ${z2}, x ${x2}`);
+    return `zoom ${z2}%, left–right ${x2}% after reload`;
   });
   await step(op, "research: preview renders the book; Next page works; Generate Book is a link in the book bar", async () => {
     await op.goto(`${researchBase()}/preview`); await settle(op, 3000);
@@ -525,7 +576,12 @@ async function signIn(page, where, who) {
       await p.getByLabel("Repeat the password").fill(PASSWORD);
       await p.getByRole("button", { name: "Accept invitation" }).click();
       await p.waitForURL((u) => u.pathname === "/university", { timeout: 15000 });
-      return await p.locator(".university-role-badge").innerText();
+      // The role is shown in the profile menu (one profile button on the right of the header).
+      await p.getByRole("button", { name: /Profile and settings/ }).click();
+      const shown = await p.locator(".uni-profile-card .university-role-badge").innerText();
+      await p.keyboard.press("Escape");
+      if (shown.toLowerCase() !== role) throw new Error(`role shown: ${shown}`);
+      return shown;
     });
   }
   await step(people.editor, "roles: editor can upload but sees no Delete buttons", async () => {
@@ -617,7 +673,9 @@ async function signIn(page, where, who) {
     ["formatting template", `${researchBase()}/formatting-template`, op],
     ["poster book", posterBase(), op],
     ["staff", `${BASE}/university/staff`, op],
+    ["university settings", `${BASE}/university/settings`, op],
     ["admin conferences", `${BASE}/admin/conferences`, page],
+    ["admin settings", `${BASE}/admin/settings`, page],
     ["admin universities", `${BASE}/admin/universities`, page],
   ];
   for (const [name, url, p] of axePages) {
@@ -657,10 +715,25 @@ async function signIn(page, where, who) {
     });
   }
 
-  // ---------------- Sign out ----------------
-  await step(op, "owner: Sign out ends the session", async () => {
+  // ---------------- Profile menu, Settings and sign out ----------------
+  await step(op, "settings: profile menu opens Settings; a wrong current password shows under its box", async () => {
     await op.goto(`${BASE}/university`); await settle(op);
-    await op.getByRole("button", { name: "Sign out" }).first().click().catch(async () => op.getByText("Sign out").first().click());
+    await op.getByRole("button", { name: /Profile and settings/ }).click();
+    await op.getByRole("menuitem", { name: "Settings" }).click();
+    await op.waitForURL(/\/university\/settings$/, { timeout: 10000 }); await settle(op);
+    await op.locator("#settings-current_password").fill("Definitely-not-it-123");
+    await op.locator("#settings-new_password").fill("A-brand-new-passphrase-2027");
+    await op.locator("#settings-repeat_password").fill("A-brand-new-passphrase-2027");
+    await op.getByRole("button", { name: "Change password" }).click();
+    await confirmYes(op);
+    const msg = op.locator("#settings-current_password-error");
+    await msg.waitFor({ timeout: 10000 });
+    return await msg.innerText();
+  });
+  await step(op, "owner: Sign out (profile menu) ends the session", async () => {
+    await op.goto(`${BASE}/university`); await settle(op);
+    await op.getByRole("button", { name: /Profile and settings/ }).click();
+    await op.getByRole("menuitem", { name: "Sign out" }).click();
     await op.waitForURL(/login/, { timeout: 10000 });
     await op.goto(`${researchBase()}`); await settle(op, 1500);
     if (!/login/.test(op.url())) throw new Error(`still at ${op.url()}`);

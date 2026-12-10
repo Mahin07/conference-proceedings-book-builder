@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import {
   apiRequest,
   MeResponse,
@@ -11,6 +12,14 @@ import {
 } from "../lib/admin-api";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Loading } from "@/components/ui/loading";
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from "@/components/ui/navigation-menu";
 
@@ -20,6 +29,15 @@ const links = [
   { href: "/admin/registrations", label: "Registrations", icon: "✉" },
   { href: "/admin/conferences", label: "Conferences", icon: "❖" },
 ];
+
+const AdminUserContext = createContext<MeResponse | null>(null);
+
+/** The signed-in platform admin, for pages inside AdminShell. */
+export function useAdminUser(): MeResponse {
+  const user = useContext(AdminUserContext);
+  if (!user) throw new Error("useAdminUser must be used inside AdminShell.");
+  return user;
+}
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -87,7 +105,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }
 
   const currentLabel =
-    links.find((link) => link.href === pathname)?.label ?? "Administration";
+    links.find((link) => link.href === pathname)?.label ?? (pathname === "/admin/settings" ? "Settings" : "Administration");
+  const initial = (user.email.match(/[a-z0-9]/i)?.[0] ?? "A").toUpperCase();
 
   return (
     <div className="admin-frame app-frame admin-theme">
@@ -145,18 +164,48 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             </BreadcrumbList>
           </Breadcrumb>
           <div className="topbar-user">
-            <span title={user.email}>{user.email}</span>
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => void signOut()}
-              type="button"
-              className="text-button">
-              Sign out
-            </Button>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  className="admin-profile-trigger inline-flex h-auto min-h-10 items-center gap-1.5 rounded-full bg-transparent py-1 pr-2 pl-1 text-[#13202c] hover:bg-[#13202c]/8 hover:text-[#13202c] data-[state=open]:bg-[#13202c]/8"
+                  type="button"
+                  variant="ghost">
+                  <span aria-hidden="true" className="admin-profile-avatar" style={{ color: "#fff" }}>
+                    {initial}
+                  </span>
+                  <ChevronDownIcon aria-hidden="true" className="size-4 opacity-70" />
+                  <span className="sr-only">Profile and settings for {user.email}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[min(290px,calc(100vw-24px))] rounded-xl p-2" sideOffset={8}>
+                <DropdownMenuLabel className="grid grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 px-2 pt-2 pb-3 font-normal">
+                  <span aria-hidden="true" className="admin-profile-avatar" style={{ color: "#fff" }}>
+                    {initial}
+                  </span>
+                  <span className="admin-profile-text">
+                    <strong>{user.email}</strong>
+                    <small>Platform Admin</small>
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="cursor-pointer gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] font-semibold text-[#13202c] no-underline [&_svg]:text-[#13202c]">
+                  <Link href="/admin/settings" onClick={() => setMenuOpen(false)}>
+                    <SettingsIcon aria-hidden="true" />
+                    Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="cursor-pointer gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] font-semibold text-[#13202c] [&_svg]:text-[#13202c]" onSelect={() => void signOut()}>
+                  <LogOutIcon aria-hidden="true" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
-        <main className="page-content">{children}</main>
+        <main className="page-content">
+          <AdminUserContext.Provider value={user}>{children}</AdminUserContext.Provider>
+        </main>
       </div>
     </div>
   );

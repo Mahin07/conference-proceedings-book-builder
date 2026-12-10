@@ -142,7 +142,10 @@ All values in `.env.example` are local-development placeholders and are not secr
 | `JWT_SECRET` | Signing key for access tokens. Must be replaced with a long random value. |
 | `JWT_ALGORITHM` | JWT signing algorithm. Defaults to `HS256`. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime. Defaults to `30`. |
-| `FRONTEND_ORIGIN` | Frontend origin allowed by CORS. Defaults to `http://localhost:3001`; the equivalent localhost/127.0.0.1 origin is also allowed for local development. |
+| `FRONTEND_ORIGIN` | Frontend origin allowed by CORS. Defaults to `http://localhost:3001`; the same port on 127.0.0.1/localhost is also allowed. |
+| `FRONTEND_ORIGINS` | Extra origins allowed by CORS, comma separated (for example a second domain). Empty by default. |
+| `CORS_ALLOW_LOCAL_NETWORK` | Allow any localhost or private-network address (10.x, 172.16–31.x, 192.168.x, `*.local`) on any port. Unset means on when `FRONTEND_ORIGIN` is a local address (a local install, so phones on the same Wi-Fi work) and off for a public domain. |
+| `LOGIN_SEPARATE_ERRORS` | `true` (default): a failed sign-in says whether the email or the password is wrong, shown under that box. This also reveals whether an email has an account; the sign-in attempt limits still apply. `false`: one generic "Invalid email or password". |
 | `APP_ENVIRONMENT` | Must be `development` for local public registration; defaults to `production`. |
 | `PUBLIC_REGISTRATION_ENABLED` | Explicit development-only registration opt-in; defaults to `false`. |
 | `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_HOPS` | Honour `X-Forwarded-For` only when true; the client address is then the Nth entry from the right (default 1 proxy), so a client-supplied value cannot dodge login rate limits. |
@@ -242,6 +245,16 @@ source provides them, organization, venue and dates); everything else starts emp
 committee and preface sections are left out of the book. The preview shows the saved order and,
 for PDF papers, their original pages.
 
+**Cover picture.** The cover's background picture can be placed like a crop in a design tool: drag it
+on the cover preview to move it, hold Ctrl (⌘ on Mac) and scroll or pinch to zoom, or use the
+"Picture zoom", "Picture left–right" and "Picture up–down" sliders and "Reset picture" in Cover
+design. While dragging, the parts of the picture outside the page show faintly around it. The
+template stores `cover_image_x`, `cover_image_y` (0–100, 50 = centred) and `cover_image_zoom`
+(100–300%, 100 = just fills the page); a new picture starts centred. Every preview
+(`components/cover-picture.tsx`) and the PDF (`cover_image_box` in `app/poster_book_pdf.py`) use the
+same maths, so the printed cover matches what was set. Phone photos are turned upright in the PDF
+using their EXIF rotation, as browsers do.
+
 ## Generating the book PDF
 
 **Generate Book → Create PDF** builds the finished A4 PDF on the server, stores it and lists it
@@ -296,14 +309,16 @@ ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`)
 ### Last recorded result (2026-12-10)
 
 ```
-backend:     378 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities (2026-12-02)
-frontend:    84 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
-end-to-end:  API 73/73, browser 76/76 (production Docker stack, scripts/e2e-stack.sh, after the shadcn/ui change)
-             button, tab, navigation and breadcrumb colours: 928/928 unchanged against screenshots taken before
+backend:     409 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities (2026-12-02)
+frontend:    88 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+end-to-end:  API 73/73, browser 81/81 (production Docker stack, scripts/e2e-stack.sh, after the profile menu,
+             Settings, sign-in error and cover picture changes); axe WCAG 2.1 A/AA: 0 violations on 13 pages
+             button, tab, navigation and breadcrumb colours: 924/924 unchanged against screenshots taken before
+             (the header's Sign out button and account icon moved into the profile menu)
+             cover picture: browser preview and PDF cover match (mean difference about 2/255 per channel)
+             mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true)
              subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py, 2026-12-02)
-             mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true, 2026-12-02)
              email: real SMTP checks against Mailpit (STARTTLS, implicit TLS, untrusted certificate refused)
-             axe WCAG 2.1 A/AA: 0 violations on all 34 pages, desktop and phone width (2026-12-01)
 ```
 
 ## API reference
@@ -314,7 +329,7 @@ production). Main groups, all under the API origin:
 | Area | Endpoints |
 | --- | --- |
 | System | `GET /health` |
-| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/logout-all`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/register` (development only) |
+| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/logout-all`, `POST /auth/change-password`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/register` (development only) |
 | Registration | `POST /university-registrations`; Platform Admin: `GET /platform-admin/university-registrations`, `POST …/{id}/approve`, `POST …/{id}/reject` |
 | Platform Admin | `GET/POST /platform-admin/universities`, `GET/PATCH …/{id}`; `GET/POST /platform-admin/conferences`, `GET/PATCH …/{id}` |
 | Conferences | `GET /conferences`, `GET /conferences/{id}`, `GET /conferences/{id}/history`, `GET /audit-events` (owner) |
@@ -340,6 +355,22 @@ httpOnly, `SameSite=Strict` cookie (`Secure` in production), so page scripts nev
 request that changes data must also send the `X-CSRF-Token` header matching the `cbm_csrf` cookie
 (double-submit). API clients can keep using `Authorization: Bearer <token>`. Sign-out revokes the
 token; "sign out everywhere", password resets and removal from a university end all sessions.
+Settings (`/university/settings`, `/admin/settings`) changes the password with the current one
+(`POST /auth/change-password`, limited like sign-in): every other device is signed out and this one
+gets a fresh session.
+
+**Sign-in errors.** A failed sign-in says which box is wrong — "No account uses this email address"
+under the email, or "Wrong password" under the password — as `401 {"detail": {"message", "field"}}`.
+This tells anyone whether an email has an account; the failed-attempt limits still apply to every
+answer. Set `LOGIN_SEPARATE_ERRORS=false` for one generic "Invalid email or password".
+
+**Cross-origin requests (CORS).** The browser only accepts API answers for allowed site addresses;
+anything else shows as "Can't connect to …". Allowed: `FRONTEND_ORIGIN` (plus the same port on
+127.0.0.1/localhost) and `FRONTEND_ORIGINS`. When `FRONTEND_ORIGIN` is a local address, any localhost
+or private-network address is allowed too, so the site also works from 127.0.0.1, another port or a
+phone on the same Wi-Fi; there the session cookie is not marked `Secure`, because plain-http
+addresses cannot keep Secure cookies. A public `https://` domain stays strict and always uses Secure
+cookies (`app/cors.py`, `app/session_cookies.py`).
 
 **Authorization.** `app/dependencies.py` resolves the session to an active user, then loads that
 user's membership row. Roles are read from the database on every request, so a client cannot assert
@@ -460,6 +491,10 @@ its colours:
   top, then everyone with access and the pending invitations.
 - Conferences, research papers, posters and staff can be shown as a list or a grid
   (`components/ui/view-toggle.tsx`); the choice is remembered per browser.
+- The header's right side is one profile button. Its menu shows the university, email and role,
+  then Settings and Sign out. Settings holds the account details, password change, "sign out on
+  this device / on all devices" and, for owners, a link to Staff. The platform admin console has
+  the same profile menu and its own Settings page.
 
 ```powershell
 cd frontend

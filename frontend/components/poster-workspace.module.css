@@ -371,7 +371,7 @@ p.bad {
   font-size: 13px;
 }
 
-.staged summary {
+.staged [data-slot="collapsible-trigger"] {
   cursor: pointer;
   font-size: 13px;
 }

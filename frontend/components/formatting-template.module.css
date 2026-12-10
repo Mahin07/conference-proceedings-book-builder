@@ -20,7 +20,7 @@
 .page button:focus-visible,
 .page input:focus-visible,
 .page select:focus-visible,
-.page summary:focus-visible,
+.page [data-slot="accordion-trigger"]:focus-visible,
 .previewLink:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -177,11 +177,11 @@
   border-left: 1px solid var(--rule);
 }
 
-.left details {
+.left [data-slot="accordion-item"] {
   border-bottom: 1px solid var(--rule);
 }
 
-.left summary {
+.left [data-slot="accordion-trigger"] {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -191,28 +191,28 @@
   list-style: none;
 }
 
-.left summary::-webkit-details-marker {
+.left [data-slot="accordion-trigger"]::-webkit-details-marker {
   display: none;
 }
 
-.left summary::after {
+.left [data-slot="accordion-trigger"]::after {
   color: var(--muted);
   content: "+";
   font: 300 20px/1 Arial, sans-serif;
 }
 
-.left details[open] > summary::after {
+.left [data-slot="accordion-item"][data-state="open"] [data-slot="accordion-trigger"]::after {
   content: "\2013";
 }
 
-.left summary em {
+.left [data-slot="accordion-trigger"] em {
   margin-left: auto;
   margin-right: 12px;
   color: var(--muted);
   font: 400 11px Arial, sans-serif;
 }
 
-.left details > div {
+.left [data-slot="accordion-content"] > div > fieldset > div {
   display: grid;
   gap: 18px;
   padding: 4px 28px 26px;
@@ -255,6 +255,8 @@
 }
 
 .rng {
+  display: grid;
+  font-size: 13px;
   grid-template-columns: 96px minmax(0, 1fr) 58px !important;
   gap: 12px !important;
   align-items: center;
@@ -829,7 +831,7 @@
 }
 
 .head h1,
-.left summary,
+.left [data-slot="accordion-trigger"],
 .right h3 {
   color: var(--ink);
 }
@@ -878,11 +880,11 @@
   background: #fff;
 }
 
-.left details[open] > summary {
+.left [data-slot="accordion-item"][data-state="open"] [data-slot="accordion-trigger"] {
   color: var(--ink);
 }
 
-.left details[open] {
+.left [data-slot="accordion-item"][data-state="open"] {
   background: #fbfcfe;
   box-shadow: inset 3px 0 0 var(--gold);
 }

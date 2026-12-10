@@ -1,6 +1,7 @@
 "use client";
 
 import type { GenerationJob } from "../lib/admin-api";
+import { Button } from "@/components/ui/button";
 
 const LABELS: Record<string, string> = {
   queued: "Waiting to start…",
@@ -27,9 +28,15 @@ export function GenerationProgress({
           {label} {detail}
         </span>
         {canCancel && (
-          <button className="generation-progress-cancel" disabled={job.cancel_requested} onClick={onCancel} type="button">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={job.cancel_requested}
+            onClick={onCancel}
+            type="button"
+            className="generation-progress-cancel">
             Cancel
-          </button>
+          </Button>
         )}
       </div>
       <div

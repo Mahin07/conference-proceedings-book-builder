@@ -12,6 +12,8 @@ import {
 } from "../lib/admin-api";
 import type { Conference, ResearchPaper } from "../lib/admin-api";
 import styles from "./book-workspace.module.css";
+import { Button } from "@/components/ui/button";
+import { Loading } from "@/components/ui/loading";
 
 type Props = {
   conference: Conference;
@@ -298,7 +300,11 @@ export function BookWorkspace({ conference }: Props) {
           <div className={styles.stageCaption}>
             <span>{stageCaption}</span>
             {openPage.type !== "cover" && (
-              <button onClick={() => setOpenPage({ type: "cover" })} type="button">Close book</button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenPage({ type: "cover" })}
+                type="button">Close book</Button>
             )}
           </div>
         </section>
@@ -334,30 +340,32 @@ export function BookWorkspace({ conference }: Props) {
                   <small>{entry.description}</small>
                 </span>
                 <span className={styles.rowActions}>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
                     aria-label="Edit"
-                    className={styles.iconButton}
                     onClick={(event) => {
                       event.stopPropagation();
                       router.push(`/university/conferences/${encodeURIComponent(conferenceId)}/books/research-paper/front-matter?section=${entry.key}`);
                     }}
                     title="Edit"
                     type="button"
-                  >
+                    className={styles.iconButton}>
                     <Icon kind="edit" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
                     aria-label="Preview page"
-                    className={styles.iconButton}
                     onClick={(event) => {
                       event.stopPropagation();
                       selectFrontMatter(entry.key);
                     }}
                     title="Preview page"
                     type="button"
-                  >
+                    className={styles.iconButton}>
                     <Icon kind="eye" />
-                  </button>
+                  </Button>
                 </span>
               </li>
             ))}
@@ -368,7 +376,7 @@ export function BookWorkspace({ conference }: Props) {
           </div>
           <ul className={styles.outline}>
             {loading ? (
-              <li className={styles.outlineMessage} role="status">Loading papers…</li>
+              <li className={styles.outlineMessage} role="status"><Loading inline label="Loading papers" /></li>
             ) : error ? (
               <li className={`${styles.outlineMessage} ${styles.outlineError}`} role="alert">{error}</li>
             ) : visiblePapers.length ? (
@@ -406,30 +414,32 @@ export function BookWorkspace({ conference }: Props) {
                     </small>
                   </span>
                   <span className={styles.rowActions}>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
                       aria-label="Edit"
-                      className={styles.iconButton}
                       onClick={(event) => {
                         event.stopPropagation();
                         router.push(`/university/conferences/${encodeURIComponent(conferenceId)}/books/research-paper/papers/${encodeURIComponent(paper.id)}/review`);
                       }}
                       title="Edit"
                       type="button"
-                    >
+                      className={styles.iconButton}>
                       <Icon kind="edit" />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
                       aria-label="Preview page"
-                      className={styles.iconButton}
                       onClick={(event) => {
                         event.stopPropagation();
                         selectPaper(paper);
                       }}
                       title="Preview page"
                       type="button"
-                    >
+                      className={styles.iconButton}>
                       <Icon kind="eye" />
-                    </button>
+                    </Button>
                   </span>
                 </li>
               ))
@@ -443,7 +453,7 @@ export function BookWorkspace({ conference }: Props) {
                 ? `${papers.length - visiblePapers.length} more papers in order`
                 : papers.length === 0 ? "No other papers in this volume" : "All papers shown"}
             </span>
-            <Link href={papersUrl}>Open all papers</Link>
+            <Button asChild variant="outline" size="sm"><Link href={papersUrl}>Open all papers</Link></Button>
           </div>
 
           <div className={styles.nextStep}>
@@ -474,24 +484,32 @@ export function BookWorkspace({ conference }: Props) {
           </div>
 
           <div className={styles.actions}>
-            <Link className={`${styles.actionButton} ${styles.primaryButton}`} href={previewUrl}>
-              Generate final book <Icon kind="right" />
-            </Link>
-            <Link className={styles.actionButton} href={previewUrl}>
-              Preview book
-            </Link>
-            <Link className={styles.actionButton} href={`/university/conferences/${encodeURIComponent(conference.id)}/books/research-paper/formatting-template`}>
-              Formatting template
-            </Link>
-            <button className={`${styles.actionButton} ${styles.quietButton}`} onClick={handleEditStructure} type="button">
+            <Button asChild variant="default"><Link href={previewUrl} className={`${styles.actionButton} ${styles.primaryButton}`}>
+                Generate final book <Icon kind="right" />
+              </Link></Button>
+            <Button asChild variant="outline"><Link href={previewUrl} className={styles.actionButton}>
+                Preview book
+              </Link></Button>
+            <Button asChild variant="outline"><Link href={`/university/conferences/${encodeURIComponent(conference.id)}/books/research-paper/formatting-template`} className={styles.actionButton}>
+                Formatting template
+              </Link></Button>
+            <Button
+              variant="outline"
+              onClick={handleEditStructure}
+              type="button"
+              className={`${styles.actionButton} ${styles.quietButton}`}>
               Edit structure
-            </button>
-            <Link className={`${styles.actionButton} ${styles.quietButton}`} href={`/university/conferences/${encodeURIComponent(conference.id)}/books/research-paper/history`}>
-              Version history
-            </Link>
-            <button className={`${styles.actionButton} ${styles.quietButton}`} onClick={exportBookManifest} type="button">
+            </Button>
+            <Button asChild variant="outline"><Link href={`/university/conferences/${encodeURIComponent(conference.id)}/books/research-paper/history`} className={`${styles.actionButton} ${styles.quietButton}`}>
+                Version history
+              </Link></Button>
+            <Button
+              variant="outline"
+              onClick={exportBookManifest}
+              type="button"
+              className={`${styles.actionButton} ${styles.quietButton}`}>
               Backup &amp; export
-            </button>
+            </Button>
           </div>
         </section>
       </div>

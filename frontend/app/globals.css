@@ -4295,10 +4295,9 @@ tbody tr:last-child td {
   color: var(--gray-7);
 }
 
-.cbm-crumbs li + li::before {
+.cbm-crumbs [data-slot="breadcrumb-separator"] {
   margin: 0 10px;
   color: var(--gray-3);
-  content: "/";
 }
 
 .cbm-crumbs a {

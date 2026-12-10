@@ -24,6 +24,8 @@ import {
   type MockOutcome,
   type RegistrationStatus,
 } from "../../../../lib/subscriptions-api";
+import { Button } from "@/components/ui/button";
+import { Loading } from "@/components/ui/loading";
 
 type RazorpayFailure = { error?: { description?: string; reason?: string } };
 type RazorpayInstance = { open: () => void; on: (event: "payment.failed", handler: (failure: RazorpayFailure) => void) => void };
@@ -282,12 +284,12 @@ function PaymentPage() {
             with a plan.
           </p>
           <div className={styles.heroActions}>
-            <Link className={styles.button} href="/#plans">
-              See plans
-            </Link>
-            <Link className={styles.buttonQuiet} href="/university/register">
-              Register
-            </Link>
+            <Button asChild variant="default" size="lg"><Link href="/#plans" className={styles.button}>
+                See plans
+              </Link></Button>
+            <Button asChild variant="outline" size="lg"><Link href="/university/register" className={styles.buttonQuiet}>
+                Register
+              </Link></Button>
           </div>
         </div>
       </main>
@@ -301,12 +303,17 @@ function PaymentPage() {
           {loadError ? (
             <p className={styles.alert} role="alert">
               {loadError}{" "}
-              <button className={`${styles.buttonQuiet} ${styles.buttonSmall}`} onClick={() => void refresh(access)} type="button">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refresh(access)}
+                type="button"
+                className={`${styles.buttonQuiet} ${styles.buttonSmall}`}>
                 Try again
-              </button>
+              </Button>
             </p>
           ) : (
-            <p aria-live="polite">Loading your registration…</p>
+            <p aria-live="polite"><Loading inline label="Loading your registration" /></p>
           )}
         </div>
       </main>
@@ -346,7 +353,7 @@ function PaymentPage() {
             <li>Invite your colleagues from Staff, then open your first conference.</li>
           </ol>
           <div aria-live="polite" role="status" style={{ marginTop: 24 }}>
-            {emailState === "pending" && <p className={styles.info}>Sending the activation email…</p>}
+            {emailState === "pending" && <p className={styles.info}><Loading inline label="Sending the activation email" /></p>}
             {emailState === "sent" && <p className={styles.info}>Activation email sent. Check your spam folder if it has not arrived in a few minutes.</p>}
             {(emailState === "not_configured" || emailState === "failed") && (
               <p className={styles.alert}>
@@ -357,12 +364,18 @@ function PaymentPage() {
             {resendNote && <p className={styles.info}>{resendNote}</p>}
           </div>
           <div className={styles.heroActions}>
-            <Link className={styles.button} href="/university/login">
-              Go to sign in
-            </Link>
-            <button className={styles.buttonQuiet} disabled={emailState === "pending"} onClick={() => void resend()} type="button">
+            <Button asChild variant="default" size="lg"><Link href="/university/login" className={styles.button}>
+                Go to sign in
+              </Link></Button>
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={emailState === "pending"}
+              onClick={() => void resend()}
+              type="button"
+              className={styles.buttonQuiet}>
               Send the activation email again
-            </button>
+            </Button>
           </div>
         </div>
       </main>
@@ -438,22 +451,44 @@ function PaymentPage() {
                 </div>
               </dl>
               <div className={styles.mockActions}>
-                <button className={styles.button} onClick={() => void simulate("success")} type="button">
+                <Button
+                  variant="default"
+                  size="lg"
+                  onClick={() => void simulate("success")}
+                  type="button"
+                  className={styles.button}>
                   Simulate successful payment
-                </button>
-                <button className={styles.buttonQuiet} onClick={() => void simulate("failure")} type="button">
+                </Button>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => void simulate("failure")}
+                  type="button"
+                  className={styles.buttonQuiet}>
                   Simulate failed payment
-                </button>
-                <button className={styles.buttonQuiet} onClick={() => void simulate("cancel")} type="button">
+                </Button>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => void simulate("cancel")}
+                  type="button"
+                  className={styles.buttonQuiet}>
                   Cancel payment
-                </button>
+                </Button>
               </div>
             </section>
           )}
           <Receipt status={status} />
           {status.state !== "payment_issue" && !mockOrder && (
             <div className={styles.formFoot}>
-              <button className={styles.button} disabled={busy} onClick={() => void pay()} type="button">
+              <Button
+                variant="default"
+                size="lg"
+                loading={phase.kind === "opening"}
+                disabled={busy}
+                onClick={() => void pay()}
+                type="button"
+                className={styles.button}>
                 {phase.kind === "opening"
                   ? "Opening the payment window…"
                   : simulated
@@ -463,7 +498,7 @@ function PaymentPage() {
                     : status.payment || phase.kind !== "idle"
                       ? `Pay ${amount} again`
                       : `Pay ${amount} securely`}
-              </button>
+              </Button>
               <span>
                 {simulated
                   ? `${MOCK_LABEL} mode: the payment is simulated on this page. No money is charged.`

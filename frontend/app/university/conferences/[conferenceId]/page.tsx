@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { bookPath } from "../../../../lib/site-nav";
 import { useUniversityConference } from "../../../../lib/use-university-conference";
+import { Loading } from "@/components/ui/loading";
 
 export default function UniversityConferenceDetailPage() {
   const params = useParams<{ conferenceId: string }>();
@@ -13,7 +14,7 @@ export default function UniversityConferenceDetailPage() {
   if (loading) {
     return (
       <div className="university-conference-page conf-page">
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       </div>
     );
   }

@@ -28,7 +28,8 @@ by the application.
   development without a Razorpay account there is a mock payment mode (TEST / MOCK PAYMENT) that
   cannot run in production.
 - Two visual themes: navy & gold for the public site and university workspace, slate & teal for
-  the platform admin console (`frontend/app/theme.css`). Fonts are self-hosted.
+  the platform admin console (`frontend/app/theme.css`). Fonts are self-hosted. All controls are
+  shadcn/ui components in those colours (see [Frontend](#frontend)).
 - Browser sessions in httpOnly cookies with CSRF protection; bearer tokens for API clients.
 - JSON logs with request IDs, readiness checks, error tracking and webhook alerts.
 - PostgreSQL schema managed through Alembic migrations.
@@ -292,12 +293,13 @@ scripts/test-all.sh           # add --e2e for the API + browser end-to-end tests
 removes that project and its volumes. It never touches another project's data, but it needs
 ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`).
 
-### Last recorded result (2026-12-03)
+### Last recorded result (2026-12-10)
 
 ```
 backend:     378 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities (2026-12-02)
-frontend:    80 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
-end-to-end:  API 73/73, browser 76/76 (production Docker stack, scripts/e2e-stack.sh)
+frontend:    84 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
+end-to-end:  API 73/73, browser 76/76 (production Docker stack, scripts/e2e-stack.sh, after the shadcn/ui change)
+             button, tab, navigation and breadcrumb colours: 928/928 unchanged against screenshots taken before
              subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py, 2026-12-02)
              mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true, 2026-12-02)
              email: real SMTP checks against Mailpit (STARTTLS, implicit TLS, untrusted certificate refused)
@@ -433,6 +435,31 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 ## Frontend
 
 The Next.js App Router contains the University workspace and monochrome Platform Admin interface.
+
+### User interface components (shadcn/ui)
+
+Every control is a [shadcn/ui](https://ui.shadcn.com/) component in `frontend/components/ui`
+(added with the shadcn CLI; `frontend/components.json`): buttons, inputs, text boxes, dropdowns,
+checkboxes, radios, sliders, tabs, breadcrumbs, navigation menus, dropdown menus, dialogs, alert
+dialogs, tables, badges, cards, accordions and toggle groups. They run on Tailwind CSS v4
+(`frontend/app/ui.css`) and are themed with the existing "Poster session" palette, so the site keeps
+its colours:
+
+- Tailwind's reset is not loaded and its utilities are `!important`, so pages keep their layout and
+  the components keep their look next to the older stylesheets. Theme variables are prefixed `--ui-*`.
+- Button variants match the old buttons: marigold main action, solid peacock, peacock outline, white
+  "subtle" list actions, text links in peacock, grey or red, and the dark book-preview toolbar. The
+  admin console keeps teal, navy and squarer buttons. Buttons and button-like links are never underlined.
+- Loading states show a spinner and animated dots (`components/ui/loading.tsx`); buttons that are
+  working show a spinner (`<Button loading>`).
+- Every save asks "Are you sure?" first (`SaveButton` and `useConfirm` in `components/ui/confirm.tsx`,
+  also for Ctrl+S on the front matter), and save buttons sit in a bar at the bottom of the form
+  (`FormActions`). Deleting, removing and revoking ask in the same kind of dialog; the browser's own
+  confirm box is no longer used.
+- Staff are invited from an "Invite people" pop-up, as in Google Docs or Canva: email and role at the
+  top, then everyone with access and the pending invitations.
+- Conferences, research papers, posters and staff can be shown as a list or a grid
+  (`components/ui/view-toggle.tsx`); the choice is remembered per browser.
 
 ```powershell
 cd frontend

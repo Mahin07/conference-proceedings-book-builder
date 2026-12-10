@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { durationLabel, formatPrice, getPlans, limitLines, MOCK_LABEL, type PlansResponse } from "../../lib/subscriptions-api";
 import styles from "./site.module.css";
+import { Button } from "@/components/ui/button";
 
 /** Annual plans, loaded from the backend (prices are never hard-coded in the page). */
 export function PlansSection() {
@@ -82,9 +83,16 @@ export function PlansSection() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <Link className={styles.button} href={`/university/register?plan=${encodeURIComponent(plan.code)}`}>
-                Choose {plan.name}
-              </Link>
+              {/* The featured plan's card is marigold, so its button is dark. */}
+              <Button
+                asChild
+                className={plan.is_featured ? "border-peacock-950 bg-peacock-950 text-white hover:border-peacock hover:bg-peacock hover:text-white" : undefined}
+                size="lg"
+              >
+                <Link className={styles.button} href={`/university/register?plan=${encodeURIComponent(plan.code)}`}>
+                  Choose {plan.name}
+                </Link>
+              </Button>
             </div>
           </article>
         ))}

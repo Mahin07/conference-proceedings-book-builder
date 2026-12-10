@@ -3,13 +3,14 @@ import { notFound, useParams } from "next/navigation";
 import { BookPreview } from "../../../../../../../components/book-preview";
 import { PosterBookPreview } from "../../../../../../../components/poster-book-preview";
 import { useUniversityConference } from "../../../../../../../lib/use-university-conference";
+import { Loading } from "@/components/ui/loading";
 
 function PosterPreviewPage({ conferenceId }: { conferenceId: string }) {
   const { conference, loading, error } = useUniversityConference(conferenceId);
   return (
     <div className="university-book-workflow">
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (

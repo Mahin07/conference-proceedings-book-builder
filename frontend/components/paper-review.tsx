@@ -19,6 +19,16 @@ import {
   SESSION_KEY,
 } from "../lib/admin-api";
 import styles from "./paper-review.module.css";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { FormActions, SaveButton, useConfirm } from "@/components/ui/confirm";
+import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type Props = {
   conference: Conference;
@@ -67,6 +77,7 @@ function stageClass(done: boolean, current: boolean): string {
 }
 
 export function PaperReview({ conference, conferenceId, paperId }: Props) {
+  const [confirm, confirmDialog] = useConfirm();
   const router = useRouter();
   const { canEdit } = useUniversityIdentity();
   const [paper, setPaper] = useState<ResearchPaper | null>(null);
@@ -335,10 +346,16 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
   const previousPaper = currentIndex > 0 ? order[currentIndex - 1] : null;
   const nextPaper = currentIndex >= 0 && currentIndex < order.length - 1 ? order[currentIndex + 1] : null;
 
-  const navigateToPaper = (targetPaper: ResearchPaper | null) => {
+  const navigateToPaper = async (targetPaper: ResearchPaper | null) => {
     if (!targetPaper) return;
     if (isDirty) {
-      const confirmLeave = window.confirm("You have unsaved changes to this manuscript. Leave without saving?");
+      const confirmLeave = await confirm({
+        title: "Leave without saving?",
+        description: "You have unsaved changes to this manuscript.",
+        confirmLabel: "Leave without saving",
+        cancelLabel: "Stay on this page",
+        tone: "destructive",
+      });
       if (!confirmLeave) return;
     }
     router.push(
@@ -346,9 +363,15 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
     );
   };
 
-  const handleBackToPapers = () => {
+  const handleBackToPapers = async () => {
     if (isDirty) {
-      const confirmLeave = window.confirm("You have unsaved changes to this manuscript. Leave without saving?");
+      const confirmLeave = await confirm({
+        title: "Leave without saving?",
+        description: "You have unsaved changes to this manuscript.",
+        confirmLabel: "Leave without saving",
+        cancelLabel: "Stay on this page",
+        tone: "destructive",
+      });
       if (!confirmLeave) return;
     }
     router.push(paperUrl);
@@ -435,14 +458,19 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
   };
 
   if (loading) {
-    return <p className={styles.state} role="status">Loading paper review…</p>;
+    return <p className={styles.state} role="status"><Loading inline label="Loading paper review" /></p>;
   }
   if (loadError || !paper) {
     return (
       <section className={styles.state} role="alert">
         <p>{loadError || "Paper not found."}</p>
-        <button className={styles.textButton} onClick={() => void loadPaper()} type="button">Try again</button>
-        <Link className={styles.textButton} href={paperUrl}>Research papers</Link>
+        <Button
+          variant="link"
+          size="sm"
+          onClick={() => void loadPaper()}
+          type="button"
+          className={styles.textButton}>Try again</Button>
+        <Button asChild variant="link" size="sm"><Link href={paperUrl} className={styles.textButton}>Research papers</Link></Button>
       </section>
     );
   }
@@ -459,7 +487,12 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
             <span aria-hidden="true">/</span>
             <Link href={`/university/conferences/${encodeURIComponent(conferenceId)}/books`}>{conference.title}</Link>
             <span aria-hidden="true">/</span>
-            <button className={styles.crumbButton} onClick={handleBackToPapers} type="button">Research papers</button>
+            <Button
+              variant="link-muted"
+              size="sm"
+              onClick={handleBackToPapers}
+              type="button"
+              className={styles.crumbButton}>Research papers</Button>
             <span aria-hidden="true">/</span>
             <b>Paper {String(paperNumber).padStart(2, "0")}</b>
           </nav>
@@ -475,58 +508,54 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
         </div>
         <div className={styles.tools}>
           <div className={styles.pager}>
-            <button
+            <Button
+              variant="ghost"
+              size="icon-xs"
               aria-label="Previous paper"
-              className={styles.iconButton}
               disabled={!previousPaper}
               onClick={() => navigateToPaper(previousPaper)}
               title={previousPaper ? `Go to Paper ${paperNumber - 1}` : "This is the first paper"}
               type="button"
-            >
+              className={cn(styles.iconButton, "text-[#3e5457] hover:bg-transparent hover:text-peacock")}>
               <ArrowIcon direction="left" />
-            </button>
+            </Button>
             <b>{paperNumber} / {paperCount}</b>
-            <button
+            <Button
+              variant="ghost"
+              size="icon-xs"
               aria-label="Next paper"
-              className={styles.iconButton}
               disabled={!nextPaper}
               onClick={() => navigateToPaper(nextPaper)}
               title={nextPaper ? `Go to Paper ${paperNumber + 1}` : "This is the last paper"}
               type="button"
-            >
+              className={cn(styles.iconButton, "text-[#3e5457] hover:bg-transparent hover:text-peacock")}>
               <ArrowIcon direction="right" />
-            </button>
+            </Button>
           </div>
-          {canEdit && (
-            <button className={`${styles.button} ${styles.primary}`} disabled={saving} onClick={() => void save()} type="button">
-              {saving ? "Saving…" : "Save changes"}
-            </button>
-          )}
           {canEdit && (paper.processing_status === "uploaded" || paper.processing_status === "failed" || paper.processing_status === "processing") && (
-            <button className={styles.button} disabled={processing} onClick={() => void processPaper()} type="button">
-              {processing ? "Processing…" : paper.processing_status === "uploaded" ? "Process paper" : "Retry extraction"}
-            </button>
-          )}
-          <button className={styles.button} onClick={handleBackToPapers} type="button">
-            Back to papers
-          </button>
-          {canEdit && (
-            <button
-              className={`${styles.button} ${styles.quiet}`}
-              disabled={finalizing || saving || (isFinalized && !isDirty)}
-              onClick={() => void finalize()}
+            <Button
+              variant="outline"
+              loading={processing}
+              disabled={processing}
+              onClick={() => void processPaper()}
               type="button"
-            >
-              {finalizing ? "Finalizing…" : isFinalized && !isDirty ? "Finalized" : "Mark as finalized"}
-            </button>
+              className={styles.button}>
+              {processing ? "Processing…" : paper.processing_status === "uploaded" ? "Process paper" : "Retry extraction"}
+            </Button>
           )}
+          <Button
+            variant="outline"
+            onClick={handleBackToPapers}
+            type="button"
+            className={styles.button}>
+            Back to papers
+          </Button>
         </div>
       </header>
 
       {isDirty && (
         <div className={styles.unsavedAlert} role="status">
-          <span>You have unsaved changes to this manuscript.</span>
-          <button onClick={() => void save()} type="button">Save now</button>
+          <span>You have unsaved changes to this manuscript. Save them with Save changes at the bottom of the form.</span>
         </div>
       )}
 
@@ -539,18 +568,35 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
             </div>
             <div className={styles.viewerControls}>
               <span>{paper.content_type === "application/pdf" ? "PDF" : "DOCX"}</span>
-              <button aria-label="Zoom out" className={styles.iconButton} onClick={() => setZoom((value) => Math.max(0.7, +(value - 0.1).toFixed(1)))} type="button">−</button>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Zoom out"
+                onClick={() => setZoom((value) => Math.max(0.7, +(value - 0.1).toFixed(1)))}
+                type="button"
+                className={cn(styles.iconButton, "text-[#3e5457] hover:bg-transparent hover:text-peacock")}>−</Button>
               <output>{Math.round(zoom * 100)}%</output>
-              <button aria-label="Zoom in" className={styles.iconButton} onClick={() => setZoom((value) => Math.min(1.6, +(value + 0.1).toFixed(1)))} type="button">+</button>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Zoom in"
+                onClick={() => setZoom((value) => Math.min(1.6, +(value + 0.1).toFixed(1)))}
+                type="button"
+                className={cn(styles.iconButton, "text-[#3e5457] hover:bg-transparent hover:text-peacock")}>+</Button>
             </div>
           </div>
           <div className={styles.sourceScroll}>
             {fileLoading ? (
-              <p role="status">Loading original document…</p>
+              <p role="status"><Loading inline label="Loading original document" /></p>
             ) : fileError ? (
               <div className={styles.sourceMessage} role="alert">
                 <p>{fileError}</p>
-                <button className={styles.textButton} onClick={() => void loadOriginal()} type="button">Try loading again</button>
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => void loadOriginal()}
+                  type="button"
+                  className={styles.textButton}>Try loading again</Button>
               </div>
             ) : fileUrl && paper.content_type === "application/pdf" ? (
               <iframe
@@ -588,31 +634,36 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
           </div>
         </section>
 
+        <Tabs asChild onValueChange={(value) => setTab(value as ReviewTab)} plain value={tab}>
         <section aria-label="Paper metadata review" className={styles.editor}>
-          <div aria-label="Review views" className={styles.tabs} role="tablist">
-            <button aria-selected={tab === "meta"} className={tab === "meta" ? styles.tabOn : ""} onClick={() => setTab("meta")} role="tab" type="button">Extracted metadata</button>
-            <button aria-selected={tab === "final"} className={tab === "final" ? styles.tabOn : ""} onClick={() => setTab("final")} role="tab" type="button">Final page</button>
-            <button aria-selected={tab === "format"} className={tab === "format" ? styles.tabOn : ""} onClick={() => setTab("format")} role="tab" type="button">Page formatting</button>
-          </div>
+          <TabsList aria-label="Review views" className={styles.tabs} variant="plain">
+            <TabsTrigger className={tab === "meta" ? styles.tabOn : ""} plain value="meta">Extracted metadata</TabsTrigger>
+            <TabsTrigger className={tab === "final" ? styles.tabOn : ""} plain value="final">Final page</TabsTrigger>
+            <TabsTrigger className={tab === "format" ? styles.tabOn : ""} plain value="format">Page formatting</TabsTrigger>
+          </TabsList>
 
-          {tab === "meta" ? (
+          <TabsContent asChild value="meta">
             <div className={styles.formScroll}>
               <ReadOnlyFence disabled={!canEdit}>
                 <section className={styles.section}>
-                  <label className={styles.field}>
+                  <Label className={styles.field}>
                     <span className={styles.label}>Paper ID</span>
-                    <input className={styles.idInput} maxLength={36} readOnly value={paper.id} />
-                  </label>
+                    <Input className={styles.idInput} maxLength={36} readOnly value={paper.id} />
+                  </Label>
                 </section>
                 <section className={styles.section}>
                   <div className={styles.sectionHeading}>
                     <h2>Paper title</h2>
-                    {titleWasEdited && <span className={styles.edited}>Edited<button onClick={() => setField("title", extracted?.title ?? displayTitle(paper))} type="button">Restore extracted</button></span>}
+                    {titleWasEdited && <span className={styles.edited}>Edited<Button
+                      variant="link"
+                      size="sm"
+                      onClick={() => setField("title", extracted?.title ?? displayTitle(paper))}
+                      type="button">Restore extracted</Button></span>}
                   </div>
-                  <textarea
+                  <Textarea
                     aria-invalid={Boolean(errors.title)}
                     aria-label="Paper title"
-                    className={`${styles.titleInput}${errors.title ? ` ${styles.invalid}` : ""}`}
+                    className={`${styles.titleInput}${errors.title ? ` ${styles.invalid}` : ""} min-h-24 px-3.5 py-2.5 font-display text-[24px] leading-[1.2] text-peacock`}
                     maxLength={500}
                     onChange={(event) => setField("title", event.target.value)}
                     rows={3}
@@ -639,7 +690,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                       <div className={styles.authorRow} key={`author-${index}`}>
                         <GripIcon />
                         <span className={styles.rowNumber}>{index + 1}</span>
-                        <input
+                        <Input
                           aria-label={`Author ${index + 1} name`}
                           className={styles.input}
                           maxLength={500}
@@ -647,7 +698,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                           placeholder="Author name"
                           value={review.authors[index] ?? ""}
                         />
-                        <input
+                        <Input
                           aria-label={`Author ${index + 1} email`}
                           aria-invalid={Boolean(review.author_emails[index] && !EMAIL_PATTERN.test(review.author_emails[index]))}
                           className={`${styles.input}${review.author_emails[index] && !EMAIL_PATTERN.test(review.author_emails[index]) ? ` ${styles.invalid}` : ""}`}
@@ -656,7 +707,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                           type="email"
                           value={review.author_emails[index] ?? ""}
                         />
-                        <input
+                        <Input
                           aria-label={`Author ${index + 1} affiliation index`}
                           className={styles.input}
                           inputMode="numeric"
@@ -666,33 +717,46 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                           value={review.author_affiliations[index] ?? ""}
                         />
                         <span className={styles.authorMoveButtons}>
-                          <button
+                          <Button
+                            variant="subtle"
+                            size="icon-xs"
                             aria-label={`Move author ${index + 1} up`}
-                            className={styles.iconButton}
                             disabled={index === 0}
                             onClick={() => moveAuthor(index, index - 1)}
                             title="Move up"
                             type="button"
-                          >
+                            className={styles.iconButton}>
                             ↑
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="subtle"
+                            size="icon-xs"
                             aria-label={`Move author ${index + 1} down`}
-                            className={styles.iconButton}
                             disabled={index === authorCount - 1}
                             onClick={() => moveAuthor(index, index + 1)}
                             title="Move down"
                             type="button"
-                          >
+                            className={styles.iconButton}>
                             ↓
-                          </button>
+                          </Button>
                         </span>
-                        <button aria-label={`Remove author ${index + 1}`} className={styles.iconButton} onClick={() => removeAuthor(index)} type="button"><CloseIcon /></button>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Remove author ${index + 1}`}
+                          onClick={() => removeAuthor(index)}
+                          type="button"
+                          className={cn(styles.iconButton, "text-[#3e5457] hover:bg-transparent hover:text-peacock")}><CloseIcon /></Button>
                       </div>
                     ))}
                   </div>
                   {review.author_emails.some((email) => email && !EMAIL_PATTERN.test(email)) && <p className={styles.fieldError}>Email looks incomplete. Add the @ and domain.</p>}
-                  <button className={styles.quietButton} onClick={() => updateAuthor("authors", authorCount, "")} type="button"><PlusIcon />Add author</button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateAuthor("authors", authorCount, "")}
+                    type="button"
+                    className={styles.quietButton}><PlusIcon />Add author</Button>
                 </section>
                 <section className={styles.section}>
                   <div className={styles.sectionHeading}><h2>Affiliations</h2><span className={styles.note}>Numbered to match the authors</span></div>
@@ -700,7 +764,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                     {(review.affiliations.length ? review.affiliations : [""]).map((affiliation, index) => (
                       <div className={styles.affiliationRow} key={`affiliation-${index}`}>
                         <span className={styles.rowNumber}>{index + 1}</span>
-                        <textarea
+                        <Textarea
                           aria-label={`Affiliation ${index + 1}`}
                           className={styles.affiliationInput}
                           maxLength={500}
@@ -709,21 +773,36 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                           rows={2}
                           value={affiliation}
                         />
-                        <button aria-label={`Remove affiliation ${index + 1}`} className={styles.iconButton} onClick={() => setField("affiliations", review.affiliations.filter((_, entry) => entry !== index))} type="button"><CloseIcon /></button>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Remove affiliation ${index + 1}`}
+                          onClick={() => setField("affiliations", review.affiliations.filter((_, entry) => entry !== index))}
+                          type="button"
+                          className={cn(styles.iconButton, "text-[#3e5457] hover:bg-transparent hover:text-peacock")}><CloseIcon /></Button>
                       </div>
                     ))}
                   </div>
-                  <button className={styles.quietButton} onClick={() => setField("affiliations", [...review.affiliations, ""])} type="button"><PlusIcon />Add affiliation</button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setField("affiliations", [...review.affiliations, ""])}
+                    type="button"
+                    className={styles.quietButton}><PlusIcon />Add affiliation</Button>
                 </section>
                 <section className={styles.section}>
                   <div className={styles.sectionHeading}>
                     <h2>Abstract</h2>
                     <span className={styles.note}>
                       {review.abstract.trim() ? review.abstract.trim().split(/\s+/).length : 0} words
-                      {abstractWasEdited && <span className={styles.edited}>Edited<button onClick={() => setField("abstract", extracted?.abstract ?? "")} type="button">Restore extracted</button></span>}
+                      {abstractWasEdited && <span className={styles.edited}>Edited<Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => setField("abstract", extracted?.abstract ?? "")}
+                        type="button">Restore extracted</Button></span>}
                     </span>
                   </div>
-                  <textarea
+                  <Textarea
                     aria-invalid={Boolean(errors.abstract)}
                     aria-label="Abstract"
                     className={styles.abstractInput}
@@ -740,13 +819,19 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                     {review.keywords.map((keyword, index) => (
                       <span className={styles.keyword} key={`${keyword}-${index}`}>
                         {keyword}
-                        <button aria-label={`Remove ${keyword}`} onClick={() => setField("keywords", review.keywords.filter((_, entry) => entry !== index))} type="button"><CloseIcon /></button>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Remove ${keyword}`}
+                          className="size-5 text-[#3e5457] hover:bg-transparent hover:text-peacock"
+                          onClick={() => setField("keywords", review.keywords.filter((_, entry) => entry !== index))}
+                          type="button"><CloseIcon /></Button>
                       </span>
                     ))}
                   </div>
-                  <label className={styles.field}>
+                  <Label className={styles.field}>
                     <span className={styles.label}>Add a keyword, then press Enter</span>
-                    <input
+                    <Input
                       className={styles.input}
                       maxLength={200}
                       onKeyDown={(event) => {
@@ -758,11 +843,12 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                       }}
                       placeholder="e.g. distributed computing"
                     />
-                  </label>
+                  </Label>
                 </section>
               </ReadOnlyFence>
             </div>
-          ) : tab === "final" ? (
+          </TabsContent>
+          <TabsContent asChild value="final">
             <div className={styles.finalWrap}>
               <div className={styles.finalCaption}><span>Final standardized page, as printed</span><span>Page {paperNumber}</span></div>
               <PaperPage
@@ -781,7 +867,8 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                 titleSize={overrideOn ? paperStyle.title : DEFAULT_STYLE.title}
               />
             </div>
-          ) : (
+          </TabsContent>
+          <TabsContent asChild value="format">
             <div className={styles.formScroll}>
               <ReadOnlyFence disabled={!canEdit}>
                 <div className={styles.formattingPanel}>
@@ -789,17 +876,30 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                   <p>Change the look of this one paper only. The global Formatting Template and every other paper stay exactly as they are. Limits keep the page consistent with the book.</p>
                   <div className={styles.formatGrid}>
                     <div>
-                      <label className={styles.overrideToggle}>
+                      <Label className={styles.overrideToggle}>
                         <span>Use an override for this paper</span>
-                        <input checked={overrideOn} onChange={(event) => setOverrideOn(event.target.checked)} type="checkbox" />
-                      </label>
+                        <Checkbox
+                          checked={overrideOn}
+                          onCheckedChange={(value) => setOverrideOn(value === true)} />
+                      </Label>
                       <RangeField label="Title size" min={14} max={20} step={0.5} unit=" pt" value={paperStyle.title} onChange={(value) => setStyle("title", value)} />
                       <RangeField label="Abstract size" min={9} max={12.5} step={0.1} unit=" pt" value={paperStyle.abstract} onChange={(value) => setStyle("abstract", value)} />
                       <RangeField label="Abstract line spacing" min={1.3} max={1.7} step={0.02} value={paperStyle.lineHeight} onChange={(value) => setStyle("lineHeight", value)} />
                       <RangeField label="Side margins" min={14} max={24} step={1} unit=" mm" value={paperStyle.sideMargin} onChange={(value) => setStyle("sideMargin", value)} />
                       <div className={styles.formatActions}>
-                        <button className={styles.button} disabled={!overrideOn} onClick={fitToOnePage} type="button">Fit to one page</button>
-                        <button className={styles.quietButton} disabled={!overrideOn} onClick={restoreStyle} type="button">Reset to template</button>
+                        <Button
+                          variant="outline"
+                          disabled={!overrideOn}
+                          onClick={fitToOnePage}
+                          type="button"
+                          className={styles.button}>Fit to one page</Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!overrideOn}
+                          onClick={restoreStyle}
+                          type="button"
+                          className={styles.quietButton}>Reset to template</Button>
                       </div>
                       <p className={styles.formatMessage}>{overrideOn ? "This paper uses its own formatting." : "This paper follows the Formatting Template."}</p>
                       <p className={styles.formatNote}>Formatting overrides are a local preview; the current backend does not persist them.</p>
@@ -825,11 +925,34 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
                 </div>
               </ReadOnlyFence>
             </div>
+          </TabsContent>
+
+          {canEdit && (
+            <FormActions className="mt-0 bg-white px-10 py-3 max-md:px-5" sticky={false}>
+              <Button
+                variant="outline"
+                loading={finalizing}
+                disabled={finalizing || saving || (isFinalized && !isDirty)}
+                onClick={() => void finalize()}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
+                {finalizing ? "Finalizing…" : isFinalized && !isDirty ? "Finalized" : "Mark as finalized"}
+              </Button>
+              <SaveButton
+                confirmDescription="The reviewed title, authors, abstract and keywords for this paper will be saved and used in the book."
+                disabled={saving}
+                loading={saving}
+                onSave={() => save()}
+              >
+                {saving ? "Saving…" : "Save changes"}
+              </SaveButton>
+            </FormActions>
           )}
 
           {error && <p className={styles.formError} role="alert">{error}</p>}
           {saved && <p className={styles.savedMessage} role="status">Reviewed metadata saved.</p>}
         </section>
+        </Tabs>
       </div>
 
       <div aria-hidden="true" className={styles.measurement} ref={measureRef}>
@@ -850,6 +973,7 @@ export function PaperReview({ conference, conferenceId, paperId }: Props) {
         />
       </div>
       {notice && <div className={styles.toast} role="status">{notice}</div>}
+      {confirmDialog}
     </div>
   );
 }
@@ -872,11 +996,11 @@ function RangeField({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className={styles.range}>
+    <div className={styles.range}>
       <span>{label}</span>
-      <input max={max} min={min} onChange={(event) => onChange(Number(event.target.value))} step={step} type="range" value={value} />
+      <Slider max={max} min={min} onValueChange={([next]) => onChange(next)} step={step} thumbLabel={label} value={[value]} />
       <b>{value}{unit}</b>
-    </label>
+    </div>
   );
 }
 

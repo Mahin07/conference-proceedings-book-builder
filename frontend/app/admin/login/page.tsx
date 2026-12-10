@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { ApiError, apiRequest, MeResponse, ADMIN_SESSION_KEY, revokeSession, signIn } from "../../../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 function LoginForm() {
   const router = useRouter();
@@ -75,9 +80,9 @@ function LoginForm() {
           {notice && <div className="notice" role="status">{notice}</div>}
           {error && <div className="form-error" role="alert">{error}</div>}
           <form className="form-stack" onSubmit={submit}>
-            <label className="field-label" htmlFor="admin-email">
+            <Label className="field-label" htmlFor="admin-email">
               Email address
-              <input
+              <Input
                 autoComplete="username"
                 id="admin-email"
                 name="email"
@@ -86,10 +91,10 @@ function LoginForm() {
                 type="email"
                 value={email}
               />
-            </label>
-            <label className="field-label" htmlFor="admin-password">
+            </Label>
+            <Label className="field-label" htmlFor="admin-password">
               Password
-              <input
+              <Input
                 autoComplete="current-password"
                 id="admin-password"
                 name="password"
@@ -98,10 +103,15 @@ function LoginForm() {
                 type="password"
                 value={password}
               />
-            </label>
-            <button className="button button-primary button-wide" disabled={submitting} type="submit">
+            </Label>
+            <Button
+              variant="default"
+              loading={submitting}
+              disabled={submitting}
+              type="submit"
+              className={cn("button button-primary button-wide", "w-full")}>
               {submitting ? "Verifying…" : "Sign in"}
-            </button>
+            </Button>
           </form>
           <p className="login-footnote">
             Access is restricted to Platform Admins.{" "}
@@ -122,7 +132,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<main className="center-state">Loading sign in…</main>}>
+    <Suspense fallback={<main className="center-state"><Loading inline label="Loading sign in" /></main>}>
       <LoginForm />
     </Suspense>
   );

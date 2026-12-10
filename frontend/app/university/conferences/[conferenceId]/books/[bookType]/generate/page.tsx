@@ -5,6 +5,7 @@ import { notFound, useParams } from "next/navigation";
 import { PosterGenerate } from "../../../../../../../components/poster-generate";
 import { ResearchGenerate } from "../../../../../../../components/research-generate";
 import { useUniversityConference } from "../../../../../../../lib/use-university-conference";
+import { Loading } from "@/components/ui/loading";
 
 export default function PosterGeneratePage() {
   const params = useParams<{ conferenceId: string; bookType: string }>();
@@ -19,7 +20,7 @@ export default function PosterGeneratePage() {
       <h1>Generate book</h1>
       <div className="university-book-workflow-rule" />
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (

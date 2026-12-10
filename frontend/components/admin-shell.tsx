@@ -9,6 +9,10 @@ import {
   ADMIN_SESSION_KEY,
   revokeSession,
 } from "../lib/admin-api";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Loading } from "@/components/ui/loading";
+import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from "@/components/ui/navigation-menu";
 
 const links = [
   { href: "/admin", label: "Overview", icon: "◈" },
@@ -77,7 +81,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     return (
       <main className="center-state admin-theme" aria-live="polite">
         <span className="eyebrow">ConferenceBookManager</span>
-        <p>Verifying administrator access…</p>
+        <Loading label="Verifying administrator access" />
       </main>
     );
   }
@@ -97,22 +101,27 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </span>
         </Link>
         <p className="admin-console-tag">Platform console</p>
-        <nav aria-label="Platform administration">
-          {links.map((link) => (
-            <Link
-              aria-current={pathname === link.href ? "page" : undefined}
-              className={`nav-link${pathname === link.href ? " nav-link-active" : ""}`}
-              href={link.href}
-              key={link.href}
-              onClick={() => setMenuOpen(false)}
-            >
-              <span aria-hidden="true" className="app-nav-icon">
-                {link.icon}
-              </span>
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+        <NavigationMenu aria-label="Platform administration" className="admin-nav" orientation="vertical" viewport={false}>
+          <NavigationMenuList className="flex-col items-stretch gap-1">
+            {links.map((link) => (
+              <NavigationMenuItem key={link.href}>
+                <NavigationMenuLink asChild active={pathname === link.href}>
+                  <Link
+                    aria-current={pathname === link.href ? "page" : undefined}
+                    className={`nav-link${pathname === link.href ? " nav-link-active" : ""}`}
+                    href={link.href}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    <span aria-hidden="true" className="app-nav-icon">
+                      {link.icon}
+                    </span>
+                    {link.label}
+                  </Link>
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+            ))}
+          </NavigationMenuList>
+        </NavigationMenu>
         <div className="sidebar-foot app-account">
           <span className="eyebrow">Access level</span>
           <strong>Platform Admin</strong>
@@ -121,24 +130,30 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
       <div className="main-column app-main">
         <header className="topbar app-topbar">
-          <button
-            aria-expanded={menuOpen}
-            className="menu-toggle"
-            onClick={() => setMenuOpen((open) => !open)}
-            type="button"
-          >
+          <Button aria-expanded={menuOpen} className="menu-toggle" onClick={() => setMenuOpen((open) => !open)} size="sm" type="button" variant="outline">
             {menuOpen ? "Close" : "Menu"}
-          </button>
-          <div className="breadcrumbs">
-            <span>Platform</span>
-            <span aria-hidden="true">/</span>
-            <strong>{currentLabel}</strong>
-          </div>
+          </Button>
+          <Breadcrumb aria-label="Breadcrumb" className="breadcrumbs">
+            <BreadcrumbList className="gap-[11px]">
+              <BreadcrumbItem>Platform</BreadcrumbItem>
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
+              <BreadcrumbItem>
+                <BreadcrumbPage>
+                  <strong>{currentLabel}</strong>
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
           <div className="topbar-user">
             <span title={user.email}>{user.email}</span>
-            <button className="text-button" onClick={() => void signOut()} type="button">
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => void signOut()}
+              type="button"
+              className="text-button">
               Sign out
-            </button>
+            </Button>
           </div>
         </header>
         <main className="page-content">{children}</main>

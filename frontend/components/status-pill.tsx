@@ -1,7 +1,9 @@
+import { Badge } from "@/components/ui/badge";
+
 export default function StatusPill({ active }: { active: boolean }) {
   return (
-    <span className={`status-pill${active ? " status-active" : ""}`}>
+    <Badge className={`status-pill${active ? " status-active" : ""}`} variant="plain">
       {active ? "Active" : "Inactive"}
-    </span>
+    </Badge>
   );
 }

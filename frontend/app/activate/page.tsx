@@ -6,6 +6,9 @@ import { FormEvent, Suspense, useState } from "react";
 import { SiteFooter, SiteHeader } from "../../components/site/site-chrome";
 import styles from "../../components/site/site.module.css";
 import { apiRequest, errorMessage } from "../../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const MIN_LENGTH = 12;
 
@@ -63,24 +66,35 @@ function ActivationForm() {
               )}
               <div className={styles.fields}>
                 <div className={`${styles.field} ${styles.full}`}>
-                  <label htmlFor="act-password">New password</label>
-                  <input aria-describedby="act-password-hint" autoComplete="new-password" id="act-password" onChange={(e) => setPassword(e.target.value)} type={show ? "text" : "password"} value={password} />
+                  <Label htmlFor="act-password">New password</Label>
+                  <Input aria-describedby="act-password-hint" autoComplete="new-password" id="act-password" onChange={(e) => setPassword(e.target.value)} type={show ? "text" : "password"} value={password} />
                   <span className={styles.hint} id="act-password-hint">
                     At least {MIN_LENGTH} characters. A long phrase is easier to remember than a short complicated one.
                   </span>
                 </div>
                 <div className={`${styles.field} ${styles.full}`}>
-                  <label htmlFor="act-confirm">Repeat the password</label>
-                  <input autoComplete="new-password" id="act-confirm" onChange={(e) => setConfirm(e.target.value)} type={show ? "text" : "password"} value={confirm} />
+                  <Label htmlFor="act-confirm">Repeat the password</Label>
+                  <Input autoComplete="new-password" id="act-confirm" onChange={(e) => setConfirm(e.target.value)} type={show ? "text" : "password"} value={confirm} />
                 </div>
               </div>
               <div className={styles.formFoot} style={{ marginTop: 22 }}>
-                <button className={styles.button} disabled={submitting} type="submit">
+                <Button
+                  variant="default"
+                  size="lg"
+                  loading={submitting}
+                  disabled={submitting}
+                  type="submit"
+                  className={styles.button}>
                   {submitting ? "Activating…" : "Activate account"}
-                </button>
-                <button className={`${styles.buttonQuiet} ${styles.buttonSmall}`} onClick={() => setShow((value) => !value)} type="button">
+                </Button>
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => setShow((value) => !value)}
+                  type="button"
+                  className={`${styles.buttonQuiet} ${styles.buttonSmall}`}>
                   {show ? "Hide passwords" : "Show passwords"}
-                </button>
+                </Button>
               </div>
             </form>
           )}

@@ -6,6 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { ApiError, apiRequest, MeResponse, revokeSession, signIn, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
 import { isUniversityRole } from "../../../lib/roles";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 function UniversityLoginForm() {
   const router = useRouter();
@@ -116,9 +120,9 @@ function UniversityLoginForm() {
           {notice && <div className="notice" role="status" aria-live="polite">{notice}</div>}
           {error && <div className="error-panel form-error" role="alert" aria-live="polite">{error}</div>}
           <form className="form-stack" noValidate onSubmit={submit}>
-            <label className="field" htmlFor="lgEmail">
+            <Label className="field" htmlFor="lgEmail">
               <span className="lbl">Email</span>
-              <input
+              <Input
                 aria-describedby={emailError ? "lgEmailMsg" : undefined}
                 aria-invalid={emailError ? "true" : undefined}
                 autoComplete="username"
@@ -139,12 +143,12 @@ function UniversityLoginForm() {
                   {emailError}
                 </div>
               )}
-            </label>
+            </Label>
 
-            <label className="field" htmlFor="lgPw">
+            <Label className="field" htmlFor="lgPw">
               <span className="lbl">Password</span>
               <span className="pwrow">
-                <input
+                <Input
                   aria-describedby={passwordError ? "lgPwMsg" : undefined}
                   aria-invalid={passwordError ? "true" : undefined}
                   autoComplete="current-password"
@@ -159,41 +163,44 @@ function UniversityLoginForm() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                 />
-                <button
+                <Button
+                  variant="link"
+                  size="sm"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   id="lgShow"
                   onClick={() => setShowPassword((visible) => !visible)}
-                  type="button"
-                >
+                  type="button">
                   {showPassword ? "Hide" : "Show"}
-                </button>
+                </Button>
               </span>
               {passwordError && (
                 <div className="msg field-error" id="lgPwMsg" role="alert">
                   {passwordError}
                 </div>
               )}
-            </label>
+            </Label>
 
             <div className="opts">
-              <Link href="/forgot-password">Forgot password?</Link>
+              <Button asChild variant="link" size="sm"><Link href="/forgot-password">Forgot password?</Link></Button>
             </div>
 
-            <button
-              className="btn primary button button-primary"
+            <Button
+              variant="brand"
+              size="lg"
+              loading={submitting}
               disabled={submitting}
               id="lgGo"
               type="submit"
-            >
+              className="btn primary button button-primary">
               {submitting ? "Signing in…" : "Sign in"}
-            </button>
+            </Button>
             <p className="fine">Sign in with an approved university account.</p>
           </form>
           <p className="login-footnote" style={{ marginTop: "24px" }}>
-            New university? <Link href="/university/register">Request access</Link>
+            New university? <Button asChild variant="link" size="sm"><Link href="/university/register">Request access</Link></Button>
           </p>
           <p className="login-footnote">
-            Platform administrator? <Link href="/admin/login">Sign in to platform administration</Link>
+            Platform administrator? <Button asChild variant="link" size="sm"><Link href="/admin/login">Sign in to platform administration</Link></Button>
           </p>
         </div>
       </section>
@@ -203,7 +210,7 @@ function UniversityLoginForm() {
 
 export default function UniversityLoginPage() {
   return (
-    <Suspense fallback={<main className="center-state">Loading sign in…</main>}>
+    <Suspense fallback={<main className="center-state"><Loading inline label="Loading sign in" /></main>}>
       <UniversityLoginForm />
     </Suspense>
   );

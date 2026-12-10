@@ -13,6 +13,7 @@ import "@fontsource-variable/hanken-grotesk/index.css";
 import "./globals.css";
 import "./theme.css";
 import "./poster-session.css";
+import "./ui.css";
 
 export const metadata: Metadata = { title: "ConferenceBookManager", description: "Secure conference book management" };
 

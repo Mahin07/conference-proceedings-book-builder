@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Conference, errorMessage, UNIVERSITY_SESSION_KEY } from "../../../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Loading } from "@/components/ui/loading";
 
 export default function UniversityConferencesPage() {
   const [conferences, setConferences] = useState<Conference[]>([]);
@@ -41,7 +44,7 @@ export default function UniversityConferencesPage() {
       </div>
 
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conferences…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conferences" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conferences.length === 0 ? (
@@ -55,24 +58,24 @@ export default function UniversityConferencesPage() {
       ) : (
         <section className="table-panel" aria-label="University conferences">
           <div className="table-scroll">
-            <table>
-              <thead>
-                <tr><th scope="col">Conference</th><th scope="col">Year</th><th scope="col"><span className="visually-hidden">Details</span></th></tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead scope="col">Conference</TableHead><TableHead scope="col">Year</TableHead><TableHead scope="col"><span className="visually-hidden">Details</span></TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
                 {conferences.map((conference) => (
-                  <tr key={conference.id}>
-                    <td className="primary-cell">{conference.title}</td>
-                    <td>{conference.year}</td>
-                    <td className="row-actions">
-                      <Link className="text-button" href={`/university/conferences/${encodeURIComponent(conference.id)}`}>
-                        View details
-                      </Link>
-                    </td>
-                  </tr>
+                  <TableRow key={conference.id}>
+                    <TableCell className="primary-cell">{conference.title}</TableCell>
+                    <TableCell>{conference.year}</TableCell>
+                    <TableCell className="row-actions">
+                      <Button asChild className="bg-transparent" variant="subtle" size="sm"><Link href={`/university/conferences/${encodeURIComponent(conference.id)}`} className="text-button">
+                          View details
+                        </Link></Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </section>
       )}

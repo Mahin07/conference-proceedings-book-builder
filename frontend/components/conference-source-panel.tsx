@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ADMIN_SESSION_KEY, apiRequest, errorMessage } from "../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 
 type Counts = Record<"create" | "update" | "deactivate" | "reactivate" | "unchanged" | "kept_inactive" | "invalid" | "unmatched", number>;
 type Item = { university: string; external_id: string | null; title?: string; year?: number; reason?: string; changes?: Record<string, [unknown, unknown]> };
@@ -116,9 +118,15 @@ export function ConferenceSourcePanel({ onSynced }: { onSynced: () => void }) {
           <h2 id="source-title">Import from the conference database</h2>
         </div>
         {status?.configured && (
-          <button className="button" disabled={Boolean(busy)} onClick={() => void runPreview()} type="button">
+          <Button
+            variant="outline"
+            loading={busy === "preview"}
+            disabled={Boolean(busy)}
+            onClick={() => void runPreview()}
+            type="button"
+            className="button">
             {busy === "preview" ? "Reading source…" : "Preview sync"}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -163,21 +171,17 @@ export function ConferenceSourcePanel({ onSynced }: { onSynced: () => void }) {
           ))}
           {(["create", "update", "deactivate", "reactivate", "kept_inactive"] as const).map((key) =>
             preview[key].length ? (
-              <details key={key}>
-                <summary>
-                  {LABELS.find(([name]) => name === key)?.[1]} ({preview.counts[key]})
-                </summary>
+              <Disclosure key={key} label={<>{LABELS.find(([name]) => name === key)?.[1]} ({preview.counts[key]})</>}>
                 <ul>
                   {preview[key].map((item, index) => (
                     <li key={index}>{describe(item)}</li>
                   ))}
                 </ul>
-              </details>
+              </Disclosure>
             ) : null,
           )}
           {preview.invalid.length > 0 && (
-            <details>
-              <summary>Invalid rows ({preview.counts.invalid})</summary>
+            <Disclosure label={<>Invalid rows ({preview.counts.invalid})</>}>
               <ul>
                 {preview.invalid.map((item) => (
                   <li key={item.row}>
@@ -185,11 +189,10 @@ export function ConferenceSourcePanel({ onSynced }: { onSynced: () => void }) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           )}
           {Object.keys(preview.unmatched_keys).length > 0 && (
-            <details>
-              <summary>Unmatched university keys ({preview.counts.unmatched})</summary>
+            <Disclosure label={<>Unmatched university keys ({preview.counts.unmatched})</>}>
               <ul>
                 {Object.entries(preview.unmatched_keys).map(([key, count]) => (
                   <li key={key}>
@@ -197,12 +200,18 @@ export function ConferenceSourcePanel({ onSynced }: { onSynced: () => void }) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           )}
           <div className="form-actions">
-            <button className="button button-primary" disabled={!preview.can_sync || Boolean(busy)} onClick={() => void runSync()} type="button">
+            <Button
+              variant="default"
+              loading={busy === "sync"}
+              disabled={!preview.can_sync || Boolean(busy)}
+              onClick={() => void runSync()}
+              type="button"
+              className="button button-primary">
               {busy === "sync" ? "Syncing…" : "Sync now"}
-            </button>
+            </Button>
             {!preview.can_sync && <span className="field-hint">Nothing to apply.</span>}
           </div>
         </div>

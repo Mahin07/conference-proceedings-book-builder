@@ -5,6 +5,13 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { apiRequest, Conference, errorMessage, UNIVERSITY_SESSION_KEY } from "../../lib/admin-api";
 import { roleLabel } from "../../lib/roles";
 import { useUniversityIdentity } from "../../lib/university-identity";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Loading, LoadingDots } from "@/components/ui/loading";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 
 type SortOption = "newest" | "title" | "status";
 
@@ -20,6 +27,7 @@ export default function UniversityDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [view, setView] = useViewMode("conferences", "grid");
   const [year, setYear] = useState("");
   const [sort, setSort] = useState<SortOption>("newest");
 
@@ -105,15 +113,15 @@ export default function UniversityDashboardPage() {
         <dl className="dash-stats">
           <div>
             <dt>Conferences</dt>
-            <dd>{loading ? "…" : conferences.length}</dd>
+            <dd>{loading ? <LoadingDots /> : conferences.length}</dd>
           </div>
           <div>
             <dt>In progress</dt>
-            <dd>{loading ? "…" : activeCount}</dd>
+            <dd>{loading ? <LoadingDots /> : activeCount}</dd>
           </div>
           <div>
             <dt>Latest year</dt>
-            <dd>{loading ? "…" : latestYear ?? "—"}</dd>
+            <dd>{loading ? <LoadingDots /> : latestYear ?? "—"}</dd>
           </div>
           <div>
             <dt>Your role</dt>
@@ -123,9 +131,9 @@ export default function UniversityDashboardPage() {
       </section>
 
       <section className="dash-toolbar" aria-label="Conference filters">
-        <label className="dash-field dash-search" htmlFor="q">
+        <Label className="dash-field dash-search" htmlFor="q">
           <span>Search</span>
-          <input
+          <Input
             autoComplete="off"
             id="q"
             onChange={(event) => setQuery(event.target.value)}
@@ -133,24 +141,25 @@ export default function UniversityDashboardPage() {
             type="search"
             value={query}
           />
-        </label>
-        <label className="dash-field" htmlFor="yr">
+        </Label>
+        <Label className="dash-field" htmlFor="yr">
           <span>Year</span>
-          <select id="yr" onChange={updateYear} value={year}>
+          <NativeSelect id="yr" onChange={updateYear} value={year}>
             <option value="">All years</option>
             {years.map((availableYear) => (
               <option key={availableYear} value={availableYear}>{availableYear}</option>
             ))}
-          </select>
-        </label>
-        <label className="dash-field" htmlFor="sort">
+          </NativeSelect>
+        </Label>
+        <Label className="dash-field" htmlFor="sort">
           <span>Sort by</span>
-          <select id="sort" onChange={(event) => setSort(event.target.value as SortOption)} value={sort}>
+          <NativeSelect id="sort" onChange={(event) => setSort(event.target.value as SortOption)} value={sort}>
             <option value="newest">Newest first</option>
             <option value="title">Title, A to Z</option>
             <option value="status">Book status</option>
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
+        <ViewToggle label="Show conferences as" onChange={setView} value={view} />
         <p className="dash-count" aria-live="polite">
           <strong id="count">
             {loading
@@ -176,13 +185,60 @@ export default function UniversityDashboardPage() {
 
       <section aria-label="Available conferences">
         {loading ? (
-          <div className="loading-panel dash-state" aria-live="polite">Preparing your conference collection…</div>
+          <div className="loading-panel dash-state" aria-live="polite"><Loading inline label="Preparing your conference collection" /></div>
         ) : error ? (
           <div className="error-panel dash-state" role="alert">{error}</div>
         ) : filteredConferences.length === 0 ? (
           <div className="dash-empty" role="status">
             <h2>{conferences.length === 0 ? "No conferences are available yet" : "No conference matches your search"}</h2>
             <p>{conferences.length === 0 ? "When conference records are available to your organization, they will appear here." : "Try another title, venue or year."}</p>
+          </div>
+        ) : view === "list" ? (
+          <div className="table-panel dash-list" id="rows">
+            <div className="table-scroll">
+              <Table>
+                <TableCaption className="visually-hidden">Conferences you can open</TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Conference</TableHead>
+                    <TableHead scope="col">Year</TableHead>
+                    <TableHead scope="col">Organization and venue</TableHead>
+                    <TableHead scope="col">Status</TableHead>
+                    <TableHead scope="col">
+                      <span className="visually-hidden">Open</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredConferences.map((conference) => {
+                    const booksUrl = `/university/conferences/${encodeURIComponent(conference.id)}/books`;
+                    const organization = conference.organization || conference.source_system;
+                    const venueAndDates = [conference.location, conference.dates].filter(Boolean).join(", ");
+                    return (
+                      <TableRow key={conference.id}>
+                        <TableCell className="primary-cell">
+                          <Link className="dash-list-title" href={booksUrl}>
+                            {conference.title}
+                          </Link>
+                        </TableCell>
+                        <TableCell>{conference.year}</TableCell>
+                        <TableCell>{[organization, venueAndDates].filter(Boolean).join(" · ") || "—"}</TableCell>
+                        <TableCell>
+                          <span className={`dash-status${conference.is_active ? "" : " dash-status-archived"}`}>{conference.is_active ? "In progress" : "Archived"}</span>
+                        </TableCell>
+                        <TableCell className="row-actions">
+                          <Button asChild size="sm" variant="outline">
+                            <Link aria-label={`Choose a book for ${conference.title}`} href={booksUrl}>
+                              Choose a book
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </div>
         ) : (
           <div className="dash-grid" id="rows">
@@ -220,9 +276,11 @@ export default function UniversityDashboardPage() {
                       <span>
                         Your access: <b>{roleLabel(user.role)}</b>
                       </span>
-                      <Link className="dash-open" href={booksUrl}>
-                        Choose a book
-                      </Link>
+                      <Button asChild size="sm">
+                        <Link className="dash-open" href={booksUrl}>
+                          Choose a book
+                        </Link>
+                      </Button>
                     </div>
                   </div>
                 </article>

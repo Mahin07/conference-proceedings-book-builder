@@ -400,12 +400,18 @@
   white-space: nowrap;
 }
 
-.cbm-booknav-trail a:last-child {
+.cbm-booknav-trail ol { gap: 8px; flex-wrap: nowrap; min-width: 0; }
+.cbm-booknav-trail li { min-width: 0; }
+.cbm-booknav-trail [data-slot="breadcrumb-separator"] { color: var(--gray-5); }
+
+.cbm-booknav-trail li:last-child a {
   color: var(--ink);
   font: 400 19px/1.2 var(--display);
 }
 
 .cbm-booknav-trail a:hover { color: var(--peacock); text-decoration: underline; }
+
+.cbm-booknav-switch > div > ul { gap: 4px; }
 
 .cbm-booknav-switch {
   display: inline-flex;
@@ -443,6 +449,11 @@
 }
 
 .cbm-booknav-book-poster .cbm-booknav-book-icon { background: var(--sky-blue); }
+
+.uni-frame .cbm-booknav-tabs > div,
+.uni-frame .cbm-booknav-tabs ul { flex: 1; }
+.uni-frame .cbm-booknav-tabs ul { flex-wrap: nowrap; gap: 6px; }
+.uni-frame .cbm-booknav-tab-generate-item { margin-left: auto; }
 
 .uni-frame .cbm-booknav-tabs {
   display: flex;
@@ -972,7 +983,7 @@
 
 /* Long conference titles wrap instead of pushing the page sideways. */
 .cbm-booknav-head > nav { min-width: 0; max-width: 100%; flex-wrap: wrap; }
-.cbm-booknav-trail a:last-child { white-space: normal; overflow-wrap: anywhere; }
+.cbm-booknav-trail li:last-child a { white-space: normal; overflow-wrap: anywhere; }
 .uni-frame .dash-hero::before,
 .uni-frame .dash-hero::after { content: none; }
 
@@ -1340,3 +1351,66 @@
     transition: none;
   }
 }
+
+/* ================================================================== list and grid views (components/ui/view-toggle.tsx) */
+
+/* The conference toolbar gains a column for the list/grid switch. */
+@media (min-width: 981px) {
+  .dash-toolbar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto; }
+}
+
+.dash-toolbar [data-slot="toggle-group"],
+.research-paper-tools [data-slot="toggle-group"],
+.poster-view-toggle { align-self: end; }
+
+.dash-list-title {
+  color: var(--peacock);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dash-list-title:hover { color: var(--peacock-700); }
+
+/* The papers toolbar gains a column for the list/grid switch. */
+@media (min-width: 1181px) {
+  .research-paper-tools { grid-template-columns: minmax(220px, 420px) 200px 1fr auto auto; }
+}
+
+@media (max-width: 1180px) and (min-width: 601px) {
+  .research-paper-tools { grid-template-columns: minmax(180px, 1fr) 180px auto auto; }
+}
+
+/* Papers as cards: number and page thumbnail on top, details and actions below. */
+.research-paper-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: stretch;
+  gap: 16px;
+  border-top: 0;
+}
+
+.research-paper-list.is-grid .research-paper-row {
+  grid-template-columns: 18px minmax(0, 1fr) 64px;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  gap: 12px 14px;
+  margin: 0;
+  padding: 20px;
+}
+
+.research-paper-list.is-grid .research-paper-grip { grid-column: 1; grid-row: 1; align-self: center; }
+.research-paper-list.is-grid .research-paper-number { grid-column: 2; grid-row: 1; align-self: center; font-size: 40px; line-height: 1; }
+.research-paper-list.is-grid .research-paper-thumb { grid-column: 3; grid-row: 1; width: 64px; }
+.research-paper-list.is-grid .research-paper-record-main { grid-column: 1 / -1; grid-row: 2; }
+.research-paper-list.is-grid .research-paper-record-main h2 { font-size: 19px; }
+.research-paper-list.is-grid .research-paper-meta {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  grid-template-columns: repeat(4, minmax(0, auto));
+  justify-content: space-between;
+  max-width: none;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.research-paper-list.is-grid .research-paper-extraction-note,
+.research-paper-list.is-grid .research-paper-editor { grid-column: 1 / -1; }

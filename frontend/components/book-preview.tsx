@@ -30,6 +30,11 @@ import styles from "./book-preview.module.css";
 
 import { parseCommittee, paperTitle, makePages, expandPdfPages, pagePreviewText } from "../lib/book-preview-pages";
 import type { Page } from "../lib/book-preview-pages";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 const HTMLFlipBook = dynamic(() => import("react-pageflip"), { ssr: false });
 
 type FlipBookHandle = {
@@ -225,7 +230,7 @@ function PdfPageCanvas({
             role="img"
             aria-label={`Original PDF page ${page.pdfPage} of ${page.pdfPageCount}${page.paper?.original_filename ? ` from ${page.paper.original_filename}` : ""}`}
           />
-          {loading && <span className={styles.pdfLoading}>Loading original paper…</span>}
+          {loading && <span className={styles.pdfLoading}><Loading inline label="Loading original paper" /></span>}
         </>
       )}
       <small>
@@ -979,7 +984,7 @@ export function BookPreview({
     );
   }
   if (!data) {
-    return chrome(<p className={styles.state}>Loading book preview…</p>);
+    return chrome(<p className={styles.state}><Loading inline label="Loading book preview" /></p>);
   }
   if (!pdfReady) {
     return chrome(
@@ -1040,9 +1045,9 @@ export function BookPreview({
           Proceedings of {data.conference.title}
         </div>
         <div className={styles.find}>
-          <label>
+          <Label>
             Search papers
-            <input
+            <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Title or author"
@@ -1070,10 +1075,10 @@ export function BookPreview({
                 <p>No papers match that search.</p>
               </div>
             )}
-          </label>
-          <label>
+          </Label>
+          <Label>
             Go to page
-            <input
+            <Input
               value={pageQuery}
               onChange={(event) => setPageQuery(event.target.value)}
               onKeyDown={(event) => {
@@ -1089,7 +1094,7 @@ export function BookPreview({
               }}
               placeholder="12 or vi"
             />
-          </label>
+          </Label>
         </div>
       </header>
       <main
@@ -1097,15 +1102,19 @@ export function BookPreview({
         className={styles.stage}
         aria-label="A4 book preview"
       >
-        <button
-          className={`${styles.stageNav} ${styles.stagePrevious}`}
+        <Button
+          variant="stage"
+          size="icon-lg"
           aria-label="Previous page"
           disabled={index === 0}
           onClick={previous}
           type="button"
-        >
+          className={cn(
+            `${styles.stageNav} ${styles.stagePrevious}`,
+            "rounded-full border-[#3a5478] bg-[rgb(6_47_51/60%)] text-white hover:bg-[rgb(6_47_51/85%)]"
+          )}>
           <Icon d="M10 3L5 8l5 5" />
-        </button>
+        </Button>
         <div
           className={`${styles.flipBookFrame} ${
             flipBookWidth === 920 ? "" : styles.singleBook
@@ -1197,28 +1206,40 @@ export function BookPreview({
             </div>
           )}
         </div>
-        <button
-          className={`${styles.stageNav} ${styles.stageNext}`}
+        <Button
+          variant="stage"
+          size="icon-lg"
           aria-label="Next page"
           disabled={nextIndex >= pages.length}
           onClick={next}
           type="button"
-        >
+          className={cn(
+            `${styles.stageNav} ${styles.stageNext}`,
+            "rounded-full border-[#3a5478] bg-[rgb(6_47_51/60%)] text-white hover:bg-[rgb(6_47_51/85%)]"
+          )}>
           <Icon d="M6 3l5 5-5 5" />
-        </button>
+        </Button>
       </main>
       <footer className={styles.bar}>
         <div>
-          <button disabled={index === 0} onClick={previous} type="button">
+          <Button
+            variant="stage"
+            size="xs"
+            disabled={index === 0}
+            onClick={previous}
+            type="button"
+            className="min-h-8 px-3 text-[12px]">
             Previous
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="stage"
+            size="xs"
             disabled={nextIndex >= pages.length}
             onClick={next}
             type="button"
-          >
+            className="min-h-8 px-3 text-[12px]">
             Next
-          </button>
+          </Button>
         </div>
         <div className={styles.barMid}>
           <span>
@@ -1233,30 +1254,34 @@ export function BookPreview({
           <small>{index === 0 ? "No page number" : currentPageText}</small>
         </div>
         <div className={styles.barRight}>
-          <button
-            className={styles.ibtn}
+          <Button
+            variant="stage"
+            size="icon-xs"
             aria-label="Zoom out"
             onClick={() => {
               zoomOverride.current = true;
               setZoom((value) => Math.max(20, value - 10));
             }}
             type="button"
-          >
+            className={cn(styles.ibtn, "text-[#e6e6e2]")}>
             <Icon d="M3 8h10" />
-          </button>
+          </Button>
           <output>{Math.round(zoom)}%</output>
-          <button
-            className={styles.ibtn}
+          <Button
+            variant="stage"
+            size="icon-xs"
             aria-label="Zoom in"
             onClick={() => {
               zoomOverride.current = true;
               setZoom((value) => Math.min(180, value + 15));
             }}
             type="button"
-          >
+            className={cn(styles.ibtn, "text-[#e6e6e2]")}>
             <Icon d="M8 3v10M3 8h10" />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="stage"
+            size="xs"
             onClick={() => {
               zoomOverride.current = false;
               const element = stage.current;
@@ -1270,26 +1295,30 @@ export function BookPreview({
               setZoom(Math.max(20, Math.min(100, widthFit, heightFit)));
             }}
             type="button"
-          >
+            className="min-h-8 px-3 text-[12px]">
             Fit
-          </button>
+          </Button>
           <span className={styles.sep} aria-hidden="true" />
-          <button
-            className={!spread ? styles.on : ""}
+          <Button
+            variant={(!spread ? "stage-on" : "stage")}
+            size="xs"
             onClick={() => changeLayout(false)}
             type="button"
-          >
+            className={cn(!spread ? styles.on : "", "min-h-8 px-3 text-[12px]")}>
             Single
-          </button>
-          <button
-            className={spread ? styles.on : ""}
+          </Button>
+          <Button
+            variant={(spread ? "stage-on" : "stage")}
+            size="xs"
             onClick={() => changeLayout(true)}
             type="button"
-          >
+            className={cn(spread ? styles.on : "", "min-h-8 px-3 text-[12px]")}>
             Spread
-          </button>
+          </Button>
           <span className={styles.sep} aria-hidden="true" />
-          <button
+          <Button
+            variant="stage"
+            size="xs"
             onClick={() => {
               if (!document.fullscreenElement) {
                 void box.current?.requestFullscreen().catch(() => {
@@ -1302,9 +1331,9 @@ export function BookPreview({
               }
             }}
             type="button"
-          >
+            className="min-h-8 px-3 text-[12px]">
             {full ? "Exit fullscreen" : "Fullscreen"}
-          </button>
+          </Button>
         </div>
       </footer>
       {(error ||

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { AuthAside } from "../../components/auth-aside";
 import { ApiError, apiRequest } from "../../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -56,9 +59,9 @@ export default function ForgotPasswordPage() {
               {error && <div className="error-panel form-error" role="alert" aria-live="polite">{error}</div>}
               <p className="fine">Enter the email address you sign in with. We will send you a link to choose a new password.</p>
               <form className="form-stack" noValidate onSubmit={submit}>
-                <label className="field" htmlFor="fpEmail">
+                <Label className="field" htmlFor="fpEmail">
                   <span className="lbl">Email</span>
-                  <input
+                  <Input
                     autoComplete="username"
                     className="inp"
                     id="fpEmail"
@@ -69,10 +72,16 @@ export default function ForgotPasswordPage() {
                     type="email"
                     value={email}
                   />
-                </label>
-                <button className="btn primary button button-primary" disabled={submitting} type="submit">
+                </Label>
+                <Button
+                  variant="brand"
+                  size="lg"
+                  loading={submitting}
+                  disabled={submitting}
+                  type="submit"
+                  className="btn primary button button-primary">
                   {submitting ? "Sending…" : "Send reset link"}
-                </button>
+                </Button>
               </form>
             </>
           )}

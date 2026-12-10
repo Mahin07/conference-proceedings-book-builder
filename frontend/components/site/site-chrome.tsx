@@ -1,5 +1,8 @@
 import Link from "next/link";
 import styles from "./site.module.css";
+import { Button } from "@/components/ui/button";
+import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from "@/components/ui/navigation-menu";
+import { cn } from "@/lib/utils";
 
 export function Wordmark() {
   return (
@@ -21,17 +24,25 @@ export function SiteHeader({ sections = false }: { sections?: boolean }) {
       <div className={`${styles.wrap} ${styles.headerInner}`}>
         <Wordmark />
         {sections && (
-          <nav aria-label="Sections" className={styles.nav}>
-            <a href="#how-it-works">How it works</a>
-            <a href="#plans">Plans</a>
-            <a href="#faq">Questions</a>
-          </nav>
+          <NavigationMenu aria-label="Sections" className={styles.nav} viewport={false}>
+            <NavigationMenuList className="gap-[26px]">
+              {[
+                ["#how-it-works", "How it works"],
+                ["#plans", "Plans"],
+                ["#faq", "Questions"],
+              ].map(([href, label]) => (
+                <NavigationMenuItem key={href}>
+                  <NavigationMenuLink href={href}>{label}</NavigationMenuLink>
+                </NavigationMenuItem>
+              ))}
+            </NavigationMenuList>
+          </NavigationMenu>
         )}
         <div className={styles.headerActions}>
           <Link href="/university/login">Sign in</Link>
-          <Link className={`${styles.button} ${styles.buttonSmall}`} href={sections ? "#plans" : "/#plans"}>
-            Choose a plan
-          </Link>
+          <Button asChild variant="default"><Link href={sections ? "#plans" : "/#plans"} className={cn(`${styles.button} ${styles.buttonSmall}`, "text-[15px]")}>
+              Choose a plan
+            </Link></Button>
         </div>
       </div>
     </header>

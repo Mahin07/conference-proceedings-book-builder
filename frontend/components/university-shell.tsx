@@ -8,6 +8,19 @@ import { canManageStaff, isUniversityRole, roleLabel } from "../lib/roles";
 import { forgetUniversityConferences } from "../lib/use-university-conference";
 import { UniversityIdentityProvider } from "../lib/university-identity";
 import { Breadcrumbs } from "./breadcrumbs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Loading } from "@/components/ui/loading";
+import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from "@/components/ui/navigation-menu";
+import { cn } from "@/lib/utils";
 
 const links = [
   {
@@ -99,12 +112,16 @@ export default function UniversityShell({ children }: { children: React.ReactNod
         {error ? (
           <>
             <p role="alert">{error}</p>
-            <button className="button" onClick={() => setAttempt((value) => value + 1)} type="button">
+            <Button
+              variant="outline"
+              onClick={() => setAttempt((value) => value + 1)}
+              type="button"
+              className="button">
               Try again
-            </button>
+            </Button>
           </>
         ) : (
-          <p>Verifying university access…</p>
+          <Loading label="Verifying university access" />
         )}
       </main>
     );
@@ -136,18 +153,19 @@ export default function UniversityShell({ children }: { children: React.ReactNod
             </span>
             <span className="uni-brand-name">ConferenceBookManager</span>
           </Link>
-          <nav aria-label="University workspace" className="uni-nav">
-            {navLinks.map((link) => (
-              <Link
-                aria-current={link.match(pathname) ? "page" : undefined}
-                className="uni-nav-link"
-                href={link.href}
-                key={link.href}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
+          <NavigationMenu aria-label="University workspace" className="uni-nav" viewport={false}>
+            <NavigationMenuList className="gap-1">
+              {navLinks.map((link) => (
+                <NavigationMenuItem key={link.href}>
+                  <NavigationMenuLink asChild active={link.match(pathname)}>
+                    <Link aria-current={link.match(pathname) ? "page" : undefined} className="uni-nav-link" href={link.href}>
+                      {link.label}
+                    </Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+              ))}
+            </NavigationMenuList>
+          </NavigationMenu>
           <div className="uni-account">
             <span className="uni-org" title={organization}>
               <span aria-hidden="true" className="uni-org-badge">
@@ -158,26 +176,36 @@ export default function UniversityShell({ children }: { children: React.ReactNod
                 <small>{user.organization_code || user.email}</small>
               </span>
             </span>
-            <span className="university-role-badge">{roleLabel(user.role)}</span>
-            <details className="uni-menu">
-              <summary aria-label="Account options">
-                <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="18">
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
-                </svg>
-              </summary>
-              <div className="uni-menu-panel">
-                <p>
-                  Signed in as <strong>{user.email}</strong>
-                </p>
-                <button className="uni-menu-action" onClick={() => void signOut(true)} type="button">
+            <Badge className="university-role-badge">{roleLabel(user.role)}</Badge>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button aria-label="Account options" className="border-white/35 bg-transparent text-white hover:bg-white/12 hover:text-white data-[state=open]:bg-white/12" size="icon" variant="outline">
+                  <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" width="18">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+                  </svg>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[min(280px,calc(100vw-32px))] rounded-2xl p-2" sideOffset={10}>
+                <DropdownMenuLabel className="px-2 py-2 text-[14px] font-normal text-muted-foreground [overflow-wrap:anywhere]">
+                  Signed in as <strong className="font-semibold text-peacock">{user.email}</strong>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="cursor-pointer rounded-xl px-2 py-2.5 text-[14px] font-semibold text-peacock" onSelect={() => void signOut(true)}>
                   Sign out on all devices
-                </button>
-              </div>
-            </details>
-            <button className="uni-signout" onClick={() => void signOut()} type="button">
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="outline"
+              onClick={() => void signOut()}
+              type="button"
+              className={cn(
+                "uni-signout",
+                "border-white/60 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white"
+              )}>
               Sign out
-            </button>
+            </Button>
           </div>
         </div>
       </header>

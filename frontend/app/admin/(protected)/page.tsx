@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Conference, errorMessage, listRegistrationRequests, University } from "../../../lib/admin-api";
 import StatusPill from "../../../components/status-pill";
+import { Loading } from "@/components/ui/loading";
 
 export default function DashboardPage() {
   const [universities, setUniversities] = useState<University[]>([]);
@@ -42,7 +43,7 @@ export default function DashboardPage() {
       </div>
 
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading platform summary…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading platform summary" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : (
@@ -63,7 +64,7 @@ export default function DashboardPage() {
               <strong>{typeof pendingRequests === "number" ? pendingRequests : "–"}</strong>
               <span className="summary-note">
                 {pendingRequests === undefined ? (
-                  "Counting pending requests…"
+                  <Loading inline label="Counting pending requests" />
                 ) : pendingRequests === null ? (
                   "Could not load pending requests"
                 ) : (

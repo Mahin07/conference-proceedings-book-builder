@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import { useUniversityConference } from "../lib/use-university-conference";
 import { BOOKS, bookPath, booksPath, conferencePath, pageLabel, parseUniversityPath } from "../lib/site-nav";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 type Crumb = { label: string; href?: string };
 
@@ -42,14 +44,23 @@ function Trail({ pathname, title: conferenceTitle }: { pathname: string; title: 
   }
   if (crumbs.length < 2) return null;
   return (
-    <nav aria-label="Breadcrumb" className="cbm-crumbs">
-      <ol>
+    <Breadcrumb aria-label="Breadcrumb" className="cbm-crumbs">
+      <BreadcrumbList>
         {crumbs.map((crumb, index) => (
-          <li key={`${crumb.label}-${index}`}>
-            {crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : <span aria-current="page">{crumb.label}</span>}
-          </li>
+          <Fragment key={`${crumb.label}-${index}`}>
+            {index > 0 && <BreadcrumbSeparator>/</BreadcrumbSeparator>}
+            <BreadcrumbItem>
+              {crumb.href ? (
+                <BreadcrumbLink asChild>
+                  <Link href={crumb.href}>{crumb.label}</Link>
+                </BreadcrumbLink>
+              ) : (
+                <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+              )}
+            </BreadcrumbItem>
+          </Fragment>
         ))}
-      </ol>
-    </nav>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }

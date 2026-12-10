@@ -3,6 +3,13 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, apiRequest, errorMessage, fieldErrors, University } from "../../../../lib/admin-api";
 import StatusPill from "../../../../components/status-pill";
+import { Button } from "@/components/ui/button";
+import { SaveButton } from "@/components/ui/confirm";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type UniversityFields = {
   name: string;
@@ -179,9 +186,13 @@ export default function UniversitiesPage() {
           <h1>Universities</h1>
           <p className="page-lede">Manage institution profiles and access status.</p>
         </div>
-        <button className="button button-primary" onClick={openCreateForm} type="button">
+        <Button
+          variant="default"
+          onClick={openCreateForm}
+          type="button"
+          className="button button-primary">
           Add university
-        </button>
+        </Button>
       </div>
 
       {error && <div className="error-panel" role="alert">{error}</div>}
@@ -192,15 +203,20 @@ export default function UniversitiesPage() {
               <p className="eyebrow">{editingId ? "Update record" : "New record"}</p>
               <h2 id="university-form-title">{editingId ? "Edit university" : "Add a university"}</h2>
             </div>
-            <button className="text-button" onClick={() => setFormOpen(false)} type="button">
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => setFormOpen(false)}
+              type="button"
+              className="text-button">
               Cancel
-            </button>
+            </Button>
           </div>
           {formError && <div className="form-error" role="alert">{formError}</div>}
           <form className="record-form" onSubmit={submit}>
-            <label className="field-label" htmlFor="university-name">
+            <Label className="field-label" htmlFor="university-name">
               Name
-              <input
+              <Input
                 aria-describedby={errors.name ? "university-name-error" : undefined}
                 aria-invalid={Boolean(errors.name)}
                 id="university-name"
@@ -211,10 +227,10 @@ export default function UniversitiesPage() {
                 value={fields.name}
               />
               {errors.name && <span className="field-error" id="university-name-error">{errors.name}</span>}
-            </label>
-            <label className="field-label" htmlFor="university-slug">
+            </Label>
+            <Label className="field-label" htmlFor="university-slug">
               Slug
-              <input
+              <Input
                 aria-describedby={errors.slug ? "university-slug-error" : "university-slug-help"}
                 aria-invalid={Boolean(errors.slug)}
                 id="university-slug"
@@ -226,12 +242,12 @@ export default function UniversitiesPage() {
               />
               <span className="field-hint" id="university-slug-help">Lowercase letters, numbers and hyphens.</span>
               {errors.slug && <span className="field-error" id="university-slug-error">{errors.slug}</span>}
-            </label>
+            </Label>
             {!editingId && (
               <>
-                <label className="field-label" htmlFor="university-owner-email">
+                <Label className="field-label" htmlFor="university-owner-email">
                   First owner's email (optional)
-                  <input
+                  <Input
                     aria-describedby={errors.owner_email ? "university-owner-email-error" : undefined}
                     aria-invalid={Boolean(errors.owner_email)}
                     autoComplete="email"
@@ -244,10 +260,10 @@ export default function UniversitiesPage() {
                   {errors.owner_email && (
                     <span className="field-error" id="university-owner-email-error">{errors.owner_email}</span>
                   )}
-                </label>
-                <label className="field-label" htmlFor="university-owner-password">
+                </Label>
+                <Label className="field-label" htmlFor="university-owner-password">
                   Temporary password (optional)
-                  <input
+                  <Input
                     aria-describedby={errors.owner_password ? "university-owner-password-error" : "university-owner-password-help"}
                     aria-invalid={Boolean(errors.owner_password)}
                     autoComplete="new-password"
@@ -264,22 +280,30 @@ export default function UniversitiesPage() {
                   {errors.owner_password && (
                     <span className="field-error" id="university-owner-password-error">{errors.owner_password}</span>
                   )}
-                </label>
+                </Label>
               </>
             )}
-            <label className="check-label">
-              <input
+            <Label className="check-label">
+              <Checkbox
                 checked={fields.is_active}
-                onChange={(event) => setFields({ ...fields, is_active: event.target.checked })}
-                type="checkbox"
-              />
+                onCheckedChange={(value) => setFields({ ...fields, is_active: value === true })} />
               Active university
-            </label>
+            </Label>
             <div className="form-actions">
-              <button className="button button-primary" disabled={saving} type="submit">
+              <SaveButton
+                className="button button-primary"
+                confirmDescription={editingId ? "The changes to this university will be saved." : "A new university will be created with these details."}
+                confirmLabel={editingId ? "Yes, save" : "Yes, create"}
+                disabled={saving}
+                loading={saving}
+              >
                 {saving ? "Saving…" : editingId ? "Save changes" : "Create university"}
-              </button>
-              <button className="button" onClick={() => setFormOpen(false)} type="button">Cancel</button>
+              </SaveButton>
+              <Button
+                variant="outline"
+                onClick={() => setFormOpen(false)}
+                type="button"
+                className="button">Cancel</Button>
             </div>
           </form>
         </section>
@@ -292,7 +316,12 @@ export default function UniversitiesPage() {
               <p className="eyebrow">University details</p>
               <h2 id="university-detail-title">{selected.name}</h2>
             </div>
-            <button className="text-button" onClick={() => setSelected(null)} type="button">Close</button>
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => setSelected(null)}
+              type="button"
+              className="text-button">Close</Button>
           </div>
           <dl className="detail-grid">
             <div><dt>Slug</dt><dd>{selected.slug}</dd></div>
@@ -300,51 +329,71 @@ export default function UniversitiesPage() {
             <div><dt>Record ID</dt><dd className="mono">{selected.id}</dd></div>
             <div><dt>Created</dt><dd>{new Date(selected.created_at).toLocaleString()}</dd></div>
           </dl>
-          <button className="button" onClick={() => openEditForm(selected)} type="button">Edit university</button>
+          <Button
+            variant="outline"
+            onClick={() => openEditForm(selected)}
+            type="button"
+            className="button">Edit university</Button>
         </section>
       )}
 
-      {detailLoading && <div className="loading-panel" aria-live="polite">Loading university details…</div>}
+      {detailLoading && <div className="loading-panel" aria-live="polite"><Loading inline label="Loading university details" /></div>}
 
       <section className="table-panel" aria-label="University records">
         {loading ? (
-          <div className="loading-panel" aria-live="polite">Loading universities…</div>
+          <div className="loading-panel" aria-live="polite"><Loading inline label="Loading universities" /></div>
         ) : universities.length === 0 ? (
           <div className="empty-state">
             <p className="eyebrow">No records</p>
             <h2>There are no universities yet.</h2>
             <p>Create the first university to start organizing platform records.</p>
-            <button className="button button-primary" onClick={openCreateForm} type="button">Add university</button>
+            <Button
+              variant="default"
+              onClick={openCreateForm}
+              type="button"
+              className="button button-primary">Add university</Button>
           </div>
         ) : (
           <div className="table-scroll">
-            <table>
-              <thead>
-                <tr><th scope="col">University</th><th scope="col">Slug</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead scope="col">University</TableHead><TableHead scope="col">Slug</TableHead><TableHead scope="col">Status</TableHead><TableHead scope="col">Created</TableHead><TableHead scope="col"><span className="visually-hidden">Actions</span></TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
                 {universities.map((university) => (
-                  <tr key={university.id}>
-                    <td className="primary-cell">{university.name}</td>
-                    <td className="mono">{university.slug}</td>
-                    <td><StatusPill active={university.is_active} /></td>
-                    <td>{new Date(university.created_at).toLocaleDateString()}</td>
-                    <td className="row-actions">
-                      <button className="text-button" onClick={() => void showDetails(university.id)} type="button">View</button>
-                      <button className="text-button" onClick={() => openEditForm(university)} type="button">Edit</button>
-                      <button
-                        className="text-button"
+                  <TableRow key={university.id}>
+                    <TableCell className="primary-cell">{university.name}</TableCell>
+                    <TableCell className="mono">{university.slug}</TableCell>
+                    <TableCell><StatusPill active={university.is_active} /></TableCell>
+                    <TableCell>{new Date(university.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell className="row-actions">
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => void showDetails(university.id)}
+                        type="button"
+                        className="text-button">View</Button>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => openEditForm(university)}
+                        type="button"
+                        className="text-button">Edit</Button>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        loading={busyId === university.id}
                         disabled={busyId === university.id}
                         onClick={() => void toggleStatus(university)}
                         type="button"
-                      >
+                        className="text-button">
                         {busyId === university.id ? "Updating…" : university.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                    </td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>

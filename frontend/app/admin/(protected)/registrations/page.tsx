@@ -10,6 +10,11 @@ import {
   rejectRegistrationRequest,
   ADMIN_SESSION_KEY,
 } from "../../../../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loading } from "@/components/ui/loading";
 
 const filters: { value: RegistrationStatus; label: string }[] = [
   { value: "pending", label: "Pending" },
@@ -91,25 +96,22 @@ export default function RegistrationsPage() {
           <p className="page-lede">Review universities asking for access. Nothing is created until you approve.</p>
         </div>
       </div>
-      <div className="form-actions" role="tablist" aria-label="Request status">
+      <Tabs onValueChange={(value) => setFilter(value as RegistrationStatus)} plain value={filter}>
+      <TabsList aria-label="Request status" className="form-actions" variant="plain">
         {filters.map((entry) => (
-          <button
-            aria-selected={filter === entry.value}
-            className={`button${filter === entry.value ? " button-primary" : ""}`}
-            key={entry.value}
-            onClick={() => setFilter(entry.value)}
-            role="tab"
-            type="button"
-          >
-            {entry.label}
-          </button>
+          <TabsTrigger asChild key={entry.value} plain value={entry.value}>
+            <Button className={`button${filter === entry.value ? " button-primary" : ""}`} size="sm" type="button" variant={filter === entry.value ? "default" : "outline"}>
+              {entry.label}
+            </Button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
       {error && <div className="error-panel" role="alert">{error}</div>}
       {notice && <div className="notice" role="status">{notice}</div>}
+      <TabsContent asChild value={filter}>
       <section className="table-panel" aria-label="Registration requests">
         {loading ? (
-          <div className="loading-panel" aria-live="polite">Loading requests…</div>
+          <div className="loading-panel" aria-live="polite"><Loading inline label="Loading requests" /></div>
         ) : items.length === 0 ? (
           <div className="empty-state">
             <p className="eyebrow">No requests</p>
@@ -117,72 +119,97 @@ export default function RegistrationsPage() {
           </div>
         ) : (
           <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">University</th>
-                  <th scope="col">Contact</th>
-                  <th scope="col">Requested</th>
-                  <th scope="col">Decision</th>
-                  <th scope="col"><span className="visually-hidden">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">University</TableHead>
+                  <TableHead scope="col">Contact</TableHead>
+                  <TableHead scope="col">Requested</TableHead>
+                  <TableHead scope="col">Decision</TableHead>
+                  <TableHead scope="col"><span className="visually-hidden">Actions</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>
+                  <TableRow key={item.id}>
+                    <TableCell>
                       <strong>{item.university_name}</strong>
                       <div className="mono">{item.requested_slug}</div>
-                    </td>
-                    <td>
+                    </TableCell>
+                    <TableCell>
                       {item.contact_name}
                       <div>{item.contact_email}</div>
-                    </td>
-                    <td>{new Date(item.created_at).toLocaleDateString()}</td>
-                    <td>
+                    </TableCell>
+                    <TableCell>{new Date(item.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell>
                       {item.status === "pending" ? "Pending" : item.status === "approved" ? "Approved" : `Rejected: ${item.decision_reason ?? ""}`}
-                    </td>
-                    <td className="row-actions">
+                    </TableCell>
+                    <TableCell className="row-actions">
                       {item.status === "pending" && rejectingId !== item.id && (
                         <>
-                          <input
+                          <Input
                             aria-label={`Slug override for ${item.university_name}`}
                             onChange={(event) => setSlugOverrides((old) => ({ ...old, [item.id]: event.target.value }))}
                             pattern="[a-z0-9\-]{2,100}"
                             placeholder="slug (optional)"
                             value={slugOverrides[item.id] ?? ""}
                           />
-                          <button className="text-button" disabled={busyId === item.id} onClick={() => void approve(item)} type="button">
+                          <Button
+                            variant="link"
+                            size="sm"
+                            disabled={busyId === item.id}
+                            onClick={() => void approve(item)}
+                            type="button"
+                            className="text-button">
                             Approve
-                          </button>
-                          <button className="text-button" disabled={busyId === item.id} onClick={() => { setRejectingId(item.id); setReason(""); }} type="button">
+                          </Button>
+                          <Button
+                            variant="link-destructive"
+                            size="sm"
+                            disabled={busyId === item.id}
+                            onClick={() => { setRejectingId(item.id); setReason(""); }}
+                            type="button"
+                            className="text-button">
                             Reject
-                          </button>
+                          </Button>
                         </>
                       )}
                       {item.status === "pending" && rejectingId === item.id && (
                         <>
-                          <input
+                          <Input
                             aria-label={`Rejection reason for ${item.university_name}`}
                             maxLength={500}
                             onChange={(event) => setReason(event.target.value)}
                             placeholder="Reason (required)"
                             value={reason}
                           />
-                          <button className="text-button" disabled={busyId === item.id || reason.trim().length < 3} onClick={() => void reject(item)} type="button">
+                          <Button
+                            variant="link-destructive"
+                            size="sm"
+                            disabled={busyId === item.id || reason.trim().length < 3}
+                            onClick={() => void reject(item)}
+                            type="button"
+                            className="text-button">
                             Confirm reject
-                          </button>
-                          <button className="text-button" onClick={() => setRejectingId(null)} type="button">Cancel</button>
+                          </Button>
+                          <Button
+                            variant="link"
+                            size="sm"
+                            onClick={() => setRejectingId(null)}
+                            type="button"
+                            className="text-button">Cancel</Button>
                         </>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>
+      </TabsContent>
+      </Tabs>
     </div>
   );
 }

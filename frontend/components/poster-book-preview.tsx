@@ -28,6 +28,11 @@ import type { Page } from "../lib/poster-book-pages";
 import { CommitteeSheet, COMMITTEE_TITLES } from "./committee-sheet";
 import { PosterInfoBody } from "./poster-info-page";
 import styles from "./poster-book-preview.module.css";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 const SLOT_W = 360;
 const SLOT_H = 510;
@@ -282,7 +287,7 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable='true']") || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [role='slider'], [role='tab'], [role='radio'], [role='menuitem']") || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "ArrowRight") turn(1);
       if (event.key === "ArrowLeft") turn(-1);
       if (event.key === "Home") goTo(0);
@@ -348,14 +353,18 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
 
   const base = `/university/conferences/${encodeURIComponent(conferenceId)}/books/poster`;
 
-  if (loading) return <p className={styles.state} role="status">Loading poster preview…</p>;
+  if (loading) return <p className={styles.state} role="status"><Loading inline label="Loading poster preview" /></p>;
   if (error) {
     return (
       <div className={styles.state} role="alert">
         <p>{error}</p>
-        <button className={styles.btn} onClick={() => setReload((value) => value + 1)} type="button">
+        <Button
+          variant="outline"
+          onClick={() => setReload((value) => value + 1)}
+          type="button"
+          className={styles.btn}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -363,9 +372,9 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
     return (
       <div className={styles.state} role="status">
         <p>This Poster Book has no posters to preview yet.</p>
-        <Link className={styles.btn} href={base}>
-          Import posters
-        </Link>
+        <Button asChild variant="outline"><Link href={base} className={styles.btn}>
+            Import posters
+          </Link></Button>
       </div>
     );
   }
@@ -535,12 +544,17 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
         ) : failed[page.poster.id] ? (
           <div className={styles.imgFail}>
             <p>Image unavailable</p>
-            <button className={styles.btn} onClick={() => ensureImage(page.poster, true)} type="button">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => ensureImage(page.poster, true)}
+              type="button"
+              className={styles.btn}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : (
-          <div className={styles.imgPending}>Loading…</div>
+          <div className={styles.imgPending}><Loading inline label="Loading" /></div>
         )}
       </div>,
     );
@@ -556,9 +570,9 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
           <span>{fm?.cover.title || conference.title}</span>
         </div>
         <div className={styles.find}>
-          <label className={styles.field}>
+          <Label className={styles.field}>
             Search posters
-            <input
+            <Input
               autoComplete="off"
               className={styles.inp}
               onChange={(event) => setQuery(event.target.value)}
@@ -582,10 +596,10 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
                 ))}
               </div>
             )}
-          </label>
-          <label className={`${styles.field} ${styles.jump}`}>
+          </Label>
+          <Label className={`${styles.field} ${styles.jump}`}>
             Go to page
-            <input
+            <Input
               aria-invalid={jumpMissed}
               autoComplete="off"
               className={styles.inp}
@@ -598,7 +612,7 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
               value={jump}
             />
             {jumpMissed && <em className={styles.miss}>No page “{jump}”</em>}
-          </label>
+          </Label>
         </div>
       </div>
 
@@ -615,9 +629,19 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
       )}
 
       <div className={styles.stage} ref={stage}>
-        <button aria-label="Previous page" className={styles.nav} disabled={atFirst} onClick={() => turn(-1)} type="button">
+        <Button
+          variant="stage"
+          size="icon-lg"
+          aria-label="Previous page"
+          disabled={atFirst}
+          onClick={() => turn(-1)}
+          type="button"
+          className={cn(
+            styles.nav,
+            "rounded-full border-[#3a5478] bg-[rgb(6_47_51/60%)] text-[#e6e6e2] hover:bg-[rgb(6_47_51/85%)] hover:text-white text-[26px]"
+          )}>
           ‹
-        </button>
+        </Button>
         <div className={styles.bookFrame}>
           <div
             className={`${styles.flipBookFrame} ${flipBookWidth === BOOK_W * 2 ? "" : styles.singleBook}`}
@@ -675,59 +699,108 @@ export function PosterBookPreview({ conference, conferenceId }: { conference: Co
             )}
           </div>
         </div>
-        <button aria-label="Next page" className={styles.nav} disabled={atLast} onClick={() => turn(1)} type="button">
+        <Button
+          variant="stage"
+          size="icon-lg"
+          aria-label="Next page"
+          disabled={atLast}
+          onClick={() => turn(1)}
+          type="button"
+          className={cn(
+            styles.nav,
+            "rounded-full border-[#3a5478] bg-[rgb(6_47_51/60%)] text-[#e6e6e2] hover:bg-[rgb(6_47_51/85%)] hover:text-white text-[26px]"
+          )}>
           ›
-        </button>
+        </Button>
       </div>
 
       <div className={styles.bar}>
         <div className={styles.grp}>
-          <button className={styles.btn} disabled={atFirst} onClick={() => turn(-1)} type="button">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={atFirst}
+            onClick={() => turn(-1)}
+            type="button"
+            className={cn(styles.btn, "text-[14px]")}>
             Previous
-          </button>
-          <button className={styles.btn} disabled={atLast} onClick={() => turn(1)} type="button">
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={atLast}
+            onClick={() => turn(1)}
+            type="button"
+            className={cn(styles.btn, "text-[14px]")}>
             Next
-          </button>
+          </Button>
         </div>
         <div className={styles.mid}>
           <span>{label}</span>
           <small>{labels.some((text) => text.startsWith("Poster")) ? "Poster image on the left, its details on the right" : ""}</small>
         </div>
         <div className={styles.grp}>
-          <button aria-label="Zoom out" className={styles.btn} onClick={() => setZoom(Math.max(0.3, +(scale - 0.1).toFixed(2)))} type="button">
+          <Button
+            variant="outline"
+            size="icon-xs"
+            aria-label="Zoom out"
+            onClick={() => setZoom(Math.max(0.3, +(scale - 0.1).toFixed(2)))}
+            type="button"
+            className={cn(styles.btn, "size-9 text-[14px]")}>
             −
-          </button>
+          </Button>
           <output>{Math.round(scale * 100)}%</output>
-          <button aria-label="Zoom in" className={styles.btn} onClick={() => setZoom(Math.min(2, +(scale + 0.1).toFixed(2)))} type="button">
+          <Button
+            variant="outline"
+            size="icon-xs"
+            aria-label="Zoom in"
+            onClick={() => setZoom(Math.min(2, +(scale + 0.1).toFixed(2)))}
+            type="button"
+            className={cn(styles.btn, "size-9 text-[14px]")}>
             +
-          </button>
-          <button className={`${styles.btn} ${zoom === "fit" ? styles.on : ""}`} onClick={() => setZoom("fit")} type="button">
+          </Button>
+          <Button
+            variant={(zoom === "fit" ? "brand" : "outline")}
+            size="xs"
+            onClick={() => setZoom("fit")}
+            type="button"
+            className={cn(
+              `${styles.btn} ${zoom === "fit" ? styles.on : ""}`,
+              "text-[14px]"
+            )}>
             Fit
-          </button>
+          </Button>
           <span className={styles.sep} aria-hidden="true" />
-          <button
-            className={`${styles.btn} ${single ? styles.on : ""}`}
+          <Button
+            variant={(single ? "brand" : "outline")}
+            size="xs"
             onClick={() => {
               setSingle(true);
             }}
             type="button"
-          >
+            className={cn(`${styles.btn} ${single ? styles.on : ""}`, "text-[14px]")}>
             Single
-          </button>
-          <button
-            className={`${styles.btn} ${single ? "" : styles.on}`}
+          </Button>
+          <Button
+            variant={(single ? "outline" : "brand")}
+            size="xs"
             onClick={() => {
               setSingle(false);
               setIndex((current) => (current <= 0 ? 0 : current % 2 === 1 ? current : current - 1));
             }}
             type="button"
-          >
+            className={cn(`${styles.btn} ${single ? "" : styles.on}`, "text-[14px]")}>
             Spread
-          </button>
+          </Button>
           <span className={styles.sep} aria-hidden="true" />
-          <button className={styles.btn} onClick={toggleFullscreen} type="button">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={toggleFullscreen}
+            type="button"
+            className={cn(styles.btn, "text-[14px]")}>
             {isFull ? "Exit fullscreen" : "Fullscreen"}
-          </button>
+          </Button>
         </div>
       </div>
 

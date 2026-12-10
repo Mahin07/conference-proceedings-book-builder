@@ -22,9 +22,29 @@ import type { Conference, Poster, PosterImportState } from "../lib/admin-api";
 import { useUniversityIdentity } from "../lib/university-identity";
 import { buildPosterChanges, CSV_TEMPLATE, departmentsOf, filterPosters, kb, moveId, PAGE_SIZE, readToken } from "../lib/poster-helpers";
 import type { EditForm, SortKey } from "../lib/poster-helpers";
-import { useModalFocus } from "../lib/use-modal-focus";
 import { Thumb } from "./poster-thumb";
 import styles from "./poster-workspace.module.css";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Card, CardContent } from "@/components/ui/card";
+import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
+import { SaveButton } from "@/components/ui/confirm";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type Props = { conference: Conference; conferenceId: string };
 type Busy = "" | "images" | "csv" | "commit" | "discard" | "delete" | "clear" | "edit" | "move";
@@ -42,6 +62,7 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
   const [drag, setDrag] = useState<"" | "images" | "csv">("");
   const [showAllImages, setShowAllImages] = useState(false);
   const [query, setQuery] = useState("");
+  const [view, setView] = useViewMode("posters");
   const [department, setDepartment] = useState("");
   const [sort, setSort] = useState<SortKey>("order");
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -153,17 +174,10 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
   );
 
   const dialogOpen = Boolean(previewPoster || deleteTarget || confirmClear || editTarget);
-  useModalFocus(dialogOpen);
+  // The pop-ups are shadcn dialogs (focus, Escape and outside clicks are handled there); arrow keys page the preview.
   useEffect(() => {
     if (!dialogOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (busy === "delete" || busy === "clear" || busy === "edit") return;
-        setPreviewId(null);
-        setDeleteTarget(null);
-        setConfirmClear(false);
-        setEditTarget(null);
-      }
       if (previewPoster && !deleteTarget && !confirmClear) {
         if (event.key === "ArrowRight") stepPreview(1);
         if (event.key === "ArrowLeft") stepPreview(-1);
@@ -385,14 +399,13 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
           </p>
         </div>
         <div className={styles.headActions}>
-          <Link className={styles.primaryBtn} href={`${base}/books/poster/preview`}>
-            Preview book
-          </Link>
+          <Button asChild variant="brand"><Link href={`${base}/books/poster/preview`} className={styles.primaryBtn}>
+              Preview book
+            </Link></Button>
           <Link href={`${base}/books/poster/front-matter`}>Front matter</Link>
           <Link href={`${base}/books/poster/history`}>History</Link>
         </div>
       </header>
-
 
       <section className={styles.stats} aria-label="Poster book summary">
         <div>
@@ -417,9 +430,14 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
         <div className={styles.panelHead}>
           <h2 id="poster-import-title">Import posters</h2>
           {canEdit && !hasPosters && (
-            <button className={styles.linkBtn} onClick={downloadTemplate} type="button">
+            <Button
+              variant="link"
+              size="sm"
+              onClick={downloadTemplate}
+              type="button"
+              className={styles.linkBtn}>
               Download CSV template
-            </button>
+            </Button>
           )}
         </div>
 
@@ -432,9 +450,14 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
               deletes existing posters by itself.
             </p>
             {canDelete ? (
-              <button className={`${styles.button} ${styles.quiet}`} disabled={Boolean(busy)} onClick={() => setConfirmClear(true)} type="button">
+              <Button
+                variant="outline"
+                disabled={Boolean(busy)}
+                onClick={() => setConfirmClear(true)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 Clear all posters to re-import
-              </button>
+              </Button>
             ) : (
               <p className={styles.hint}>Only a university owner can clear posters.</p>
             )}
@@ -456,9 +479,15 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
                 >
                   <input ref={imageInput} type="file" accept=".png,.jpg,.jpeg" multiple hidden onChange={(event) => onImages(event.target.files)} />
                   <p>Drop PNG or JPEG files here</p>
-                  <button className={styles.button} type="button" disabled={Boolean(busy)} onClick={() => imageInput.current?.click()}>
+                  <Button
+                    variant="default"
+                    loading={busy === "images"}
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => imageInput.current?.click()}
+                    className={styles.button}>
                     {busy === "images" ? "Uploading…" : "Choose images"}
-                  </button>
+                  </Button>
                 </div>
                 <span className={styles.hint}>{stagedImages.length ? `${stagedImages.length} staged` : "None staged"}</span>
               </li>
@@ -469,9 +498,15 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
                 <div className={`${styles.drop} ${drag === "csv" ? styles.over : ""}`} {...dropHandlers("csv")}>
                   <input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={(event) => onCsv(event.target.files)} />
                   <p>Drop the poster CSV here</p>
-                  <button className={styles.button} type="button" disabled={Boolean(busy)} onClick={() => csvInput.current?.click()}>
+                  <Button
+                    variant="default"
+                    loading={busy === "csv"}
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => csvInput.current?.click()}
+                    className={styles.button}>
                     {busy === "csv" ? "Checking…" : batch?.csv_uploaded ? "Replace CSV" : "Choose CSV"}
-                  </button>
+                  </Button>
                 </div>
                 <span className={styles.hint}>{batch?.csv_uploaded ? "CSV staged and checked" : "No CSV yet"}</span>
               </li>
@@ -483,12 +518,24 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
                   {report ? (report.summary.can_import ? "Everything checks out." : "Resolve the problems below first.") : "Upload images and the CSV to check them."}
                 </p>
                 <div className={styles.row}>
-                  <button className={styles.button} type="button" disabled={!canCommit} onClick={onCommit}>
+                  <Button
+                    variant="default"
+                    loading={busy === "commit"}
+                    type="button"
+                    disabled={!canCommit}
+                    onClick={onCommit}
+                    className={styles.button}>
                     {busy === "commit" ? "Importing…" : "Import posters"}
-                  </button>
-                  <button className={`${styles.button} ${styles.quiet}`} type="button" disabled={!batch || Boolean(busy)} onClick={onDiscard}>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    loading={busy === "discard"}
+                    type="button"
+                    disabled={!batch || Boolean(busy)}
+                    onClick={onDiscard}
+                    className={`${styles.button} ${styles.quiet}`}>
                     {busy === "discard" ? "Discarding…" : "Discard staged files"}
-                  </button>
+                  </Button>
                 </div>
               </li>
             </ol>
@@ -504,36 +551,38 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
             )}
 
             {stagedImages.length > 0 && (
-              <details className={styles.staged}>
-                <summary>
-                  {stagedImages.length} staged image{stagedImages.length === 1 ? "" : "s"}
-                </summary>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>File</th>
-                      <th>Size</th>
-                      <th>Dimensions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+              <Disclosure className={styles.staged} label={<>{stagedImages.length} staged image{stagedImages.length === 1 ? "" : "s"}</>}>
+                <Table className={styles.table}>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>File</TableHead>
+                      <TableHead>Size</TableHead>
+                      <TableHead>Dimensions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {imageRows.map((image) => (
-                      <tr key={image.name}>
-                        <td>{image.name}</td>
-                        <td>{kb(image.size)}</td>
-                        <td>
+                      <TableRow key={image.name}>
+                        <TableCell>{image.name}</TableCell>
+                        <TableCell>{kb(image.size)}</TableCell>
+                        <TableCell>
                           {image.width} × {image.height}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
                 {stagedImages.length > 8 && (
-                  <button className={styles.linkBtn} onClick={() => setShowAllImages((value) => !value)} type="button">
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => setShowAllImages((value) => !value)}
+                    type="button"
+                    className={styles.linkBtn}>
                     {showAllImages ? "Show fewer" : `Show all ${stagedImages.length}`}
-                  </button>
+                  </Button>
                 )}
-              </details>
+              </Disclosure>
             )}
 
             {report && (
@@ -598,56 +647,64 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
 
         {hasPosters && (
           <div className={styles.filterBar}>
-            <label className={styles.searchField}>
+            <Label className={styles.searchField}>
               <span>Search</span>
-              <input onChange={(event) => setQuery(event.target.value)} placeholder="Title, author, department or filename" type="search" value={query} />
-            </label>
+              <Input onChange={(event) => setQuery(event.target.value)} placeholder="Title, author, department or filename" type="search" value={query} />
+            </Label>
             {departments.length > 0 && (
-              <label className={styles.selectField}>
+              <Label className={styles.selectField}>
                 <span>Department</span>
-                <select onChange={(event) => setDepartment(event.target.value)} value={department}>
+                <NativeSelect onChange={(event) => setDepartment(event.target.value)} value={department}>
                   <option value="">All departments</option>
                   {departments.map((dept) => (
                     <option key={dept} value={dept}>
                       {dept}
                     </option>
                   ))}
-                </select>
-              </label>
+                </NativeSelect>
+              </Label>
             )}
-            <label className={styles.selectField}>
+            <Label className={styles.selectField}>
               <span>Sort</span>
-              <select onChange={(event) => setSort(event.target.value as SortKey)} value={sort}>
+              <NativeSelect onChange={(event) => setSort(event.target.value as SortKey)} value={sort}>
                 <option value="order">Book order</option>
                 <option value="title">Title A–Z</option>
                 <option value="page">Page number</option>
-              </select>
-            </label>
+              </NativeSelect>
+            </Label>
+            <div className="poster-view-toggle ml-auto">
+              <ViewToggle label="Show posters as" onChange={setView} value={view} />
+            </div>
             {(query || department) && (
-              <button
-                className={styles.linkBtn}
+              <Button
+                variant="link"
+                size="sm"
                 onClick={() => {
                   setQuery("");
                   setDepartment("");
                 }}
                 type="button"
-              >
+                className={styles.linkBtn}>
                 Clear filters
-              </button>
+              </Button>
             )}
           </div>
         )}
 
         {loading ? (
           <p className={styles.hint} role="status">
-            Loading posters…
+            <Loading inline label="Loading posters" />
           </p>
         ) : loadError ? (
           <div className={styles.errorBox} role="alert">
             <p>{loadError}</p>
-            <button className={styles.button} onClick={() => void load()} type="button">
+            <Button
+              variant="outline"
+              onClick={() => void load()}
+              type="button"
+              className={styles.button}>
               Try again
-            </button>
+            </Button>
           </div>
         ) : !hasPosters ? (
           <p className={styles.empty}>No posters have been imported for this conference yet.</p>
@@ -655,23 +712,119 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
           <p className={styles.empty}>No posters match those filters.</p>
         ) : (
           <>
+            {view === "grid" ? (
+              <ul aria-label="Posters" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,210px),1fr))] gap-4 p-0">
+                {filtered.slice(0, shown).map((poster, rowIndex) => (
+                  <li
+                    className={`${dragId === poster.id ? "opacity-50" : ""} ${dropIndex === rowIndex && dragId && dragId !== poster.id ? "outline-2 outline-offset-2 outline-dashed outline-marigold" : ""} rounded-2xl`}
+                    draggable={canReorder}
+                    key={poster.id}
+                    onDragEnd={() => {
+                      setDragId(null);
+                      setDropIndex(null);
+                    }}
+                    onDragOver={(event) => {
+                      if (!canReorder || !dragId) return;
+                      event.preventDefault();
+                      setDropIndex(rowIndex);
+                    }}
+                    onDragStart={() => canReorder && setDragId(poster.id)}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (dragId && canReorder) movePoster(dragId, rowIndex);
+                      setDragId(null);
+                      setDropIndex(null);
+                    }}
+                  >
+                    <Card className="h-full gap-0 overflow-hidden rounded-2xl border-border p-0 shadow-xs">
+                      <button
+                        aria-label={`View ${poster.title}`}
+                        className="block cursor-zoom-in border-0 bg-[#eef7f6] p-3"
+                        onClick={() => setPreviewId(poster.id)}
+                        title="View poster"
+                        type="button"
+                      >
+                        <Thumb
+                          alt=""
+                          className="!mx-auto !block !aspect-[1/1.414] !h-auto !w-full !max-w-[180px] overflow-hidden rounded-md bg-white shadow-sm [&>img]:!size-full [&>img]:!object-cover"
+                          conferenceId={conferenceId}
+                          posterId={poster.id}
+                        />
+                      </button>
+                      <CardContent className="grid flex-1 content-start gap-1.5 px-3.5 pt-3 pb-3.5">
+                        <p className="m-0 text-[12px] font-semibold text-[#8a5a00]">
+                          #{String(poster.position).padStart(2, "0")}
+                          {poster.page ? ` · Page ${poster.page}` : ""}
+                        </p>
+                        <button
+                          className="cursor-pointer border-0 bg-transparent p-0 text-left text-[14.5px] leading-snug font-semibold text-peacock hover:text-[#0f6169]"
+                          onClick={() => setPreviewId(poster.id)}
+                          type="button"
+                        >
+                          {poster.title}
+                        </button>
+                        <p className="m-0 line-clamp-2 text-[13px] text-muted-foreground">{poster.authors}</p>
+                        {poster.department && <p className="m-0 truncate text-[12.5px] text-muted-foreground">{poster.department}</p>}
+                      </CardContent>
+                      {canEdit && (
+                        <div className="flex items-center gap-1.5 border-t border-border px-3 py-2">
+                          <Button
+                            aria-label={`Move ${poster.title} up`}
+                            disabled={!canReorder || rowIndex === 0}
+                            onClick={() => movePoster(poster.id, rowIndex - 1)}
+                            className="text-[#1d3336] hover:text-[#1d3336]"
+                            size="icon-xs"
+                            title={canReorder ? "Move up" : "Clear the search and filters and sort by book order to reorder"}
+                            type="button"
+                            variant="subtle"
+                          >
+                            ↑
+                          </Button>
+                          <Button
+                            aria-label={`Move ${poster.title} down`}
+                            disabled={!canReorder || rowIndex === filtered.length - 1}
+                            onClick={() => movePoster(poster.id, rowIndex + 1)}
+                            className="text-[#1d3336] hover:text-[#1d3336]"
+                            size="icon-xs"
+                            title={canReorder ? "Move down" : "Clear the search and filters and sort by book order to reorder"}
+                            type="button"
+                            variant="subtle"
+                          >
+                            ↓
+                          </Button>
+                          <span className="flex-1" />
+                          <Button disabled={Boolean(busy)} onClick={() => openEdit(poster)} size="sm" type="button" variant="link-destructive">
+                            Edit
+                          </Button>
+                          {canDelete && (
+                            <Button disabled={Boolean(busy)} onClick={() => setDeleteTarget(poster)} size="sm" type="button" variant="link-destructive">
+                              Delete
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            ) : (
             <div className={styles.tableScroll}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>Poster</th>
-                    <th>#</th>
-                    <th>Title</th>
-                    <th>Authors</th>
-                    <th>Department</th>
-                    <th>Page</th>
-                    <th>File</th>
-                    {canEdit && <th aria-label="Actions" />}
-                  </tr>
-                </thead>
-                <tbody>
+              <Table className={styles.table}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Poster</TableHead>
+                    <TableHead>#</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Authors</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Page</TableHead>
+                    <TableHead>File</TableHead>
+                    {canEdit && <TableHead aria-label="Actions" />}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {filtered.slice(0, shown).map((poster, rowIndex) => (
-                    <tr
+                    <TableRow
                       className={`${styles.draggableRow} ${dragId === poster.id ? styles.dragging : ""} ${dropIndex === rowIndex && dragId && dragId !== poster.id ? styles.dropHere : ""}`}
                       draggable={canReorder}
                       key={poster.id}
@@ -692,77 +845,116 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
                         setDropIndex(null);
                       }}
                     >
-                      <td>
+                      <TableCell>
                         <button className={styles.thumbBtn} onClick={() => setPreviewId(poster.id)} title="View poster" type="button" aria-label={`View ${poster.title}`}>
                           <Thumb conferenceId={conferenceId} posterId={poster.id} alt="" />
                         </button>
-                      </td>
-                      <td className={styles.pos}>{String(poster.position).padStart(2, "0")}</td>
-                      <td>
+                      </TableCell>
+                      <TableCell className={styles.pos}>{String(poster.position).padStart(2, "0")}</TableCell>
+                      <TableCell>
                         <button className={styles.titleBtn} onClick={() => setPreviewId(poster.id)} type="button">
                           {poster.title}
                         </button>
                         {poster.abstract && <p className={styles.abstract}>{poster.abstract}</p>}
-                      </td>
-                      <td>{poster.authors}</td>
-                      <td>{poster.department || "—"}</td>
-                      <td>{poster.page ?? "—"}</td>
-                      <td>
+                      </TableCell>
+                      <TableCell>{poster.authors}</TableCell>
+                      <TableCell>{poster.department || "—"}</TableCell>
+                      <TableCell>{poster.page ?? "—"}</TableCell>
+                      <TableCell>
                         <small>{poster.filename}</small>
-                      </td>
+                      </TableCell>
                       {canEdit && (
-                        <td className={styles.actions}>
-                          <button className={styles.iconBtn} disabled={!canReorder || rowIndex === 0} onClick={() => movePoster(poster.id, rowIndex - 1)} title={canReorder ? "Move up" : "Clear the search and filters and sort by book order to reorder"} type="button" aria-label={`Move ${poster.title} up`}>
+                        <TableCell className={styles.actions}>
+                          <Button
+                            variant="subtle"
+                            size="icon-xs"
+                            disabled={!canReorder || rowIndex === 0}
+                            onClick={() => movePoster(poster.id, rowIndex - 1)}
+                            title={canReorder ? "Move up" : "Clear the search and filters and sort by book order to reorder"}
+                            type="button"
+                            aria-label={`Move ${poster.title} up`}
+                            className={cn(styles.iconBtn, "text-[#1d3336] hover:text-[#1d3336]")}>
                             ↑
-                          </button>
-                          <button className={styles.iconBtn} disabled={!canReorder || rowIndex === filtered.length - 1} onClick={() => movePoster(poster.id, rowIndex + 1)} title={canReorder ? "Move down" : "Clear the search and filters and sort by book order to reorder"} type="button" aria-label={`Move ${poster.title} down`}>
+                          </Button>
+                          <Button
+                            variant="subtle"
+                            size="icon-xs"
+                            disabled={!canReorder || rowIndex === filtered.length - 1}
+                            onClick={() => movePoster(poster.id, rowIndex + 1)}
+                            title={canReorder ? "Move down" : "Clear the search and filters and sort by book order to reorder"}
+                            type="button"
+                            aria-label={`Move ${poster.title} down`}
+                            className={cn(styles.iconBtn, "text-[#1d3336] hover:text-[#1d3336]")}>
                             ↓
-                          </button>
-                          <button className={styles.textBtn} disabled={Boolean(busy)} onClick={() => openEdit(poster)} type="button">
+                          </Button>
+                          <Button
+                            variant="link-destructive"
+                            size="sm"
+                            disabled={Boolean(busy)}
+                            onClick={() => openEdit(poster)}
+                            type="button"
+                            className={styles.textBtn}>
                             Edit
-                          </button>
+                          </Button>
                           {canDelete && (
-                            <button className={styles.textBtn} disabled={Boolean(busy)} onClick={() => setDeleteTarget(poster)} type="button">
+                            <Button
+                              variant="link-destructive"
+                              size="sm"
+                              disabled={Boolean(busy)}
+                              onClick={() => setDeleteTarget(poster)}
+                              type="button"
+                              className={styles.textBtn}>
                               Delete
-                            </button>
+                            </Button>
                           )}
-                        </td>
+                        </TableCell>
                       )}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
+            )}
             {filtered.length > shown && (
-              <button className={`${styles.button} ${styles.quiet}`} onClick={() => setShown((value) => value + PAGE_SIZE)} type="button">
+              <Button
+                variant="outline"
+                onClick={() => setShown((value) => value + PAGE_SIZE)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 Show {Math.min(PAGE_SIZE, filtered.length - shown)} more
-              </button>
+              </Button>
             )}
           </>
         )}
       </section>
 
       {previewPoster && !deleteTarget && !confirmClear && (
-        <div className={styles.modalBackdrop} onClick={(event) => event.target === event.currentTarget && setPreviewId(null)}>
-          <div aria-labelledby="poster-preview-title" aria-modal="true" className={`${styles.modalDialog} ${styles.wide}`} role="dialog">
+        <Dialog onOpenChange={(open) => !open && setPreviewId(null)} open>
+          <DialogContent aria-describedby={undefined} className={cn(styles.modalDialog, styles.wide, "w-[min(820px,calc(100%-2rem))] max-w-none sm:max-w-none max-h-[92dvh] overflow-y-auto")} showCloseButton={false}>
             <div className={styles.modalTop}>
               <div>
-                <h3 id="poster-preview-title">{previewPoster.title}</h3>
+                <DialogTitle className="text-[22px]">{previewPoster.title}</DialogTitle>
                 <p className={styles.hint}>
                   {previewPoster.authors}
                   {previewPoster.department ? ` · ${previewPoster.department}` : ""} · Page {previewPoster.page ?? "—"}
                 </p>
               </div>
-              <button aria-label="Close" className={styles.close} onClick={() => setPreviewId(null)} type="button">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close"
+                onClick={() => setPreviewId(null)}
+                type="button"
+                className={styles.close}>
                 ×
-              </button>
+              </Button>
             </div>
             <div className={styles.imageBox}>
               {previewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img alt={previewPoster.title} src={previewUrl} />
               ) : (
-                <p className={styles.hint}>Loading poster image…</p>
+                <p className={styles.hint}><Loading inline label="Loading poster image" /></p>
               )}
             </div>
             {previewPoster.abstract && (
@@ -775,21 +967,31 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
               <span className={styles.hint}>
                 {previewIndex + 1} of {filtered.length}
               </span>
-              <button className={`${styles.button} ${styles.quiet}`} disabled={previewIndex <= 0} onClick={() => stepPreview(-1)} type="button">
+              <Button
+                variant="outline"
+                disabled={previewIndex <= 0}
+                onClick={() => stepPreview(-1)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 ← Previous
-              </button>
-              <button className={`${styles.button} ${styles.quiet}`} disabled={previewIndex >= filtered.length - 1} onClick={() => stepPreview(1)} type="button">
+              </Button>
+              <Button
+                variant="outline"
+                disabled={previewIndex >= filtered.length - 1}
+                onClick={() => stepPreview(1)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 Next →
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {editTarget && (
-        <div className={styles.modalBackdrop} onClick={(event) => event.target === event.currentTarget && busy !== "edit" && setEditTarget(null)}>
-          <div aria-labelledby="poster-edit-title" aria-modal="true" className={`${styles.modalDialog} ${styles.wide}`} role="dialog">
-            <h3 id="poster-edit-title">Edit poster</h3>
+        <Dialog onOpenChange={(open) => !open && busy !== "edit" && setEditTarget(null)} open>
+          <DialogContent aria-describedby={undefined} className={cn(styles.modalDialog, styles.wide, "w-[min(820px,calc(100%-2rem))] max-w-none sm:max-w-none max-h-[92dvh] overflow-y-auto")} showCloseButton={false}>
+            <DialogTitle>Edit poster</DialogTitle>
             <p className={styles.hint}>
               Changes apply to the book straight away: the contents page, preview and any new PDF. The image file ({editTarget.filename}) cannot be changed here.
             </p>
@@ -799,83 +1001,123 @@ export function PosterWorkspace({ conference, conferenceId }: Props) {
               </p>
             )}
             <div className={styles.formGrid}>
-              <label className={styles.formWide}>
+              <Label className={styles.formWide}>
                 <span>Title</span>
-                <input maxLength={5000} onChange={(event) => setForm({ ...form, title: event.target.value })} value={form.title} />
-              </label>
-              <label className={styles.formWide}>
+                <Input maxLength={5000} onChange={(event) => setForm({ ...form, title: event.target.value })} value={form.title} />
+              </Label>
+              <Label className={styles.formWide}>
                 <span>Authors (separate with ;)</span>
-                <input maxLength={5000} onChange={(event) => setForm({ ...form, authors: event.target.value })} value={form.authors} />
-              </label>
-              <label>
+                <Input maxLength={5000} onChange={(event) => setForm({ ...form, authors: event.target.value })} value={form.authors} />
+              </Label>
+              <Label>
                 <span>Department</span>
-                <input maxLength={5000} onChange={(event) => setForm({ ...form, department: event.target.value })} value={form.department} />
-              </label>
-              <label>
+                <Input maxLength={5000} onChange={(event) => setForm({ ...form, department: event.target.value })} value={form.department} />
+              </Label>
+              <Label>
                 <span>Poster number</span>
-                <input inputMode="numeric" onChange={(event) => setForm({ ...form, page: event.target.value })} placeholder="Optional" value={form.page} />
-              </label>
-              <label className={styles.formWide}>
+                <Input inputMode="numeric" onChange={(event) => setForm({ ...form, page: event.target.value })} placeholder="Optional" value={form.page} />
+              </Label>
+              <Label className={styles.formWide}>
                 <span>Abstract</span>
-                <textarea maxLength={5000} onChange={(event) => setForm({ ...form, abstract: event.target.value })} rows={6} value={form.abstract} />
-              </label>
+                <Textarea maxLength={5000} onChange={(event) => setForm({ ...form, abstract: event.target.value })} rows={6} value={form.abstract} />
+              </Label>
             </div>
             <div className={styles.modalActions}>
-              <button className={`${styles.button} ${styles.quiet}`} disabled={busy === "edit"} onClick={() => setEditTarget(null)} type="button">
+              <Button
+                variant="outline"
+                disabled={busy === "edit"}
+                onClick={() => setEditTarget(null)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 Cancel
-              </button>
-              <button className={styles.button} disabled={busy === "edit"} onClick={onSaveEdit} type="button">
+              </Button>
+              <SaveButton
+                confirmDescription="The poster's new details will be used on the contents page, in the preview and in any new PDF."
+                loading={busy === "edit"}
+                onSave={onSaveEdit}
+              >
                 {busy === "edit" ? "Saving…" : "Save changes"}
-              </button>
+              </SaveButton>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {deleteTarget && (
-        <div className={styles.modalBackdrop} onClick={(event) => event.target === event.currentTarget && busy !== "delete" && setDeleteTarget(null)}>
-          <div aria-labelledby="poster-delete-title" aria-modal="true" className={styles.modalDialog} role="dialog">
-            <h3 id="poster-delete-title">Delete poster?</h3>
-            <p>
-              Delete “{deleteTarget.title}” ({deleteTarget.filename}) from this volume? Its image file is removed too.
-            </p>
-            <div className={styles.modalActions}>
-              <button className={`${styles.button} ${styles.quiet}`} disabled={busy === "delete"} onClick={() => setDeleteTarget(null)} type="button">
+        <AlertDialog onOpenChange={(open) => !open && busy !== "delete" && setDeleteTarget(null)} open>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete poster?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Delete “{deleteTarget.title}” ({deleteTarget.filename}) from this volume? Its image file is removed too.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button
+                variant="outline"
+                disabled={busy === "delete"}
+                onClick={() => setDeleteTarget(null)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 Cancel
-              </button>
-              <button className={`${styles.button} ${styles.danger}`} disabled={busy === "delete"} onClick={onDelete} type="button">
+              </Button>
+              <Button
+                variant="destructive"
+                loading={busy === "delete"}
+                disabled={busy === "delete"}
+                onClick={onDelete}
+                type="button"
+                className={`${styles.button} ${styles.danger}`}>
                 {busy === "delete" ? "Deleting…" : "Delete poster"}
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {confirmClear && (
-        <div className={styles.modalBackdrop} onClick={(event) => event.target === event.currentTarget && busy !== "clear" && setConfirmClear(false)}>
-          <div aria-labelledby="poster-clear-title" aria-modal="true" className={styles.modalDialog} role="dialog">
-            <h3 id="poster-clear-title">Clear all posters?</h3>
-            <p>
-              This removes all {posters.length} posters and their image files from this conference so you can import a corrected batch. It cannot be undone.
-            </p>
-            <div className={styles.modalActions}>
-              <button className={`${styles.button} ${styles.quiet}`} disabled={busy === "clear"} onClick={() => setConfirmClear(false)} type="button">
+        <AlertDialog onOpenChange={(open) => !open && busy !== "clear" && setConfirmClear(false)} open>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Clear all posters?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This removes all {posters.length} posters and their image files from this conference so you can import a corrected batch. It cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button
+                variant="outline"
+                disabled={busy === "clear"}
+                onClick={() => setConfirmClear(false)}
+                type="button"
+                className={`${styles.button} ${styles.quiet}`}>
                 Cancel
-              </button>
-              <button className={`${styles.button} ${styles.danger}`} disabled={busy === "clear"} onClick={onClear} type="button">
+              </Button>
+              <Button
+                variant="destructive"
+                loading={busy === "clear"}
+                disabled={busy === "clear"}
+                onClick={onClear}
+                type="button"
+                className={`${styles.button} ${styles.danger}`}>
                 {busy === "clear" ? "Clearing…" : "Clear all"}
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {toast && (
         <div className={`${styles.toast} ${toast.tone === "error" ? styles.toastError : ""}`} role={toast.tone === "error" ? "alert" : "status"}>
           <span>{toast.text}</span>
-          <button aria-label="Dismiss message" onClick={() => setToast(null)} type="button">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Dismiss message"
+            onClick={() => setToast(null)}
+            type="button">
             ×
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -9,6 +9,11 @@ import { buildChecks } from "../lib/poster-book-checks";
 import type { Page } from "../lib/poster-book-pages";
 import { COMMITTEE_TITLES } from "./committee-sheet";
 import styles from "./poster-structure.module.css";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type Row = { index: number; sheet: number; side: "Right" | "Left"; page: Page };
 
@@ -131,14 +136,18 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
   const visiblePosterRows = (onlyIssues ? posterRows.filter((row) => (row.page.k === "poster" || row.page.k === "info") && flaggedPosters.has(row.page.poster.id)) : posterRows).slice(0, shown);
   const totalPosterRows = onlyIssues ? posterRows.filter((row) => (row.page.k === "poster" || row.page.k === "info") && flaggedPosters.has(row.page.poster.id)).length : posterRows.length;
 
-  if (loading) return <p className={styles.state} role="status">Loading book structure…</p>;
+  if (loading) return <p className={styles.state} role="status"><Loading inline label="Loading book structure" /></p>;
   if (error) {
     return (
       <div className={styles.state} role="alert">
         <p>{error}</p>
-        <button className={styles.btn} onClick={() => setReload((value) => value + 1)} type="button">
+        <Button
+          variant="outline"
+          onClick={() => setReload((value) => value + 1)}
+          type="button"
+          className={styles.btn}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -146,9 +155,9 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
     return (
       <div className={styles.state} role="status">
         <p>This Poster Book has no posters yet, so there is no structure to show.</p>
-        <Link className={styles.btn} href={base}>
-          Import posters
-        </Link>
+        <Button asChild variant="outline"><Link href={base} className={styles.btn}>
+            Import posters
+          </Link></Button>
       </div>
     );
   }
@@ -169,11 +178,11 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
     const printed = page.label || "—";
     const flagged = (page.k === "poster" || page.k === "info") && flaggedPosters.has(page.poster.id);
     return (
-      <tr className={flagged ? styles.flag : ""} key={row.index}>
-        <td className={styles.num}>{row.sheet}</td>
-        <td>{row.side}</td>
-        <td className={styles.num}>{printed}</td>
-        <td>
+      <TableRow className={flagged ? styles.flag : ""} key={row.index}>
+        <TableCell className={styles.num}>{row.sheet}</TableCell>
+        <TableCell>{row.side}</TableCell>
+        <TableCell className={styles.num}>{printed}</TableCell>
+        <TableCell>
           <b>{pageTitle(page)}</b>
           {(page.k === "poster" || page.k === "info") && (
             <small>
@@ -183,8 +192,8 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
             </small>
           )}
           {page.k === "blank" && <small>Added so the back cover lands on a left-hand page.</small>}
-        </td>
-      </tr>
+        </TableCell>
+      </TableRow>
     );
   };
 
@@ -264,54 +273,60 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
 
         <h3 className={styles.group}>Cover and front matter</h3>
         <div aria-label="Cover and front matter pages" className={styles.tableScroll} role="region" tabIndex={0}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Sheet</th>
-                <th>Side</th>
-                <th>Printed</th>
-                <th>Content</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className={styles.table}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Sheet</TableHead>
+                <TableHead>Side</TableHead>
+                <TableHead>Printed</TableHead>
+                <TableHead>Content</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {[rows[0], ...frontPages].filter(Boolean).map((row) => renderRow(row))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
         <div className={styles.head}>
           <h3 className={styles.group}>Posters ({posterCount})</h3>
           {flaggedPosters.size > 0 && (
-            <label className={styles.toggle}>
-              <input checked={onlyIssues} onChange={(event) => { setOnlyIssues(event.target.checked); setShown(PAGE_SIZE); }} type="checkbox" />
+            <Label className={styles.toggle}>
+              <Checkbox
+                checked={onlyIssues}
+                onCheckedChange={(value) => { setOnlyIssues(value === true); setShown(PAGE_SIZE); }} />
               Only posters with a numbering warning ({flaggedPosters.size})
-            </label>
+            </Label>
           )}
         </div>
         <div aria-label="Poster pages" className={styles.tableScroll} role="region" tabIndex={0}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Sheet</th>
-                <th>Side</th>
-                <th>Printed</th>
-                <th>Poster</th>
-              </tr>
-            </thead>
-            <tbody>{visiblePosterRows.map((row) => renderRow(row))}</tbody>
-          </table>
+          <Table className={styles.table}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Sheet</TableHead>
+                <TableHead>Side</TableHead>
+                <TableHead>Printed</TableHead>
+                <TableHead>Poster</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>{visiblePosterRows.map((row) => renderRow(row))}</TableBody>
+          </Table>
         </div>
         {totalPosterRows > shown && (
-          <button className={styles.btn} onClick={() => setShown((value) => value + PAGE_SIZE)} type="button">
+          <Button
+            variant="outline"
+            onClick={() => setShown((value) => value + PAGE_SIZE)}
+            type="button"
+            className={styles.btn}>
             Show {Math.min(PAGE_SIZE, totalPosterRows - shown)} more
-          </button>
+          </Button>
         )}
 
         <h3 className={styles.group}>Closing pages</h3>
         <div aria-label="Closing pages" className={styles.tableScroll} role="region" tabIndex={0}>
-          <table className={styles.table}>
-            <tbody>{rows.filter((row) => row.page.k === "blank" || row.page.k === "back").map((row) => renderRow(row))}</tbody>
-          </table>
+          <Table className={styles.table}>
+            <TableBody>{rows.filter((row) => row.page.k === "blank" || row.page.k === "back").map((row) => renderRow(row))}</TableBody>
+          </Table>
         </div>
       </section>
 
@@ -337,18 +352,22 @@ export function PosterStructure({ conference, conferenceId }: { conference: Conf
           Changes are saved at once; select Refresh here to see the updated page map.
         </p>
         <div className={styles.row}>
-          <Link className={styles.btn} href={base}>
-            Reorder or edit posters
-          </Link>
-          <Link className={styles.btn} href={`${base}/front-matter`}>
-            Edit front matter
-          </Link>
-          <Link className={styles.btn} href={`${base}/preview`}>
-            Open preview
-          </Link>
-          <button className={styles.btn} onClick={() => setReload((value) => value + 1)} type="button">
+          <Button asChild variant="outline"><Link href={base} className={styles.btn}>
+              Reorder or edit posters
+            </Link></Button>
+          <Button asChild variant="outline"><Link href={`${base}/front-matter`} className={styles.btn}>
+              Edit front matter
+            </Link></Button>
+          <Button asChild variant="outline"><Link href={`${base}/preview`} className={styles.btn}>
+              Open preview
+            </Link></Button>
+          <Button
+            variant="outline"
+            onClick={() => setReload((value) => value + 1)}
+            type="button"
+            className={styles.btn}>
             Refresh
-          </button>
+          </Button>
         </div>
       </section>
     </div>

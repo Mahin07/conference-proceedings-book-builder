@@ -3,6 +3,7 @@
 import { notFound, useParams } from "next/navigation";
 import { BookWorkspace } from "../../../../../../../components/book-workspace";
 import { useUniversityConference } from "../../../../../../../lib/use-university-conference";
+import { Loading } from "@/components/ui/loading";
 
 export default function UniversityBookWorkspacePage() {
   const params = useParams<{ conferenceId: string; bookType: string }>();
@@ -12,7 +13,7 @@ export default function UniversityBookWorkspacePage() {
   return (
     <div>
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (

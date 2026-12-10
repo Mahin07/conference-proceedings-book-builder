@@ -4,6 +4,10 @@ import { AuthAside } from "./auth-aside";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { ApiError, errorMessage, fieldErrors, submitUniversityRegistration } from "../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 /** The original request-access form (reviewed by a platform admin, no payment). Unchanged behaviour. */
 export function RequestAccessForm() {
@@ -63,35 +67,41 @@ export function RequestAccessForm() {
             <>
               {error && <div className="form-error" role="alert" aria-live="polite">{error}</div>}
               <form className="form-stack" onSubmit={submit}>
-                <label className="field-label" htmlFor="reg-university">
+                <Label className="field-label" htmlFor="reg-university">
                   University name
-                  <input id="reg-university" maxLength={255} minLength={2} onChange={(e) => setUniversityName(e.target.value)} required value={universityName} />
+                  <Input id="reg-university" maxLength={255} minLength={2} onChange={(e) => setUniversityName(e.target.value)} required value={universityName} />
                   {errors.university_name && <span className="field-error">{errors.university_name}</span>}
-                </label>
-                <label className="field-label" htmlFor="reg-contact">
+                </Label>
+                <Label className="field-label" htmlFor="reg-contact">
                   Your name
-                  <input autoComplete="name" id="reg-contact" maxLength={255} minLength={2} onChange={(e) => setContactName(e.target.value)} required value={contactName} />
+                  <Input autoComplete="name" id="reg-contact" maxLength={255} minLength={2} onChange={(e) => setContactName(e.target.value)} required value={contactName} />
                   {errors.contact_name && <span className="field-error">{errors.contact_name}</span>}
-                </label>
-                <label className="field-label" htmlFor="reg-email">
+                </Label>
+                <Label className="field-label" htmlFor="reg-email">
                   Email address
-                  <input autoComplete="username" id="reg-email" onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
+                  <Input autoComplete="username" id="reg-email" onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
                   {errors.contact_email && <span className="field-error">{errors.contact_email}</span>}
-                </label>
-                <label className="field-label" htmlFor="reg-password">
+                </Label>
+                <Label className="field-label" htmlFor="reg-password">
                   Password
-                  <input autoComplete="new-password" id="reg-password" maxLength={128} minLength={12} onChange={(e) => setPassword(e.target.value)} required type="password" value={password} />
+                  <Input autoComplete="new-password" id="reg-password" maxLength={128} minLength={12} onChange={(e) => setPassword(e.target.value)} required type="password" value={password} />
                   <span className="field-hint">At least 12 characters.</span>
                   {errors.password && <span className="field-error">{errors.password}</span>}
-                </label>
-                <label className="field-label" htmlFor="reg-confirm">
+                </Label>
+                <Label className="field-label" htmlFor="reg-confirm">
                   Confirm password
-                  <input autoComplete="new-password" id="reg-confirm" maxLength={128} onChange={(e) => setConfirm(e.target.value)} required type="password" value={confirm} />
+                  <Input autoComplete="new-password" id="reg-confirm" maxLength={128} onChange={(e) => setConfirm(e.target.value)} required type="password" value={confirm} />
                   {errors.confirm && <span className="field-error">{errors.confirm}</span>}
-                </label>
-                <button className="button button-primary button-wide" disabled={submitting} type="submit">
+                </Label>
+                <Button
+                  variant="default"
+                  size="lg"
+                  loading={submitting}
+                  disabled={submitting}
+                  type="submit"
+                  className={cn("button button-primary button-wide", "w-full")}>
                   {submitting ? "Submitting…" : "Submit request"}
-                </button>
+                </Button>
               </form>
             </>
           )}

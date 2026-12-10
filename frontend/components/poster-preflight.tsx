@@ -7,6 +7,10 @@ import type { Conference, FrontMatterContent, FrontMatterMetadata, Poster } from
 import { frontMatterChecks, numberingChecks, plural, rangeText } from "../lib/poster-book-checks";
 import type { Check } from "../lib/poster-book-checks";
 import styles from "./poster-preflight.module.css";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type Severity = "blocker" | "warning" | "note" | "pass";
 type Item = { severity: Severity; title: string; detail: string; affected?: string[]; fix?: { label: string; href: string } };
@@ -260,14 +264,18 @@ export function PosterPreflight({ conference, conferenceId }: { conference: Conf
     return tally;
   }, [sections]);
 
-  if (loading) return <p className={styles.state} role="status">Loading preflight data…</p>;
+  if (loading) return <p className={styles.state} role="status"><Loading inline label="Loading preflight data" /></p>;
   if (error) {
     return (
       <div className={styles.state} role="alert">
         <p>{error}</p>
-        <button className={styles.btn} onClick={() => setReload((value) => value + 1)} type="button">
+        <Button
+          variant="outline"
+          onClick={() => setReload((value) => value + 1)}
+          type="button"
+          className={styles.btn}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -289,12 +297,18 @@ export function PosterPreflight({ conference, conferenceId }: { conference: Conf
           <p>{verdict.text}</p>
         </div>
         <div className={styles.verdictActions}>
-          <button className={styles.btn} disabled={scanning} onClick={() => setReload((value) => value + 1)} type="button">
+          <Button
+            variant="outline"
+            loading={scanning}
+            disabled={scanning}
+            onClick={() => setReload((value) => value + 1)}
+            type="button"
+            className={styles.btn}>
             {scanning ? "Checking…" : "Run checks again"}
-          </button>
-          <Link className={styles.btn} href={`${base}/preview`}>
-            Open preview
-          </Link>
+          </Button>
+          <Button asChild variant="outline"><Link href={`${base}/preview`} className={styles.btn}>
+              Open preview
+            </Link></Button>
         </div>
         {scanning && posters.length > 0 && (
           <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={posters.length} aria-valuenow={scanned}>
@@ -322,10 +336,12 @@ export function PosterPreflight({ conference, conferenceId }: { conference: Conf
         </div>
       </section>
 
-      <label className={styles.toggle}>
-        <input checked={hidePassed} onChange={(event) => setHidePassed(event.target.checked)} type="checkbox" />
+      <Label className={styles.toggle}>
+        <Checkbox
+          checked={hidePassed}
+          onCheckedChange={(value) => setHidePassed(value === true)} />
         Hide passed checks
-      </label>
+      </Label>
 
       {sections.map((section) => {
         const items = hidePassed ? section.items.filter((item) => item.severity !== "pass") : section.items;
@@ -357,16 +373,23 @@ export function PosterPreflight({ conference, conferenceId }: { conference: Conf
                               ))}
                             </ul>
                             {affected.length > 5 && (
-                              <button className={styles.link} onClick={() => setOpen((current) => ({ ...current, [key]: !expanded }))} type="button">
+                              <Button
+                                variant="link"
+                                size="sm"
+                                onClick={() => setOpen((current) => ({ ...current, [key]: !expanded }))}
+                                type="button"
+                                className={styles.link}>
                                 {expanded ? "Show fewer" : `Show all ${affected.length}`}
-                              </button>
+                              </Button>
                             )}
                           </>
                         )}
                         {item.fix && (
-                          <Link className={styles.link} href={item.fix.href}>
-                            {item.fix.label} →
-                          </Link>
+                          <Button asChild size="sm" variant="link">
+                            <Link className={styles.link} href={item.fix.href}>
+                              {item.fix.label} →
+                            </Link>
+                          </Button>
                         )}
                       </div>
                       <span className={styles.tag}>{SEVERITY_LABEL[item.severity]}</span>

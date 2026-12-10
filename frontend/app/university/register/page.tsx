@@ -18,6 +18,11 @@ import {
   type RegistrationForm,
   ACCESS_STORAGE_KEY,
 } from "../../../lib/subscriptions-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 const EMPTY: RegistrationForm = {
   plan_code: "",
@@ -122,7 +127,7 @@ function SubscriptionRegistration() {
 
   const field = (name: keyof RegistrationForm, label: string, input: React.ReactNode, hint?: string, full = false) => (
     <div className={`${styles.field} ${full ? styles.full : ""}`}>
-      <label htmlFor={`reg-${name}`}>{label}</label>
+      <Label htmlFor={`reg-${name}`}>{label}</Label>
       {input}
       {hint && !errors[name] && (
         <span className={styles.hint} id={`reg-${name}-hint`}>
@@ -191,68 +196,75 @@ function SubscriptionRegistration() {
           <form noValidate onSubmit={submit}>
             <fieldset className={styles.fieldset}>
               <legend className={styles.legend}>Plan</legend>
-              <div className={styles.choices} role="radiogroup" aria-describedby={describedBy("plan_code")}>
+              <RadioGroup
+                className={styles.choices}
+                aria-describedby={describedBy("plan_code")}
+                aria-label="Plan"
+                name="plan"
+                onValueChange={(code) => setForm({ ...form, plan_code: code })}
+                value={form.plan_code}
+              >
                 {plans?.plans.map((option) => (
-                  <label className={styles.choice} key={option.code}>
-                    <input
-                      checked={form.plan_code === option.code}
-                      id={option.code === form.plan_code ? "reg-plan_code" : undefined}
-                      name="plan"
-                      onChange={() => setForm({ ...form, plan_code: option.code })}
-                      type="radio"
-                      value={option.code}
-                    />
+                  <Label className={styles.choice} key={option.code}>
+                    <RadioGroupItem id={option.code === form.plan_code ? "reg-plan_code" : undefined} value={option.code} />
                     <b>{option.name}</b>
                     <span>
                       {formatPrice(option.price_minor, option.currency)} per year
                       {option.is_placeholder ? " (sample price)" : ""}
                     </span>
-                  </label>
+                  </Label>
                 ))}
-              </div>
+              </RadioGroup>
               {errors.plan_code && <span className={styles.error}>{errors.plan_code}</span>}
             </fieldset>
 
             <fieldset className={styles.fieldset}>
               <legend className={styles.legend}>Organization</legend>
-              <div className={styles.choices} role="radiogroup" aria-label="Organization type" style={{ marginBottom: 20 }}>
+              <RadioGroup
+                className={styles.choices}
+                aria-label="Organization type"
+                name="organization_type"
+                onValueChange={(value) => setForm({ ...form, organization_type: value as OrganizationType })}
+                style={{ marginBottom: 20 }}
+                value={form.organization_type}
+              >
                 {(
                   [
                     ["university", "University", "A university, college, school or department."],
                     ["independent_organizer", "Independent conference organizer", "A society, association or organizing committee."],
                   ] as [OrganizationType, string, string][]
                 ).map(([value, label, help]) => (
-                  <label className={styles.choice} key={value}>
-                    <input checked={form.organization_type === value} name="organization_type" onChange={() => setForm({ ...form, organization_type: value })} type="radio" value={value} />
+                  <Label className={styles.choice} key={value}>
+                    <RadioGroupItem value={value} />
                     <b>{label}</b>
                     <span>{help}</span>
-                  </label>
+                  </Label>
                 ))}
-              </div>
+              </RadioGroup>
               <div className={styles.fields}>
                 {field(
                   "organization_name",
                   isOrganizer ? "Organization or conference name" : "University name",
-                  <input aria-describedby={describedBy("organization_name")} aria-invalid={Boolean(errors.organization_name)} autoComplete="organization" id="reg-organization_name" maxLength={255} onChange={set("organization_name")} value={form.organization_name} />,
+                  <Input aria-describedby={describedBy("organization_name")} aria-invalid={Boolean(errors.organization_name)} autoComplete="organization" id="reg-organization_name" maxLength={255} onChange={set("organization_name")} value={form.organization_name} />,
                   undefined,
                   true,
                 )}
                 {field(
                   "website",
                   "Website (optional)",
-                  <input aria-describedby={describedBy("website", true)} aria-invalid={Boolean(errors.website)} autoComplete="url" id="reg-website" inputMode="url" maxLength={500} onChange={set("website")} value={form.website} />,
+                  <Input aria-describedby={describedBy("website", true)} aria-invalid={Boolean(errors.website)} autoComplete="url" id="reg-website" inputMode="url" maxLength={500} onChange={set("website")} value={form.website} />,
                   "For example www.university.edu",
                 )}
                 {field(
                   "phone",
                   "Phone number",
-                  <input aria-describedby={describedBy("phone", true)} aria-invalid={Boolean(errors.phone)} autoComplete="tel" id="reg-phone" inputMode="tel" maxLength={40} onChange={set("phone")} type="tel" value={form.phone} />,
+                  <Input aria-describedby={describedBy("phone", true)} aria-invalid={Boolean(errors.phone)} autoComplete="tel" id="reg-phone" inputMode="tel" maxLength={40} onChange={set("phone")} type="tel" value={form.phone} />,
                   "With country code, for example +91 98765 43210",
                 )}
                 {field(
                   "address",
                   "Postal address",
-                  <textarea aria-describedby={describedBy("address")} aria-invalid={Boolean(errors.address)} autoComplete="street-address" id="reg-address" maxLength={1000} onChange={set("address")} rows={3} value={form.address} />,
+                  <Textarea aria-describedby={describedBy("address")} aria-invalid={Boolean(errors.address)} autoComplete="street-address" id="reg-address" maxLength={1000} onChange={set("address")} rows={3} value={form.address} />,
                   undefined,
                   true,
                 )}
@@ -265,18 +277,18 @@ function SubscriptionRegistration() {
                 {field(
                   "contact_name",
                   "Full name",
-                  <input aria-describedby={describedBy("contact_name")} aria-invalid={Boolean(errors.contact_name)} autoComplete="name" id="reg-contact_name" maxLength={255} onChange={set("contact_name")} value={form.contact_name} />,
+                  <Input aria-describedby={describedBy("contact_name")} aria-invalid={Boolean(errors.contact_name)} autoComplete="name" id="reg-contact_name" maxLength={255} onChange={set("contact_name")} value={form.contact_name} />,
                 )}
                 {field(
                   "designation",
                   "Designation",
-                  <input aria-describedby={describedBy("designation", true)} aria-invalid={Boolean(errors.designation)} autoComplete="organization-title" id="reg-designation" maxLength={255} onChange={set("designation")} value={form.designation} />,
+                  <Input aria-describedby={describedBy("designation", true)} aria-invalid={Boolean(errors.designation)} autoComplete="organization-title" id="reg-designation" maxLength={255} onChange={set("designation")} value={form.designation} />,
                   "For example Dean of Research or Conference Chair",
                 )}
                 {field(
                   "official_email",
                   "Official email",
-                  <input aria-describedby={describedBy("official_email", true)} aria-invalid={Boolean(errors.official_email)} autoComplete="email" id="reg-official_email" inputMode="email" maxLength={320} onChange={set("official_email")} type="email" value={form.official_email} />,
+                  <Input aria-describedby={describedBy("official_email", true)} aria-invalid={Boolean(errors.official_email)} autoComplete="email" id="reg-official_email" inputMode="email" maxLength={320} onChange={set("official_email")} type="email" value={form.official_email} />,
                   "This becomes the owner's sign-in. The activation link is sent here.",
                   true,
                 )}
@@ -284,9 +296,15 @@ function SubscriptionRegistration() {
             </fieldset>
 
             <div className={styles.formFoot}>
-              <button className={styles.button} disabled={submitting || !plans} type="submit">
+              <Button
+                variant="default"
+                size="lg"
+                loading={submitting}
+                disabled={submitting || !plans}
+                type="submit"
+                className={styles.button}>
                 {submitting ? "Saving your registration…" : "Continue to payment"}
-              </button>
+              </Button>
               <span>You will see the amount before paying. Nothing is charged yet.</span>
             </div>
           </form>

@@ -58,6 +58,22 @@ function watch(page, who) {
   page.on("pageerror", (e) => consoleIssues.push(`${who} PAGEERROR ${page.url().replace(BASE, "")} :: ${e.message.slice(0, 220)}`));
   page.on("dialog", (d) => d.accept());
 }
+// Every save button asks "Are you sure?" first (components/ui/confirm.tsx); this answers yes.
+async function confirmYes(p) {
+  const question = p.getByRole("alertdialog");
+  await question.waitFor({ timeout: 5000 });
+  await question.getByRole("button", { name: /^Yes, / }).click();
+  await question.waitFor({ state: "detached", timeout: 5000 }).catch(() => undefined);
+}
+
+// Destructive actions (Delete, Remove, Revoke) ask too; this presses the named button in the question.
+async function confirmWith(p, name) {
+  const question = p.getByRole("alertdialog");
+  await question.waitFor({ timeout: 5000 });
+  await question.getByRole("button", { name, exact: true }).click();
+  await question.waitFor({ state: "detached", timeout: 5000 }).catch(() => undefined);
+}
+
 const settle = async (page, ms = 600) => {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(ms);
@@ -91,7 +107,8 @@ async function signIn(page, where, who) {
       await page.fill("#university-slug", uni.slug);
       await page.fill("#university-owner-email", uni.owner.email);
       await page.fill("#university-owner-password", uni.owner.password);
-      await page.locator("form.record-form button[type=submit]").click();
+      await page.locator("form.record-form [data-save-button]").click();
+      await confirmYes(page);
       await page.getByText(uni.name).first().waitFor({ timeout: 10000 });
     });
   }
@@ -100,7 +117,8 @@ async function signIn(page, where, who) {
     await page.getByRole("button", { name: "Add university" }).first().click();
     await page.fill("#university-name", "Alpha Again");
     await page.fill("#university-slug", `alpha-${RUN}`);
-    await page.locator("form.record-form button[type=submit]").click();
+    await page.locator("form.record-form [data-save-button]").click();
+    await confirmYes(page);
     const err = page.locator(".form-error, [role=alert]").first();
     await err.waitFor({ timeout: 8000 });
     return await err.innerText();
@@ -117,7 +135,8 @@ async function signIn(page, where, who) {
       await page.fill("#conference-title", conf.title);
       await page.fill("#conference-year", "2026");
       await page.selectOption("#conference-university", { label: conf.uni });
-      await page.locator("form.record-form button[type=submit]").click();
+      await page.locator("form.record-form [data-save-button]").click();
+      await confirmYes(page);
       await page.getByText(conf.title).first().waitFor({ timeout: 10000 });
     });
   }
@@ -278,7 +297,7 @@ async function signIn(page, where, who) {
       if (result.violations.length) throw new Error("axe: " + result.violations.map((v) => `${v.id}:${v.nodes.length}`).join(", "));
     }
     await op.getByRole("button", { name: "Add 3 papers" }).click();
-    const report = op.locator(".research-paper-modal .research-paper-batch:not(.is-running)");
+    const report = op.locator(".research-paper-modal-panel .research-paper-batch:not(.is-running)");
     await report.waitFor({ timeout: 90000 });
     const text = await report.innerText();
     if (!/Added 3 of 3 papers from “Session papers”/.test(text)) throw new Error(text);
@@ -313,6 +332,7 @@ async function signIn(page, where, who) {
     const title = op.getByRole("textbox", { name: "Paper title" });
     await title.fill("Reviewed: Grid Stability Under Renewable Load");
     await op.getByRole("button", { name: "Save changes" }).click();
+    await confirmYes(op);
     await op.getByText(/changes saved/i).first().waitFor({ timeout: 10000 });
     await op.getByRole("button", { name: "Mark as finalized" }).click();
     await op.getByText(/paper finalized/i).first().waitFor({ timeout: 10000 });
@@ -334,6 +354,7 @@ async function signIn(page, where, who) {
     const venue = op.getByLabel(/^venue$/i).first();
     await venue.fill("Main Hall, Alpha University");
     await op.getByRole("button", { name: "Save front matter" }).first().click();
+    await confirmYes(op);
     await settle(op, 1200);
     await op.reload(); await settle(op, 1200);
     const value = await op.getByLabel(/^venue$/i).first().inputValue();
@@ -344,13 +365,14 @@ async function signIn(page, where, who) {
     await op.goto(`${researchBase()}/formatting-template`); await settle(op, 1200);
     const save = op.getByRole("button", { name: "Save template" }).first();
     if (!(await save.isDisabled())) throw new Error("Save should be disabled when nothing changed");
-    const slider = op.locator('input[type="range"]').first();
+    const slider = op.getByRole("slider").first();
     await slider.focus();
     await op.keyboard.press("ArrowRight");
     await save.click();
+    await confirmYes(op);
     await op.getByText("All changes saved").first().waitFor({ timeout: 10000 });
     await op.reload(); await settle(op, 1200);
-    return `top margin now ${await op.locator('input[type="range"]').first().inputValue()} mm after reload`;
+    return `top margin now ${await op.getByRole("slider").first().getAttribute("aria-valuenow")} mm after reload`;
   });
   await step(op, "research: cover image upload", async () => {
     const inputs = op.locator('input[type="file"]');
@@ -436,6 +458,7 @@ async function signIn(page, where, who) {
     const titleInput = op.locator("[role=dialog] input, dialog input").first();
     await titleInput.fill("Edited poster title");
     await op.getByRole("button", { name: /^save/i }).last().click();
+    await confirmYes(op);
     await op.getByText("Edited poster title").first().waitFor({ timeout: 10000 });
   });
   await step(op, "poster: reorder with the down arrow", async () => {
@@ -471,6 +494,7 @@ async function signIn(page, where, who) {
   await step(op, "poster: Delete a stored PDF (with confirmation)", async () => {
     const before = await op.getByRole("button", { name: "Download" }).count();
     await op.getByRole("button", { name: "Delete" }).first().click();
+    await confirmWith(op, "Delete");
     await settle(op, 1500);
     const after = await op.getByRole("button", { name: "Download" }).count();
     if (after !== before - 1) throw new Error(`${before} -> ${after}`);
@@ -481,9 +505,10 @@ async function signIn(page, where, who) {
   for (const role of ["editor", "viewer"]) {
     await step(op, `staff: owner invites a ${role} on the Staff page`, async () => {
       await op.goto(`${BASE}/university/staff`); await settle(op);
+      await op.getByRole("button", { name: "Invite someone" }).click();
       await op.getByLabel("Email address").fill(`${role}@alpha-${RUN}.example.org`);
       await op.getByLabel("Role", { exact: true }).selectOption(role);
-      await op.getByRole("button", { name: "Create invitation" }).click();
+      await op.getByRole("button", { name: "Invite", exact: true }).click();
       links[role] = await op.getByLabel("Invitation link").inputValue();
       if (!links[role].startsWith(`${BASE}/invitation?token=`)) throw new Error(links[role]);
     });
@@ -524,6 +549,7 @@ async function signIn(page, where, who) {
   await step(op, "staff: owner removes the viewer; the viewer is signed out", async () => {
     await op.goto(`${BASE}/university/staff`); await settle(op);
     await op.getByRole("button", { name: `Remove viewer@alpha-${RUN}.example.org` }).click();
+    await confirmWith(op, "Remove");
     await op.getByText(`viewer@alpha-${RUN}.example.org no longer has access.`).waitFor({ timeout: 10000 });
     await people.viewer.goto(`${BASE}/university/conferences`);
     await people.viewer.waitForURL(/\/university\/login/, { timeout: 15000 });
@@ -567,7 +593,9 @@ async function signIn(page, where, who) {
   });
   await step(op, "keyboard: staff invitation form works without a mouse", async () => {
     await op.goto(`${BASE}/university/staff`); await settle(op);
-    await op.getByLabel("Email address").focus();
+    await op.getByRole("button", { name: "Invite someone" }).focus();
+    await op.keyboard.press("Enter"); // opens the invite pop-up with the email field focused
+    await op.getByLabel("Email address").waitFor({ timeout: 5000 });
     await op.keyboard.type(`kb@alpha-${RUN}.example.org`);
     await op.keyboard.press("Tab");
     await op.keyboard.press("ArrowDown"); // role select: editor -> owner

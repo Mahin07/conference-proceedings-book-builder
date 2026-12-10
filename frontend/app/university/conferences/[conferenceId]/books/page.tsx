@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getBookPreview, listPosters, listResearchPapers, UNIVERSITY_SESSION_KEY } from "../../../../../lib/admin-api";
 import { useUniversityConference } from "../../../../../lib/use-university-conference";
+import { Button } from "@/components/ui/button";
+import { Loading } from "@/components/ui/loading";
 
 type BookOption = {
   number: string;
@@ -68,7 +70,7 @@ export default function UniversityBookSelectionPage() {
   return (
     <div className="university-book-selection bks">
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (
@@ -135,9 +137,9 @@ export default function UniversityBookSelectionPage() {
                                 : "Poster proceedings"}
                         </span>
                       </div>
-                      <Link className="university-book-option-action university-editorial-link go" href={targetUrl}>
-                        Open book <span aria-hidden="true">→</span>
-                      </Link>
+                      <Button asChild variant="link"><Link href={targetUrl} className="university-book-option-action university-editorial-link go">
+                          Open book <span aria-hidden="true">→</span>
+                        </Link></Button>
                     </div>
                     <Link className="university-book-option-cover-link" href={targetUrl}>
                       <span className="visually-hidden">{`Open ${book.title}: ${conference.title}`}</span>

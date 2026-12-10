@@ -6,7 +6,7 @@ import { readToken } from "../lib/poster-helpers";
 import styles from "./poster-workspace.module.css";
 
 /** Loads the image only once the thumbnail scrolls into view, so long lists stay quick. */
-export function Thumb({ conferenceId, posterId, alt }: { conferenceId: string; posterId: string; alt: string }) {
+export function Thumb({ conferenceId, posterId, alt, className }: { conferenceId: string; posterId: string; alt: string; className?: string }) {
   const holder = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [url, setUrl] = useState("");
@@ -47,7 +47,7 @@ export function Thumb({ conferenceId, posterId, alt }: { conferenceId: string; p
   }, [visible, conferenceId, posterId]);
 
   return (
-    <span className={styles.thumb} ref={holder}>
+    <span className={className ? `${styles.thumb} ${className}` : styles.thumb} ref={holder}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url ? <img src={url} alt={alt} /> : null}
     </span>

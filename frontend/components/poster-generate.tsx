@@ -36,6 +36,12 @@ import { CommitteeSheet } from "./committee-sheet";
 import { PosterInfoBody } from "./poster-info-page";
 import { useUniversityIdentity } from "../lib/university-identity";
 import styles from "./poster-generate.module.css";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/confirm";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 const LOGOS: HeaderLogoPosition[] = ["left", "center", "right"];
 const CONCURRENCY = 4;
@@ -251,6 +257,7 @@ function formatSize(bytes: number): string {
 }
 
 export function PosterGenerate({ conference, conferenceId }: { conference: Conference; conferenceId: string }) {
+  const [confirm, confirmDialog] = useConfirm();
   const { canEdit, canDelete } = useUniversityIdentity();
   const [downloads, setDownloads] = useState<GeneratedDownload[]>([]);
   const [serverBusy, setServerBusy] = useState<"" | "generate" | string>("");
@@ -388,7 +395,9 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
 
   const removeFile = async (item: GeneratedDownload) => {
     const token = window.sessionStorage.getItem(SESSION_KEY);
-    if (!token || serverBusy || !window.confirm(`Delete ${item.filename}? This cannot be undone.`)) return;
+    if (!token || serverBusy) return;
+    const ok = await confirm({ title: `Delete ${item.filename}?`, description: "The PDF is removed from the server. This cannot be undone.", confirmLabel: "Delete", tone: "destructive" });
+    if (!ok) return;
     setServerBusy(item.id);
     try {
       await deleteDownload(conferenceId, item.id, token);
@@ -502,14 +511,18 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
     window.setTimeout(() => window.print(), 300);
   };
 
-  if (loading) return <p className={styles.state} role="status">Loading the book…</p>;
+  if (loading) return <p className={styles.state} role="status"><Loading inline label="Loading the book" /></p>;
   if (error) {
     return (
       <div className={styles.state} role="alert">
         <p>{error}</p>
-        <button className={styles.btn} onClick={() => setReload((value) => value + 1)} type="button">
+        <Button
+          variant="outline"
+          onClick={() => setReload((value) => value + 1)}
+          type="button"
+          className={styles.btn}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -517,9 +530,9 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
     return (
       <div className={styles.state} role="status">
         <p>This Poster Book has no posters yet, so there is nothing to generate.</p>
-        <Link className={styles.btn} href={base}>
-          Import posters
-        </Link>
+        <Button asChild variant="outline"><Link href={base} className={styles.btn}>
+            Import posters
+          </Link></Button>
       </div>
     );
   }
@@ -568,14 +581,15 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
             </p>
           </div>
           {canEdit ? (
-            <button
-              className={`${styles.btn} ${styles.primary}`}
+            <Button
+              variant="default"
+              loading={generation.starting}
               disabled={Boolean(serverBusy) || generation.starting || generation.active}
               onClick={createOnServer}
               type="button"
-            >
+              className={`${styles.btn} ${styles.primary}`}>
               {generation.starting ? "Starting…" : generation.active ? "Creating PDF…" : "Create PDF"}
-            </button>
+            </Button>
           ) : (
             <span className={styles.hint}>Your role can view and download PDFs; owners and editors create them.</span>
           )}
@@ -589,14 +603,19 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
           </div>
         )}
         <div className={styles.serverOptions}>
-          <label className={styles.toggle}>
-            <input checked={includeFront} disabled={!fm} onChange={(event) => setIncludeFront(event.target.checked)} type="checkbox" />
+          <Label className={styles.toggle}>
+            <Checkbox
+              checked={includeFront}
+              disabled={!fm}
+              onCheckedChange={(value) => setIncludeFront(value === true)} />
             Include front matter
-          </label>
-          <label className={styles.toggle}>
-            <input checked={includeCovers} onChange={(event) => setIncludeCovers(event.target.checked)} type="checkbox" />
+          </Label>
+          <Label className={styles.toggle}>
+            <Checkbox
+              checked={includeCovers}
+              onCheckedChange={(value) => setIncludeCovers(value === true)} />
             Include front and back cover
-          </label>
+          </Label>
         </div>
         {serverMessage && (
           <div className={serverMessage.tone === "error" ? styles.errorBox : styles.okBox} role={serverMessage.tone === "error" ? "alert" : "status"}>
@@ -623,13 +642,26 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
                   </small>
                 </div>
                 <div className={styles.fileActions}>
-                  <button className={styles.btn} disabled={Boolean(serverBusy)} onClick={() => void saveFile(item)} type="button">
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    loading={serverBusy === item.id}
+                    disabled={Boolean(serverBusy)}
+                    onClick={() => void saveFile(item)}
+                    type="button"
+                    className={cn(styles.btn, "bg-transparent")}>
                     {serverBusy === item.id ? "Working…" : "Download"}
-                  </button>
+                  </Button>
                   {canDelete && (
-                    <button className={styles.btn} disabled={Boolean(serverBusy)} onClick={() => void removeFile(item)} type="button">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      disabled={Boolean(serverBusy)}
+                      onClick={() => void removeFile(item)}
+                      type="button"
+                      className={styles.btn}>
                       Delete
-                    </button>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -650,14 +682,19 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
               : "No numbering or front-matter warnings."}{" "}
             <Link href={`${base}/preflight`}>Open Preflight</Link>
           </p>
-          <label className={styles.toggle}>
-            <input checked={includeFront} disabled={!fm} onChange={(event) => setIncludeFront(event.target.checked)} type="checkbox" />
+          <Label className={styles.toggle}>
+            <Checkbox
+              checked={includeFront}
+              disabled={!fm}
+              onCheckedChange={(value) => setIncludeFront(value === true)} />
             Include front matter (title page, committee, preface, contents)
-          </label>
-          <label className={styles.toggle}>
-            <input checked={includeCovers} onChange={(event) => setIncludeCovers(event.target.checked)} type="checkbox" />
+          </Label>
+          <Label className={styles.toggle}>
+            <Checkbox
+              checked={includeCovers}
+              onCheckedChange={(value) => setIncludeCovers(value === true)} />
             Include front and back cover
-          </label>
+          </Label>
         </li>
 
         <li className={styles.step}>
@@ -665,9 +702,14 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
             <span className={styles.num}>{assets ? "✓" : "2"}</span> Prepare pages
           </h2>
           <p className={styles.hint}>Downloads every poster image and logo so the whole book can be laid out. Large books take a moment.</p>
-          <button className={styles.btn} disabled={preparing} onClick={() => void prepare()} type="button">
+          <Button
+            variant="outline"
+            disabled={preparing}
+            onClick={() => void prepare()}
+            type="button"
+            className={styles.btn}>
             {preparing ? `Preparing… ${percent}%` : assets ? "Prepare again" : "Prepare book"}
-          </button>
+          </Button>
           {preparing && (
             <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
               <i style={{ width: `${percent}%` }} />
@@ -694,9 +736,14 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
             Opens your browser’s print dialog. Choose <b>Save as PDF</b> as the destination, <b>A4</b> paper, margins <b>None</b>, scale <b>100%</b>, and turn on{" "}
             <b>Background graphics</b>.
           </p>
-          <button className={`${styles.btn} ${styles.primary}`} disabled={!assets || preparing} onClick={print} type="button">
+          <Button
+            variant="default"
+            disabled={!assets || preparing}
+            onClick={print}
+            type="button"
+            className={`${styles.btn} ${styles.primary}`}>
             Save as PDF
-          </button>
+          </Button>
           {!assets && <span className={styles.hint}>Prepare the book first.</span>}
         </li>
       </ol>
@@ -714,6 +761,7 @@ export function PosterGenerate({ conference, conferenceId }: { conference: Confe
           </div>,
           document.body,
         )}
+      {confirmDialog}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorMessage, getConferenceHistory, UNIVERSITY_SESSION_KEY } from "../lib/admin-api";
 import type { ConferenceHistory, HistoryEvent } from "../lib/admin-api";
 import styles from "./history-view.module.css";
+import { Button } from "@/components/ui/button";
 
 const AREA_LABEL: Record<string, string> = {
   front_matter: "Front matter",
@@ -115,9 +116,14 @@ export function HistoryView({ conferenceId, bookType }: { conferenceId: string; 
       <div className={styles.state} role="alert">
         <p>{error}</p>
         <div className={styles.row}>
-          <button className={styles.btn} onClick={load} type="button">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            type="button"
+            className={styles.btn}>
             Try again
-          </button>
+          </Button>
           <Link className={styles.link} href={bookUrl}>
             ← Back to book
           </Link>
@@ -149,24 +155,38 @@ export function HistoryView({ conferenceId, bookType }: { conferenceId: string; 
 
       <div className={styles.toolbar}>
         <div className={styles.chips} role="group" aria-label="Filter by area">
-          <button aria-pressed={filter === "all"} className={`${styles.chip} ${filter === "all" ? styles.on : ""}`} onClick={() => setFilter("all")} type="button">
+          <Button
+            variant={(filter === "all" ? "brand" : "secondary")}
+            size="sm"
+            aria-pressed={filter === "all"}
+            onClick={() => setFilter("all")}
+            type="button"
+            className={`${styles.chip} ${filter === "all" ? styles.on : "bg-[#e3f1f0] text-peacock-950 hover:bg-[#d4ebe9] hover:text-peacock-950"}`}>
             All ({events.length})
-          </button>
+          </Button>
           {areas.map(([area, count]) => (
-            <button
+            <Button
+              variant={(filter === area ? "brand" : "secondary")}
+              size="sm"
               aria-pressed={filter === area}
-              className={`${styles.chip} ${filter === area ? styles.on : ""}`}
               key={area}
               onClick={() => setFilter(area)}
               type="button"
-            >
+              className={`${styles.chip} ${filter === area ? styles.on : "bg-[#e3f1f0] text-peacock-950 hover:bg-[#d4ebe9] hover:text-peacock-950"}`}>
               {AREA_LABEL[area] ?? area} ({count})
-            </button>
+            </Button>
           ))}
         </div>
-        <button className={styles.btn} disabled={loading} onClick={load} type="button">
+        <Button
+          variant="outline"
+          size="sm"
+          loading={loading}
+          disabled={loading}
+          onClick={load}
+          type="button"
+          className={styles.btn}>
           {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        </Button>
       </div>
 
       {error && (

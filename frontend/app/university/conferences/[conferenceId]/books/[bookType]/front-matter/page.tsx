@@ -3,6 +3,7 @@
 import { notFound, useParams } from "next/navigation";
 import { FrontMatter } from "../../../../../../../components/front-matter";
 import { useUniversityConference } from "../../../../../../../lib/use-university-conference";
+import { Loading } from "@/components/ui/loading";
 
 export default function UniversityFrontMatterPage() {
   const params = useParams<{ conferenceId: string; bookType: string }>();
@@ -17,7 +18,7 @@ export default function UniversityFrontMatterPage() {
   return (
     <div>
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (

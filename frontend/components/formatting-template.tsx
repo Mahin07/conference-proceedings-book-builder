@@ -33,6 +33,15 @@ import { ReadOnlyFence } from "./read-only-fence";
 
 import { positions, defaults, pickAssets, logoField, pt, mm, defaultsFor } from "../lib/formatting-defaults";
 import type { Props, LogoUrls, PageKind, BookData, BookPage, Notice } from "../lib/formatting-defaults";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
+import { FormActions, SaveButton } from "@/components/ui/confirm";
+import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Loading, LoadingText } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 function Range({
   label,
   value,
@@ -52,21 +61,14 @@ function Range({
 }) {
   const decimals = step < 1 ? (String(step).split(".")[1]?.length ?? 2) : 0;
   return (
-    <label className={styles.rng}>
+    <div className={styles.rng}>
       <span>{label}</span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
+      <Slider min={min} max={max} step={step} value={[value]} onValueChange={([next]) => onChange(next)} thumbLabel={label} />
       <b>
         {value.toFixed(decimals)}
         {unit}
       </b>
-    </label>
+    </div>
   );
 }
 
@@ -422,7 +424,7 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && (target.closest("input, select, textarea, [contenteditable='true']") || event.altKey || event.ctrlKey || event.metaKey)) return;
+      if (target && (target.closest("input, select, textarea, [contenteditable='true'], [role='slider'], [role='tab'], [role='radio'], [role='menuitem']") || event.altKey || event.ctrlKey || event.metaKey)) return;
       if (event.key === "ArrowRight") go(1);
       if (event.key === "ArrowLeft") go(-1);
     };
@@ -527,96 +529,98 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
         <div className={styles.tools}>
           {canEdit && (
             <span className={`${styles.status} ${dirty ? styles.statusDirty : ""}`} role="status">
-              {loading ? "Loading…" : dirty ? "Unsaved changes" : "All changes saved"}
+              {loading ? <LoadingText>Loading</LoadingText> : dirty ? "Unsaved changes" : "All changes saved"}
             </span>
           )}
-          {canEdit && (
-            <button disabled={loading || saving} onClick={resetToDefault} type="button">
-              Reset to default
-            </button>
-          )}
-          <Link
-            className={styles.previewLink}
-            href={`/university/conferences/${encodeURIComponent(conferenceId)}/books/${bookType}/preview`}
-          >
-            Preview in book
-          </Link>
-          {canEdit ? (
-            <button
-              className={styles.primary}
-              disabled={saving || loading || !dirty}
-              onClick={() => void save()}
-              type="button"
+          <Button asChild variant="outline">
+            <Link
+              className={styles.previewLink}
+              href={`/university/conferences/${encodeURIComponent(conferenceId)}/books/${bookType}/preview`}
             >
-              {saving ? "Saving…" : "Save template"}
-            </button>
-          ) : (
-            <span className={styles.status}>View only</span>
-          )}
+              Preview in book
+            </Link>
+          </Button>
+          {!canEdit && <span className={styles.status}>View only</span>}
         </div>
       </section>
       {notice && (
         <p className={`${styles.notice} ${notice.tone === "error" ? styles.noticeError : ""}`} role={notice.tone === "error" ? "alert" : "status"}>
           <span>{notice.text}</span>
-          <button aria-label="Dismiss message" onClick={() => setNotice(null)} type="button">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Dismiss message"
+            onClick={() => setNotice(null)}
+            type="button">
             ×
-          </button>
+          </Button>
         </p>
       )}
       <div className={styles.grid}>
         <aside className={styles.left} aria-label="Template controls">
-          <ReadOnlyFence disabled={!canEdit}>
-            <details open>
-              <summary>Page</summary>
+          {/* Panel headings stay clickable for viewers; the fields inside each panel are read-only for them. */}
+            <Accordion defaultValue={["page"]} type="multiple">
+            <AccordionItem value="page">
+              <AccordionTrigger>Page</AccordionTrigger>
+              <AccordionContent>
+              <ReadOnlyFence disabled={!canEdit}>
               <div>
-                <label>
+                <Label>
                   Page size
-                  <select disabled>
+                  <NativeSelect disabled>
                     <option>A4, 210 × 297 mm</option>
-                  </select>
-                </label>
+                  </NativeSelect>
+                </Label>
                 <p>A4 is fixed for this edition.</p>
                 <Range label="Top margin" value={settings.page_top} min={8} max={30} unit=" mm" onChange={(v) => set("page_top", v)} />
                 <Range label="Bottom margin" value={settings.page_bottom} min={18} max={42} unit=" mm" onChange={(v) => set("page_bottom", v)} />
                 <Range label="Side margins" value={settings.page_side} min={12} max={32} unit=" mm" onChange={(v) => set("page_side", v)} />
               </div>
-            </details>
-            <details>
-              <summary>{isPoster ? "Caption typography" : "Paper typography"}</summary>
+              </ReadOnlyFence>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="panel-2">
+              <AccordionTrigger>{isPoster ? "Caption typography" : "Paper typography"}</AccordionTrigger>
+              <AccordionContent>
+              <ReadOnlyFence disabled={!canEdit}>
               <div>
-                <label>
+                <Label>
                   Typeface
-                  <select
+                  <NativeSelect
                     value={settings.paper_font_family}
                     onChange={(event) => set("paper_font_family", event.target.value as FormattingTemplateSettings["paper_font_family"])}
                   >
                     <option value="serif">Serif</option>
                     <option value="sans">Sans serif</option>
-                  </select>
-                </label>
+                  </NativeSelect>
+                </Label>
                 <Range label={isPoster ? "Caption title size" : "Paper title size"} value={settings.paper_title_size} min={12} max={30} step={0.5} unit=" pt" onChange={(v) => set("paper_title_size", v)} />
                 <Range label={isPoster ? "Caption text size" : "Body text size"} value={settings.paper_body_size} min={8} max={14} step={0.5} unit=" pt" onChange={(v) => set("paper_body_size", v)} />
                 <Range label={isPoster ? "Caption line spacing" : "Body line spacing"} value={settings.paper_line_spacing} min={1.1} max={2} step={0.05} unit="" onChange={(v) => set("paper_line_spacing", Math.round(v * 100) / 100)} />
               </div>
-            </details>
-            <details>
-              <summary>Header and logos</summary>
+              </ReadOnlyFence>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="panel-3">
+              <AccordionTrigger>Header and logos</AccordionTrigger>
+              <AccordionContent>
+              <ReadOnlyFence disabled={!canEdit}>
               <div>
                 <Toggle label="Show header" value={settings.header_on} onChange={(v) => set("header_on", v)} />
                 {settings.header_on && (
                   <>
-                    <label>
+                    <Label>
                       Conference name
-                      <input maxLength={500} value={settings.header_conf} onChange={(event) => set("header_conf", event.target.value)} />
-                    </label>
-                    <label>
+                      <Input maxLength={500} value={settings.header_conf} onChange={(event) => set("header_conf", event.target.value)} />
+                    </Label>
+                    <Label>
                       Organization
-                      <input maxLength={500} value={settings.header_org} onChange={(event) => set("header_org", event.target.value)} />
-                    </label>
-                    <label>
+                      <Input maxLength={500} value={settings.header_org} onChange={(event) => set("header_org", event.target.value)} />
+                    </Label>
+                    <Label>
                       Conference year
-                      <input maxLength={20} value={settings.header_year} onChange={(event) => set("header_year", event.target.value)} />
-                    </label>
+                      <Input maxLength={20} value={settings.header_year} onChange={(event) => set("header_year", event.target.value)} />
+                    </Label>
                     <Toggle label="Rule under the header" value={settings.header_rule} onChange={(v) => set("header_rule", v)} />
                     <Toggle label="Show logos in the header" value={settings.header_logos} onChange={(v) => set("header_logos", v)} />
                     {settings.header_logos && (
@@ -645,13 +649,24 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                                 }}
                               />
                               <div className={styles.coverActions}>
-                                <button disabled={busy === position} type="button" onClick={() => logoInputs.current[position]?.click()}>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  loading={busy === position}
+                                  disabled={busy === position}
+                                  type="button"
+                                  onClick={() => logoInputs.current[position]?.click()}>
                                   {busy === position ? "Working…" : hasLogo ? `Replace ${position} logo` : `Upload ${position} logo`}
-                                </button>
+                                </Button>
                                 {hasLogo && (
-                                  <button disabled={busy === position} type="button" onClick={() => void removeLogo(position)}>
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    disabled={busy === position}
+                                    type="button"
+                                    onClick={() => void removeLogo(position)}>
                                     Use built-in
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                               {hasLogo && <small>{String(settings[logoField(position, "name")])}</small>}
@@ -664,20 +679,24 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                   </>
                 )}
               </div>
-            </details>
-            <details>
-              <summary>Footer and numbering</summary>
+              </ReadOnlyFence>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="panel-4">
+              <AccordionTrigger>Footer and numbering</AccordionTrigger>
+              <AccordionContent>
+              <ReadOnlyFence disabled={!canEdit}>
               <div>
                 <Toggle label="Show footer" value={settings.footer_on} onChange={(v) => set("footer_on", v)} />
                 {settings.footer_on && (
                   <>
-                    <label>
+                    <Label>
                       Footer text
-                      <input maxLength={500} value={settings.footer_text} onChange={(event) => set("footer_text", event.target.value)} />
-                    </label>
-                    <label>
+                      <Input maxLength={500} value={settings.footer_text} onChange={(event) => set("footer_text", event.target.value)} />
+                    </Label>
+                    <Label>
                       Page number position
-                      <select
+                      <NativeSelect
                         value={settings.footer_position}
                         onChange={(event) => set("footer_position", event.target.value as FormattingTemplateSettings["footer_position"])}
                       >
@@ -685,8 +704,8 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                         <option value="center">Center</option>
                         <option value="right">Right</option>
                         <option value="outer">Outer edge</option>
-                      </select>
-                    </label>
+                      </NativeSelect>
+                    </Label>
                     <Toggle label="Rule above the footer" value={settings.footer_rule} onChange={(v) => set("footer_rule", v)} />
                   </>
                 )}
@@ -695,32 +714,40 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                   Arabic numerals from {noun} 1.
                 </p>
               </div>
-            </details>
-            <details>
-              <summary>Contents page</summary>
+              </ReadOnlyFence>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="panel-5">
+              <AccordionTrigger>Contents page</AccordionTrigger>
+              <AccordionContent>
+              <ReadOnlyFence disabled={!canEdit}>
               <div>
                 <Toggle label="Dot leaders" value={settings.toc_leaders} onChange={(v) => set("toc_leaders", v)} />
                 <Toggle label="Show paper numbers" value={settings.toc_numbers} onChange={(v) => set("toc_numbers", v)} />
                 <Range label="Entry size" value={settings.toc_size} min={7} max={11} step={0.5} unit=" pt" onChange={(v) => set("toc_size", v)} />
               </div>
-            </details>
-            <details>
-              <summary>
+              </ReadOnlyFence>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="panel-6">
+              <AccordionTrigger>
                 Cover design <em>Optional image</em>
-              </summary>
+              </AccordionTrigger>
+              <AccordionContent>
+              <ReadOnlyFence disabled={!canEdit}>
               <div>
                 <Range label="Cover title size" value={settings.cover_title_size} min={18} max={42} unit=" pt" onChange={(v) => set("cover_title_size", v)} />
                 <Range label="Cover text size" value={settings.cover_text_size} min={8} max={20} step={0.5} unit=" pt" onChange={(v) => set("cover_text_size", v)} />
-                <label>
+                <Label>
                   Cover text alignment
-                  <select
+                  <NativeSelect
                     value={settings.cover_text_align}
                     onChange={(event) => set("cover_text_align", event.target.value as FormattingTemplateSettings["cover_text_align"])}
                   >
                     <option value="left">Left</option>
                     <option value="center">Centered</option>
-                  </select>
-                </label>
+                  </NativeSelect>
+                </Label>
                 <p>Optional. Add a background image to the cover while keeping all conference information visible.</p>
                 <input
                   ref={fileRef}
@@ -737,59 +764,91 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                   <>
                     <b>{settings.cover_image_name}</b>
                     <div className={styles.coverActions}>
-                      <button disabled={busy === "cover"} type="button" onClick={() => fileRef.current?.click()}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy === "cover"}
+                        type="button"
+                        onClick={() => fileRef.current?.click()}>
                         Replace image
-                      </button>
-                      <button disabled={busy === "cover"} type="button" onClick={() => void removeCover()}>
+                      </Button>
+                      <Button
+                        variant="link-destructive"
+                        size="sm"
+                        disabled={busy === "cover"}
+                        type="button"
+                        onClick={() => void removeCover()}>
                         Remove image
-                      </button>
+                      </Button>
                     </div>
                   </>
                 ) : (
                   <div className={styles.coverActions}>
-                    <button disabled={busy === "cover"} type="button" onClick={() => fileRef.current?.click()}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={busy === "cover"}
+                      disabled={busy === "cover"}
+                      type="button"
+                      onClick={() => fileRef.current?.click()}>
                       {busy === "cover" ? "Working…" : "Upload image"}
-                    </button>
+                    </Button>
                   </div>
                 )}
                 <Range label="Overlay" value={settings.cover_overlay} min={0} max={85} step={5} unit="%" onChange={(v) => set("cover_overlay", v)} />
                 <p>PNG, JPG or WebP, up to 10 MB. Used on the cover only. Without an image the cover stays exactly as it is.</p>
               </div>
-            </details>
-          </ReadOnlyFence>
+              </ReadOnlyFence>
+              </AccordionContent>
+            </AccordionItem>
+            </Accordion>
         </aside>
 
+        <Tabs asChild onValueChange={(value) => jump(value as PageKind)} plain value={page.kind}>
         <section className={styles.center}>
-          <div className={styles.tabs} role="tablist" aria-label="Page type">
+          <TabsList aria-label="Page type" className={styles.tabs} variant="plain">
             {(["cover", "title", "contents", "paper"] as const).map((value) => (
-              <button
-                aria-selected={page.kind === value}
+              <TabsTrigger
                 className={page.kind === value ? styles.active : ""}
                 disabled={value === "paper" && papers.length === 0}
                 key={value}
-                onClick={() => jump(value)}
-                role="tab"
-                type="button"
+                plain
+                value={value}
               >
                 {PAGE_LABEL[value]}
-              </button>
+              </TabsTrigger>
             ))}
-          </div>
+          </TabsList>
           <div className={styles.pager}>
-            <button aria-label="Previous page" disabled={safeIndex === 0} onClick={() => go(-1)} type="button">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-[#1d3336] hover:text-[#1d3336]"
+              aria-label="Previous page"
+              disabled={safeIndex === 0}
+              onClick={() => go(-1)}
+              type="button">
               ‹ Previous
-            </button>
+            </Button>
             <div aria-live="polite">
               <strong>{pageName}</strong>
               <span>
                 Page {safeIndex + 1} of {pages.length}
               </span>
             </div>
-            <button aria-label="Next page" disabled={safeIndex === lastIndex} onClick={() => go(1)} type="button">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-[#1d3336] hover:text-[#1d3336]"
+              aria-label="Next page"
+              disabled={safeIndex === lastIndex}
+              onClick={() => go(1)}
+              type="button">
               Next ›
-            </button>
+            </Button>
           </div>
-          <div aria-label="Page preview" className={styles.stage} role="region" tabIndex={0}>
+          <TabsContent asChild value={page.kind}>
+          <div aria-label="Page preview" className={styles.stage} tabIndex={0}>
             <div className={styles.pageWrap}>
               <div className={styles.rulerTop} aria-hidden="true">
                 {[0, 50, 100, 150, 200].map((value) => (
@@ -903,7 +962,7 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img alt={title} src={posterUrl} />
                                 ) : (
-                                  <small>Loading poster image…</small>
+                                  <small><Loading inline label="Loading poster image" /></small>
                                 )}
                               </div>
                             </div>
@@ -946,7 +1005,9 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
               </div>
             </div>
           </div>
+          </TabsContent>
         </section>
+        </Tabs>
 
         <aside className={styles.right}>
           <p>Selected page</p>
@@ -981,6 +1042,26 @@ export function FormattingTemplate({ conference, conferenceId, bookType = "resea
           <p className={styles.hint}>Tip: use the ← and → keys to move between pages.</p>
         </aside>
       </div>
+      {canEdit && (
+        <FormActions className="mt-0 rounded-none bg-white/95 px-10 py-3 max-md:px-5">
+          <span className={`${styles.status} ${dirty ? styles.statusDirty : ""} mr-auto`}>
+            {dirty ? "You have unsaved changes to this template." : "No unsaved changes."}
+          </span>
+          <Button disabled={loading || saving} onClick={resetToDefault} type="button" variant="outline">
+            Reset to default
+          </Button>
+          <SaveButton
+            className={styles.primary}
+            confirmDescription="The template will be applied to the cover, front matter and every page of this book."
+            disabled={saving || loading || !dirty}
+            loading={saving}
+            onSave={() => save()}
+            variant="brand"
+          >
+            {saving ? "Saving…" : "Save template"}
+          </SaveButton>
+        </FormActions>
+      )}
     </main>
   );
 }

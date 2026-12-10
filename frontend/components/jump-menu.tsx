@@ -7,6 +7,7 @@ import { apiRequest, errorMessage, UNIVERSITY_SESSION_KEY } from "../lib/admin-a
 import type { Conference } from "../lib/admin-api";
 import { BOOKS, bookPath, booksPath, conferencePath, parseUniversityPath } from "../lib/site-nav";
 import type { BookKey } from "../lib/site-nav";
+import { Loading } from "@/components/ui/loading";
 
 /** "Go to" menu: every page of the current conference, and a list of conferences to switch to. */
 export function JumpMenu() {
@@ -81,7 +82,7 @@ export function JumpMenu() {
           <div className="cbm-jump-col">
             <p>{conferenceId ? "Switch conference" : "Open a conference"}</p>
             {error && <span className="cbm-jump-note">{error}</span>}
-            {!conferences && !error && <span className="cbm-jump-note">Loading…</span>}
+            {!conferences && !error && <span className="cbm-jump-note"><Loading inline label="Loading" /></span>}
             {conferences && others.length === 0 && <span className="cbm-jump-note">No other conferences.</span>}
             {others.slice(0, 8).map((item) => (
               <Link href={booksPath(item.id)} key={item.id} role="menuitem" title={item.title}>

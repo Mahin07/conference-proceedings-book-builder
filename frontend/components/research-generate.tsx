@@ -15,6 +15,12 @@ import { useGenerationJob } from "../lib/use-generation-job";
 import { GenerationProgress } from "./generation-progress";
 import { useUniversityIdentity } from "../lib/university-identity";
 import styles from "./poster-generate.module.css";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/confirm";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 function formatSize(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -22,6 +28,7 @@ function formatSize(bytes: number): string {
 
 /** Creates the Research Paper Book PDF on the server and lists the saved files. */
 export function ResearchGenerate({ conference, conferenceId }: { conference: Conference; conferenceId: string }) {
+  const [confirm, confirmDialog] = useConfirm();
   const { canEdit, canDelete } = useUniversityIdentity();
   const [book, setBook] = useState<BookPreview | null>(null);
   const [downloads, setDownloads] = useState<GeneratedDownload[]>([]);
@@ -111,7 +118,9 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
 
   const remove = async (item: GeneratedDownload) => {
     const token = window.sessionStorage.getItem(SESSION_KEY);
-    if (!token || busy || !window.confirm(`Delete ${item.filename}? This cannot be undone.`)) return;
+    if (!token || busy) return;
+    const ok = await confirm({ title: `Delete ${item.filename}?`, description: "The PDF is removed from the server. This cannot be undone.", confirmLabel: "Delete", tone: "destructive" });
+    if (!ok) return;
     setBusy(item.id);
     try {
       await deleteDownload(conferenceId, item.id, token);
@@ -123,14 +132,18 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
     }
   };
 
-  if (loading) return <p className={styles.state} role="status">Loading the book…</p>;
+  if (loading) return <p className={styles.state} role="status"><Loading inline label="Loading the book" /></p>;
   if (error) {
     return (
       <div className={styles.state} role="alert">
         <p>{error}</p>
-        <button className={styles.btn} onClick={() => setReload((value) => value + 1)} type="button">
+        <Button
+          variant="outline"
+          onClick={() => setReload((value) => value + 1)}
+          type="button"
+          className={styles.btn}>
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -139,9 +152,9 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
     return (
       <div className={styles.state} role="status">
         <p>This Research Paper Book has no papers yet, so there is nothing to generate.</p>
-        <Link className={styles.btn} href={base}>
-          Upload papers
-        </Link>
+        <Button asChild variant="default"><Link href={base} className={styles.btn}>
+            Upload papers
+          </Link></Button>
       </div>
     );
   }
@@ -180,14 +193,15 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
             <p className={styles.hint}>The file is stored on the server, recorded in History, and available to everyone in your university. The newest 10 files are kept.</p>
           </div>
           {canEdit ? (
-            <button
-              className={`${styles.btn} ${styles.primary}`}
+            <Button
+              variant="default"
+              loading={generation.starting}
               disabled={Boolean(busy) || generation.starting || generation.active}
               onClick={create}
               type="button"
-            >
+              className={`${styles.btn} ${styles.primary}`}>
               {generation.starting ? "Starting…" : generation.active ? "Creating PDF…" : "Create PDF"}
-            </button>
+            </Button>
           ) : (
             <span className={styles.hint}>Your role can view and download PDFs; owners and editors create them.</span>
           )}
@@ -201,18 +215,22 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
           </div>
         )}
         <div className={styles.serverOptions}>
-          <label className={styles.toggle}>
-            <input checked={includeFront} onChange={(event) => setIncludeFront(event.target.checked)} type="checkbox" />
+          <Label className={styles.toggle}>
+            <Checkbox
+              checked={includeFront}
+              onCheckedChange={(value) => setIncludeFront(value === true)} />
             Include front matter
-          </label>
-          <label className={styles.toggle}>
-            <input checked={includeCovers} onChange={(event) => setIncludeCovers(event.target.checked)} type="checkbox" />
+          </Label>
+          <Label className={styles.toggle}>
+            <Checkbox
+              checked={includeCovers}
+              onCheckedChange={(value) => setIncludeCovers(value === true)} />
             Include front and back cover
-          </label>
-          <label className={styles.toggle} title="Leave off if your papers already carry their own page numbers">
-            <input checked={stamp} onChange={(event) => setStamp(event.target.checked)} type="checkbox" />
+          </Label>
+          <Label className={styles.toggle} title="Leave off if your papers already carry their own page numbers">
+            <Checkbox checked={stamp} onCheckedChange={(value) => setStamp(value === true)} />
             Print the book’s page number on original PDF pages
-          </label>
+          </Label>
         </div>
         {message && (
           <div className={message.tone === "error" ? styles.errorBox : styles.okBox} role={message.tone === "error" ? "alert" : "status"}>
@@ -238,13 +256,26 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
                   </small>
                 </div>
                 <div className={styles.fileActions}>
-                  <button className={styles.btn} disabled={Boolean(busy)} onClick={() => void save(item)} type="button">
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    loading={busy === item.id}
+                    disabled={Boolean(busy)}
+                    onClick={() => void save(item)}
+                    type="button"
+                    className={cn(styles.btn, "bg-transparent")}>
                     {busy === item.id ? "Working…" : "Download"}
-                  </button>
+                  </Button>
                   {canDelete && (
-                    <button className={styles.btn} disabled={Boolean(busy)} onClick={() => void remove(item)} type="button">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      disabled={Boolean(busy)}
+                      onClick={() => void remove(item)}
+                      type="button"
+                      className={styles.btn}>
                       Delete
-                    </button>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -256,6 +287,7 @@ export function ResearchGenerate({ conference, conferenceId }: { conference: Con
       <p className={styles.hint}>
         Check the result first in the <Link href={`${base}/preview`}>preview</Link>. Page numbers in the contents count from the first paper page.
       </p>
+      {confirmDialog}
     </div>
   );
 }

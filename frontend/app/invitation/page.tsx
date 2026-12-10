@@ -6,6 +6,10 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import { AuthAside } from "../../components/auth-aside";
 import { acceptInvitation, ApiError, inspectInvitation, InvitationInfo, UNIVERSITY_SESSION_KEY } from "../../lib/admin-api";
 import { roleLabel } from "../../lib/roles";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 const MIN_LENGTH = 12;
 
@@ -82,11 +86,11 @@ function InvitationForm() {
                 {loadError}
               </div>
               <p className="login-footnote" style={{ marginTop: "24px" }}>
-                <Link href="/university/login">Go to sign in</Link>
+                <Button asChild variant="link" size="sm"><Link href="/university/login">Go to sign in</Link></Button>
               </p>
             </>
           ) : !info ? (
-            <p aria-live="polite">Checking the invitation…</p>
+            <p aria-live="polite"><Loading inline label="Checking the invitation" /></p>
           ) : (
             <>
               <p className="fine">
@@ -99,11 +103,11 @@ function InvitationForm() {
                 </div>
               )}
               <form className="form-stack" noValidate onSubmit={submit}>
-                <input autoComplete="username" hidden readOnly type="email" value={info.email} />
-                <label className="field" htmlFor="invPw">
+                <Input autoComplete="username" hidden readOnly type="email" value={info.email} />
+                <Label className="field" htmlFor="invPw">
                   <span className="lbl">{info.account_exists ? "Your current password" : "Choose a password"}</span>
                   <span className="pwrow">
-                    <input
+                    <Input
                       autoComplete={info.account_exists ? "current-password" : "new-password"}
                       className="inp"
                       id="invPw"
@@ -112,16 +116,21 @@ function InvitationForm() {
                       type={showPassword ? "text" : "password"}
                       value={password}
                     />
-                    <button aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)} type="button">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((value) => !value)}
+                      type="button">
                       {showPassword ? "Hide" : "Show"}
-                    </button>
+                    </Button>
                   </span>
-                </label>
+                </Label>
                 {!info.account_exists && (
                   <>
-                    <label className="field" htmlFor="invConfirm">
+                    <Label className="field" htmlFor="invConfirm">
                       <span className="lbl">Repeat the password</span>
-                      <input
+                      <Input
                         autoComplete="new-password"
                         className="inp"
                         id="invConfirm"
@@ -130,13 +139,19 @@ function InvitationForm() {
                         type={showPassword ? "text" : "password"}
                         value={confirm}
                       />
-                    </label>
+                    </Label>
                     <p className="fine">At least {MIN_LENGTH} characters. A long phrase is better than a short complicated one.</p>
                   </>
                 )}
-                <button className="btn primary button button-primary" disabled={submitting} type="submit">
+                <Button
+                  variant="brand"
+                  size="lg"
+                  loading={submitting}
+                  disabled={submitting}
+                  type="submit"
+                  className="btn primary button button-primary">
                   {submitting ? "Joining…" : "Accept invitation"}
-                </button>
+                </Button>
               </form>
             </>
           )}

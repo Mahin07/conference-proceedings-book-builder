@@ -4,6 +4,8 @@ import { PlansSection } from "../components/site/plans-section";
 import { PosterWall } from "../components/site/poster-wall";
 import { SiteFooter, SiteHeader } from "../components/site/site-chrome";
 import styles from "../components/site/site.module.css";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 
 export const metadata = {
   title: "ConferenceBookManager: proceedings books for universities and conference organizers",
@@ -113,12 +115,14 @@ export default function LandingPage() {
                 conference, with contents, front matter, running heads and page numbers, ready for print.
               </p>
               <div className={styles.lpActions}>
-                <a className={`${styles.button} ${styles.buttonGold}`} href="#plans">
-                  See annual plans
-                </a>
-                <a className={styles.lpGhost} href="#how-it-works">
-                  How it works
-                </a>
+                <Button asChild variant="default" size="lg"><a href="#plans" className={`${styles.button} ${styles.buttonGold}`}>
+                    See annual plans
+                  </a></Button>
+                <Button asChild className="border-[1.5px] border-white/70 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white" size="lg" variant="outline">
+                  <a className={styles.lpGhost} href="#how-it-works">
+                    How it works
+                  </a>
+                </Button>
               </div>
             </div>
             <PosterWall animate className={styles.lpWall} label="A poster session wall: nine posters from one conference" />
@@ -292,14 +296,16 @@ export default function LandingPage() {
               </h2>
               <p className={styles.lpIntro}>The short answers. Anything else, write to us.</p>
             </div>
-            <div className={styles.faq}>
+            <Accordion className={styles.faq} type="multiple">
               {FAQ.map(([question, answer]) => (
-                <details key={question}>
-                  <summary>{question}</summary>
-                  <p>{answer}</p>
-                </details>
+                <AccordionItem key={question} value={question}>
+                  <AccordionTrigger>{question}</AccordionTrigger>
+                  <AccordionContent>
+                    <p>{answer}</p>
+                  </AccordionContent>
+                </AccordionItem>
               ))}
-            </div>
+            </Accordion>
           </div>
         </section>
 

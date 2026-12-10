@@ -5,6 +5,7 @@ import { notFound, useParams } from "next/navigation";
 import { PosterWorkspace } from "../../../../../../components/poster-workspace";
 import { ResearchPaperWorkspace } from "../../../../../../components/research-paper-workspace";
 import { useUniversityConference } from "../../../../../../lib/use-university-conference";
+import { Loading } from "@/components/ui/loading";
 
 const bookTypes = {
   "research-paper": {
@@ -35,7 +36,7 @@ export default function UniversityBookWorkflowPage() {
   return (
     <div className="university-book-workflow">
       {loading ? (
-        <div className="loading-panel" aria-live="polite">Loading conference details…</div>
+        <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>
       ) : error ? (
         <div className="error-panel" role="alert">{error}</div>
       ) : conference ? (

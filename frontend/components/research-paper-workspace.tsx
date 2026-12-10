@@ -15,10 +15,17 @@ import {
   uploadResearchPaper,
 } from "../lib/admin-api";
 import type { Conference, ResearchPaper } from "../lib/admin-api";
-import { useModalFocus } from "../lib/use-modal-focus";
 import { dropHasFolder, filesFromFolderInput, pathInside, planFolderUpload, readDroppedEntries } from "../lib/paper-folder";
 import type { FolderPlan } from "../lib/paper-folder";
 import { useUniversityIdentity } from "../lib/university-identity";
+import { Button } from "@/components/ui/button";
+import { useViewMode, ViewToggle } from "@/components/ui/view-toggle";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type PendingUpload = {
   id: string;
@@ -77,6 +84,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
   const [loadError, setLoadError] = useState("");
   const [listError, setListError] = useState("");
   const [query, setQuery] = useState("");
+  const [view, setView] = useViewMode("papers");
   const [statusFilter, setStatusFilter] = useState("");
   const [previewEmpty, setPreviewEmpty] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -145,22 +153,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
     void loadPapers();
   }, [loadPapers]);
 
-  useModalFocus(Boolean(uploadOpen || previewPaper || deletePaper || replacePaper || insertAfterPaper));
-
-  useEffect(() => {
-    if (!uploadOpen && !previewPaper && !deletePaper && !replacePaper && !insertAfterPaper) return;
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape" && !deleting && !replacing && !inserting) {
-        setUploadOpen(false);
-        setPreviewPaper(null);
-        setDeletePaper(null);
-        setReplacePaper(null);
-        setInsertAfterPaper(null);
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [deletePaper, deleting, insertAfterPaper, inserting, previewPaper, replacePaper, replacing, uploadOpen]);
+  // The pop-ups are shadcn dialogs: they trap focus, close on Escape and give focus back on their own.
 
   const processUpload = async (entry: PendingUpload, quiet = false): Promise<UploadOutcome> => {
     const token = window.sessionStorage.getItem(SESSION_KEY);
@@ -453,26 +446,31 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
           </p>
         </div>
         {canEdit && (
-          <button className="research-paper-button is-primary" onClick={() => setUploadOpen(true)} type="button">
+          <Button
+            variant="default"
+            size="lg"
+            onClick={() => setUploadOpen(true)}
+            type="button"
+            className="research-paper-button is-primary">
             Upload papers
-          </button>
+          </Button>
         )}
       </section>
 
       <section aria-label="Filter research papers" className="research-paper-tools">
-        <label className="research-paper-field">
+        <Label className="research-paper-field">
           <span className="research-paper-label">Search</span>
-          <input
+          <Input
             autoComplete="off"
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Title or author"
             type="search"
             value={query}
           />
-        </label>
-        <label className="research-paper-field">
+        </Label>
+        <Label className="research-paper-field">
           <span className="research-paper-label">Status</span>
-          <select
+          <NativeSelect
             className="research-paper-select"
             onChange={(event) => setStatusFilter(event.target.value)}
             value={statusFilter}
@@ -483,30 +481,37 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
             <option value="needs_review">Needs review</option>
             <option value="uploaded">Uploaded</option>
             <option value="failed">Failed</option>
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
         <span className="research-paper-hint">
           Drag papers or use Move Up/Down to reorder. Page numbers and contents follow.
         </span>
-        <button
-          className="research-paper-button is-quiet is-small"
+        <ViewToggle label="Show papers as" onChange={setView} value={view} />
+        <Button
+          variant="outline"
+          size="xs"
           onClick={() => setPreviewEmpty((current) => !current)}
           type="button"
-        >
+          className="research-paper-button is-quiet is-small">
           {previewEmpty ? "Show papers" : "Preview empty state"}
-        </button>
+        </Button>
       </section>
 
       <section className="research-paper-list-wrap" aria-label="Conference collection">
         {listError && <p className="research-paper-error" role="alert">{listError}</p>}
         {loading ? (
-          <p className="research-paper-message" role="status">Loading papers…</p>
+          <p className="research-paper-message" role="status"><Loading inline label="Loading papers" /></p>
         ) : loadError ? (
           <div className="research-paper-message" role="alert">
             <p>{loadError}</p>
-            <button className="research-paper-link-button" onClick={() => void loadPapers()} type="button">
+            <Button
+              variant="link-muted"
+              size="sm"
+              onClick={() => void loadPapers()}
+              type="button"
+              className="research-paper-link-button">
               Try loading again
-            </button>
+            </Button>
           </div>
         ) : showEmptyState ? (
           <div className="research-paper-empty">
@@ -519,13 +524,14 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
             {canEdit && (
               <>
                 <p>Accepted files are DOCX and PDF. Add one file, several at once, or a whole folder.</p>
-                <button
-                  className="research-paper-button is-primary"
+                <Button
+                  variant="default"
+                  size="lg"
                   onClick={() => setUploadOpen(true)}
                   type="button"
-                >
+                  className="research-paper-button is-primary">
                   Upload papers
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -536,7 +542,7 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
             <p>Try another title, author or status.</p>
           </div>
         ) : (
-          <div className="research-paper-list">
+          <div className={`research-paper-list${view === "grid" ? " is-grid" : ""}`}>
             {filteredPapers.map(({ paper, index }) => (
               <PaperRecord
                 key={paper.id}
@@ -583,16 +589,22 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
               </div>
               {item.status === "failed" && (
                 <div className="research-paper-queue-actions">
-                  <button className="research-paper-link-button" onClick={() => void processUpload(item)} type="button">
+                  <Button
+                    variant="link-muted"
+                    size="sm"
+                    onClick={() => void processUpload(item)}
+                    type="button"
+                    className="research-paper-link-button">
                     Retry upload
-                  </button>
-                  <button
-                    className="research-paper-link-button"
+                  </Button>
+                  <Button
+                    variant="link-muted"
+                    size="sm"
                     onClick={() => setPending((current) => current.filter((entry) => entry.id !== item.id))}
                     type="button"
-                  >
+                    className="research-paper-link-button">
                     Remove
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -602,16 +614,12 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
       )}
 
       {uploadOpen && (
-        <div
-          className="research-paper-modal"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setUploadOpen(false);
-          }}
-          role="presentation"
-        >
-          <section aria-labelledby="upload-modal-title" aria-modal="true" className="research-paper-modal-panel" role="dialog">
+        <Dialog onOpenChange={(open) => {
+            if (!open) setUploadOpen(false);
+          }} open>
+          <DialogContent aria-describedby={undefined} className={cn("research-paper-modal-panel", "w-[min(720px,calc(100%-2rem))] max-w-none sm:max-w-none max-h-[calc(100dvh-48px)] overflow-y-auto p-[34px]")} showCloseButton={false}>
             <p className="research-paper-label">Research papers</p>
-            <h2 id="upload-modal-title">Add manuscripts</h2>
+            <DialogTitle>Add manuscripts</DialogTitle>
             <p className="research-paper-modal-copy">
               Each manuscript is read automatically. You will check the extracted title, authors,
               abstract and keywords before the paper joins the book.
@@ -651,19 +659,23 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                 type="file"
               />
               <div className="research-paper-dropzone-actions">
-                <button className="research-paper-button" onClick={() => inputRef.current?.click()} type="button">
+                <Button
+                  variant="outline"
+                  onClick={() => inputRef.current?.click()}
+                  type="button"
+                  className="research-paper-button">
                   Browse files
-                </button>
-                <button
-                  className="research-paper-button"
+                </Button>
+                <Button
+                  variant="outline"
                   disabled={batchRunning}
                   onClick={() => folderInputRef.current?.click()}
                   type="button"
-                >
+                  className="research-paper-button">
                   Choose a folder
-                </button>
+                </Button>
               </div>
-              {folderReading && <p role="status">Reading the folder…</p>}
+              {folderReading && <p role="status"><Loading inline label="Reading the folder" /></p>}
             </div>
             {folderPlan && (
               <FolderPlanCard
@@ -690,16 +702,22 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                   </div>
                   {item.status === "failed" && (
                     <div className="research-paper-queue-actions">
-                      <button className="research-paper-link-button" onClick={() => void processUpload(item)} type="button">
+                      <Button
+                        variant="link-muted"
+                        size="sm"
+                        onClick={() => void processUpload(item)}
+                        type="button"
+                        className="research-paper-link-button">
                         Retry upload
-                      </button>
-                      <button
-                        className="research-paper-link-button"
+                      </Button>
+                      <Button
+                        variant="link-muted"
+                        size="sm"
                         onClick={() => setPending((current) => current.filter((entry) => entry.id !== item.id))}
                         type="button"
-                      >
+                        className="research-paper-link-button">
                         Remove
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -707,25 +725,25 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
               <QueuedCount pending={pending} />
             </div>
             <div className="research-paper-modal-actions">
-              <button className="research-paper-button" onClick={() => setUploadOpen(false)} type="button">
+              <Button
+                variant="outline"
+                onClick={() => setUploadOpen(false)}
+                type="button"
+                className="research-paper-button">
                 Done
-              </button>
+              </Button>
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {replacePaper && (
-        <div
-          className="research-paper-modal"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !replacing) setReplacePaper(null);
-          }}
-          role="presentation"
-        >
-          <section aria-labelledby="replace-modal-title" aria-modal="true" className="research-paper-modal-panel" role="dialog">
+        <Dialog onOpenChange={(open) => {
+            if (!open && !replacing) setReplacePaper(null);
+          }} open>
+          <DialogContent aria-describedby={undefined} className={cn("research-paper-modal-panel", "w-[min(720px,calc(100%-2rem))] max-w-none sm:max-w-none max-h-[calc(100dvh-48px)] overflow-y-auto p-[34px]")} showCloseButton={false}>
             <p className="research-paper-label">Replace paper file</p>
-            <h2 id="replace-modal-title">Replace “{displayTitle(replacePaper)}”</h2>
+            <DialogTitle>Replace “{displayTitle(replacePaper)}”</DialogTitle>
             <p className="research-paper-modal-copy">
               Choose a replacement DOCX or PDF file (up to 20 MB). The position and numbering of this paper
               will remain unchanged, and metadata extraction will run on the new file.
@@ -745,40 +763,37 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                 }}
                 type="file"
               />
-              <button
-                className="research-paper-button is-primary"
+              <Button
+                variant="default"
+                loading={replacing}
                 disabled={replacing}
                 onClick={() => replaceInputRef.current?.click()}
                 type="button"
-              >
+                className="research-paper-button is-primary">
                 {replacing ? "Replacing & Extracting…" : "Browse replacement file"}
-              </button>
+              </Button>
             </div>
             <div className="research-paper-modal-actions">
-              <button
-                className="research-paper-button"
+              <Button
+                variant="outline"
                 disabled={replacing}
                 onClick={() => setReplacePaper(null)}
                 type="button"
-              >
+                className="research-paper-button">
                 Cancel
-              </button>
+              </Button>
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {insertAfterPaper && (
-        <div
-          className="research-paper-modal"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !inserting) setInsertAfterPaper(null);
-          }}
-          role="presentation"
-        >
-          <section aria-labelledby="insert-modal-title" aria-modal="true" className="research-paper-modal-panel" role="dialog">
+        <Dialog onOpenChange={(open) => {
+            if (!open && !inserting) setInsertAfterPaper(null);
+          }} open>
+          <DialogContent aria-describedby={undefined} className={cn("research-paper-modal-panel", "w-[min(720px,calc(100%-2rem))] max-w-none sm:max-w-none max-h-[calc(100dvh-48px)] overflow-y-auto p-[34px]")} showCloseButton={false}>
             <p className="research-paper-label">Insert manuscript</p>
-            <h2 id="insert-modal-title">Insert after Paper {String(papers.findIndex((p) => p.id === insertAfterPaper.id) + 1).padStart(2, "0")}</h2>
+            <DialogTitle>Insert after Paper {String(papers.findIndex((p) => p.id === insertAfterPaper.id) + 1).padStart(2, "0")}</DialogTitle>
             <p className="research-paper-modal-copy">
               The uploaded file will be inserted directly after “{displayTitle(insertAfterPaper)}”.
               All subsequent papers and page numbers will shift automatically.
@@ -798,77 +813,87 @@ export function ResearchPaperWorkspace({ conference, conferenceId }: Props) {
                 }}
                 type="file"
               />
-              <button
-                className="research-paper-button is-primary"
+              <Button
+                variant="default"
+                loading={inserting}
                 disabled={inserting}
                 onClick={() => insertInputRef.current?.click()}
                 type="button"
-              >
+                className="research-paper-button is-primary">
                 {inserting ? "Uploading & Extracting…" : "Browse file to insert"}
-              </button>
+              </Button>
             </div>
             <div className="research-paper-modal-actions">
-              <button
-                className="research-paper-button"
+              <Button
+                variant="outline"
                 disabled={inserting}
                 onClick={() => setInsertAfterPaper(null)}
                 type="button"
-              >
+                className="research-paper-button">
                 Cancel
-              </button>
+              </Button>
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {deletePaper && (
-        <div
-          className="research-paper-modal"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !deleting) setDeletePaper(null);
-          }}
-          role="presentation"
-        >
-          <section aria-labelledby="delete-modal-title" aria-modal="true" className="research-paper-modal-panel is-delete" role="dialog">
+        <Dialog onOpenChange={(open) => {
+            if (!open && !deleting) setDeletePaper(null);
+          }} open>
+          <DialogContent aria-describedby={undefined} className={cn("research-paper-modal-panel is-delete", "w-[min(480px,calc(100%-2rem))] max-w-none sm:max-w-none p-[34px]")} showCloseButton={false}>
             <p className="research-paper-label">Remove from this volume</p>
-            <h2 id="delete-modal-title">Remove paper {String(papers.findIndex((paper) => paper.id === deletePaper.id) + 1).padStart(2, "0")}?</h2>
+            <DialogTitle>Remove paper {String(papers.findIndex((paper) => paper.id === deletePaper.id) + 1).padStart(2, "0")}?</DialogTitle>
             <p>
               “{displayTitle(deletePaper)}” and its uploaded file will be permanently removed.
               This cannot be undone.
             </p>
             <div className="research-paper-modal-actions">
-              <button className="research-paper-button" disabled={deleting} onClick={() => setDeletePaper(null)} type="button">
+              <Button
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setDeletePaper(null)}
+                type="button"
+                className="research-paper-button">
                 Keep paper
-              </button>
-              <button className="research-paper-button is-primary" disabled={deleting} onClick={() => void removePaper()} type="button">
+              </Button>
+              <Button
+                variant="destructive"
+                loading={deleting}
+                disabled={deleting}
+                onClick={() => void removePaper()}
+                type="button"
+                className="research-paper-button is-primary">
                 {deleting ? "Removing…" : "Remove paper"}
-              </button>
+              </Button>
             </div>
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {previewPaper && (
-        <div
-          className="research-paper-modal"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPreviewPaper(null);
-          }}
-          role="presentation"
-        >
-          <section aria-labelledby="page-preview-title" aria-modal="true" className="research-paper-modal-panel is-preview" role="dialog">
+        <Dialog onOpenChange={(open) => {
+            if (!open) setPreviewPaper(null);
+          }} open>
+          <DialogContent aria-describedby={undefined} className={cn("research-paper-modal-panel is-preview", "w-[min(760px,calc(100%-2rem))] max-w-none sm:max-w-none max-h-[calc(100dvh-48px)] overflow-y-auto p-[34px]")} showCloseButton={false}>
             <div className="research-paper-preview-heading">
               <div>
                 <p className="research-paper-label">Paper {String(papers.findIndex((paper) => paper.id === previewPaper.id) + 1).padStart(2, "0")}, one-page entry</p>
-                <h2 id="page-preview-title">{displayTitle(previewPaper)}</h2>
+                <DialogTitle>{displayTitle(previewPaper)}</DialogTitle>
               </div>
-              <button aria-label="Close preview" className="research-paper-icon-button" onClick={() => setPreviewPaper(null)} type="button">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close preview"
+                onClick={() => setPreviewPaper(null)}
+                type="button"
+                className="research-paper-icon-button">
                 ×
-              </button>
+              </Button>
             </div>
             <PaperPagePreview paper={previewPaper} conference={conference} />
-          </section>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {notice && <div className="research-paper-toast" role="status">{notice}</div>}
@@ -956,18 +981,18 @@ function PaperRecord({
         <p className={`research-paper-authors${metadata?.authors.length ? "" : " is-missing"}`}>{authors}</p>
         <p className="research-paper-affiliations">{affiliations}</p>
         <div className="research-paper-actions">
-          <Link
-            href={`/university/conferences/${encodeURIComponent(conferenceId)}/books/research-paper/papers/${encodeURIComponent(paper.id)}/review`}
-          >
-            Open
-          </Link>
+          <Button asChild variant="brand" size="sm"><Link
+              href={`/university/conferences/${encodeURIComponent(conferenceId)}/books/research-paper/papers/${encodeURIComponent(paper.id)}/review`}
+            >
+              Open
+            </Link></Button>
           {canEdit && (
             <>
-              {!isFirst && <button onClick={onMoveUp} type="button">Move up</button>}
-              {!isLast && <button onClick={onMoveDown} type="button">Move down</button>}
-              <button onClick={onReplace} type="button">Replace</button>
-              <button onClick={onInsert} type="button">Insert after</button>
-              {canDelete && <button onClick={onRemove} type="button">Delete</button>}
+              {!isFirst && <Button variant="subtle" size="sm" onClick={onMoveUp} type="button">Move up</Button>}
+              {!isLast && <Button variant="subtle" size="sm" onClick={onMoveDown} type="button">Move down</Button>}
+              <Button variant="subtle" size="sm" onClick={onReplace} type="button">Replace</Button>
+              <Button variant="subtle" size="sm" onClick={onInsert} type="button">Insert after</Button>
+              {canDelete && <Button variant="subtle" size="sm" onClick={onRemove} type="button">Delete</Button>}
             </>
           )}
         </div>
@@ -1063,13 +1088,22 @@ function FolderPlanCard({ plan, busy, onAdd, onCancel }: { plan: FolderPlan; bus
       )}
       <div className="research-paper-folder-actions">
         {count > 0 && (
-          <button className="research-paper-button is-primary" disabled={busy} onClick={onAdd} type="button">
+          <Button
+            variant="default"
+            disabled={busy}
+            onClick={onAdd}
+            type="button"
+            className="research-paper-button is-primary">
             Add {plural(count, "paper")}
-          </button>
+          </Button>
         )}
-        <button className="research-paper-button" onClick={onCancel} type="button">
+        <Button
+          variant="outline"
+          onClick={onCancel}
+          type="button"
+          className="research-paper-button">
           {count > 0 ? "Cancel" : "Close"}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -1090,9 +1124,14 @@ function FolderBatchReport({ batch, onStop, onDismiss }: { batch: FolderBatch; o
             <i style={{ width: `${percent}%` }} />
           </div>
           <p className="research-paper-batch-note">Keep this page open until it finishes.</p>
-          <button className="research-paper-link-button" onClick={onStop} type="button">
+          <Button
+            variant="link-muted"
+            size="sm"
+            onClick={onStop}
+            type="button"
+            className="research-paper-link-button">
             Stop after this paper
-          </button>
+          </Button>
         </>
       ) : (
         <>
@@ -1116,9 +1155,14 @@ function FolderBatchReport({ batch, onStop, onDismiss }: { batch: FolderBatch; o
           {batch.skipped.length > 0 && (
             <p className="research-paper-batch-note">Left out (not PDF or DOCX): {listNames(batch.skipped)}.</p>
           )}
-          <button className="research-paper-link-button" onClick={onDismiss} type="button">
+          <Button
+            variant="link-muted"
+            size="sm"
+            onClick={onDismiss}
+            type="button"
+            className="research-paper-link-button">
             Dismiss
-          </button>
+          </Button>
         </>
       )}
     </section>

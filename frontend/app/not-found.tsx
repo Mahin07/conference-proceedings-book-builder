@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PosterWall } from "../components/site/poster-wall";
+import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Page not found: ConferenceBookManager" };
 
@@ -16,12 +17,16 @@ export default function NotFound() {
           <h1>This page is not in the book.</h1>
           <p>The address may be mistyped, or the page has moved. These will get you back on track:</p>
           <div className="nf-actions">
-            <Link className="nf-primary" href="/">
-              Go to the home page
-            </Link>
-            <Link className="nf-secondary" href="/university/login">
-              Sign in to your workspace
-            </Link>
+            <Button asChild size="lg">
+              <Link className="nf-primary" href="/">
+                Go to the home page
+              </Link>
+            </Button>
+            <Button asChild className="border-2 border-white/80 bg-transparent text-white hover:bg-white hover:text-peacock" size="lg" variant="outline">
+              <Link className="nf-secondary" href="/university/login">
+                Sign in to your workspace
+              </Link>
+            </Button>
           </div>
         </div>
         <PosterWall count={6} className="nf-wall" />

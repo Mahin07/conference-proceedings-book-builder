@@ -10,6 +10,14 @@ import {
 } from "../../../../lib/admin-api";
 import StatusPill from "../../../../components/status-pill";
 import { ConferenceSourcePanel } from "../../../../components/conference-source-panel";
+import { Button } from "@/components/ui/button";
+import { SaveButton } from "@/components/ui/confirm";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Loading } from "@/components/ui/loading";
+import { Label } from "@/components/ui/label";
 
 type ConferenceFields = {
   university_id: string;
@@ -208,9 +216,13 @@ export default function ConferencesPage() {
           <h1>Conferences</h1>
           <p className="page-lede">Create and maintain conference records across institutions.</p>
         </div>
-        <button className="button button-primary" onClick={openCreateForm} type="button">
+        <Button
+          variant="default"
+          onClick={openCreateForm}
+          type="button"
+          className="button button-primary">
           Add conference
-        </button>
+        </Button>
       </div>
 
       {error && <div className="error-panel" role="alert">{error}</div>}
@@ -218,9 +230,9 @@ export default function ConferencesPage() {
       <ConferenceSourcePanel onSynced={() => void loadRecords()} />
 
       <section className="filter-bar" aria-label="Conference filters">
-        <label className="field-label filter-field" htmlFor="university-filter">
+        <Label className="field-label filter-field" htmlFor="university-filter">
           Filter by university
-          <select
+          <NativeSelect
             id="university-filter"
             onChange={(event) => setFilterUniversity(event.target.value)}
             value={filterUniversity}
@@ -229,8 +241,8 @@ export default function ConferencesPage() {
             {universities.map((university) => (
               <option key={university.id} value={university.id}>{university.name}</option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
         <span className="filter-count">{conferences.length} {conferences.length === 1 ? "record" : "records"}</span>
       </section>
 
@@ -241,13 +253,18 @@ export default function ConferencesPage() {
               <p className="eyebrow">{editingId ? "Update record" : "New record"}</p>
               <h2 id="conference-form-title">{editingId ? "Edit conference" : "Add a conference"}</h2>
             </div>
-            <button className="text-button" onClick={() => setFormOpen(false)} type="button">Cancel</button>
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => setFormOpen(false)}
+              type="button"
+              className="text-button">Cancel</Button>
           </div>
           {formError && <div className="form-error" role="alert">{formError}</div>}
           <form className="record-form" onSubmit={submit}>
-            <label className="field-label" htmlFor="conference-title">
+            <Label className="field-label" htmlFor="conference-title">
               Conference title
-              <input
+              <Input
                 aria-invalid={Boolean(errors.title)}
                 id="conference-title"
                 maxLength={500}
@@ -257,10 +274,10 @@ export default function ConferencesPage() {
                 value={fields.title}
               />
               {errors.title && <span className="field-error">{errors.title}</span>}
-            </label>
-            <label className="field-label" htmlFor="conference-year">
+            </Label>
+            <Label className="field-label" htmlFor="conference-year">
               Year
-              <input
+              <Input
                 aria-invalid={Boolean(errors.year)}
                 id="conference-year"
                 max={9999}
@@ -271,10 +288,10 @@ export default function ConferencesPage() {
                 value={fields.year}
               />
               {errors.year && <span className="field-error">{errors.year}</span>}
-            </label>
-            <label className="field-label" htmlFor="conference-university">
+            </Label>
+            <Label className="field-label" htmlFor="conference-university">
               University
-              <select
+              <NativeSelect
                 aria-invalid={Boolean(errors.university_id)}
                 id="conference-university"
                 onChange={(event) => setFields({ ...fields, university_id: event.target.value })}
@@ -287,16 +304,16 @@ export default function ConferencesPage() {
                     {university.name}{university.is_active ? "" : " (inactive)"}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
               {errors.university_id && <span className="field-error">{errors.university_id}</span>}
-            </label>
+            </Label>
             <div className="form-section-label">
               <span className="eyebrow">External source (optional)</span>
               <span className="field-hint">Provide both identifiers or leave both blank for a platform-managed record.</span>
             </div>
-            <label className="field-label" htmlFor="conference-source">
+            <Label className="field-label" htmlFor="conference-source">
               Source system
-              <input
+              <Input
                 aria-invalid={Boolean(errors.source_system)}
                 id="conference-source"
                 maxLength={100}
@@ -304,10 +321,10 @@ export default function ConferencesPage() {
                 value={fields.source_system}
               />
               {errors.source_system && <span className="field-error">{errors.source_system}</span>}
-            </label>
-            <label className="field-label" htmlFor="conference-source-id">
+            </Label>
+            <Label className="field-label" htmlFor="conference-source-id">
               External ID
-              <input
+              <Input
                 aria-invalid={Boolean(errors.source_external_id)}
                 id="conference-source-id"
                 maxLength={255}
@@ -315,20 +332,28 @@ export default function ConferencesPage() {
                 value={fields.source_external_id}
               />
               {errors.source_external_id && <span className="field-error">{errors.source_external_id}</span>}
-            </label>
-            <label className="check-label">
-              <input
+            </Label>
+            <Label className="check-label">
+              <Checkbox
                 checked={fields.is_active}
-                onChange={(event) => setFields({ ...fields, is_active: event.target.checked })}
-                type="checkbox"
-              />
+                onCheckedChange={(value) => setFields({ ...fields, is_active: value === true })} />
               Active conference
-            </label>
+            </Label>
             <div className="form-actions">
-              <button className="button button-primary" disabled={saving} type="submit">
+              <SaveButton
+                className="button button-primary"
+                confirmDescription={editingId ? "The changes to this conference will be saved." : "A new conference will be created with these details."}
+                confirmLabel={editingId ? "Yes, save" : "Yes, create"}
+                disabled={saving}
+                loading={saving}
+              >
                 {saving ? "Saving…" : editingId ? "Save changes" : "Create conference"}
-              </button>
-              <button className="button" onClick={() => setFormOpen(false)} type="button">Cancel</button>
+              </SaveButton>
+              <Button
+                variant="outline"
+                onClick={() => setFormOpen(false)}
+                type="button"
+                className="button">Cancel</Button>
             </div>
           </form>
         </section>
@@ -341,7 +366,12 @@ export default function ConferencesPage() {
               <p className="eyebrow">Conference details</p>
               <h2 id="conference-detail-title">{selected.title}</h2>
             </div>
-            <button className="text-button" onClick={() => setSelected(null)} type="button">Close</button>
+            <Button
+              variant="link"
+              size="sm"
+              onClick={() => setSelected(null)}
+              type="button"
+              className="text-button">Close</Button>
           </div>
           <dl className="detail-grid">
             <div><dt>University</dt><dd>{universityNames.get(selected.university_id) ?? "Unknown university"}</dd></div>
@@ -351,51 +381,71 @@ export default function ConferencesPage() {
             <div><dt>External ID</dt><dd>{selected.source_external_id ?? "—"}</dd></div>
             <div><dt>Record ID</dt><dd className="mono">{selected.id}</dd></div>
           </dl>
-          <button className="button" onClick={() => openEditForm(selected)} type="button">Edit conference</button>
+          <Button
+            variant="outline"
+            onClick={() => openEditForm(selected)}
+            type="button"
+            className="button">Edit conference</Button>
         </section>
       )}
 
-      {detailLoading && <div className="loading-panel" aria-live="polite">Loading conference details…</div>}
+      {detailLoading && <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conference details" /></div>}
 
       <section className="table-panel" aria-label="Conference records">
         {loading ? (
-          <div className="loading-panel" aria-live="polite">Loading conferences…</div>
+          <div className="loading-panel" aria-live="polite"><Loading inline label="Loading conferences" /></div>
         ) : conferences.length === 0 ? (
           <div className="empty-state">
             <p className="eyebrow">No records</p>
             <h2>{filterUniversity ? "No conferences for this university." : "There are no conferences yet."}</h2>
             <p>Add a conference and assign it to an existing university.</p>
-            <button className="button button-primary" onClick={openCreateForm} type="button">Add conference</button>
+            <Button
+              variant="default"
+              onClick={openCreateForm}
+              type="button"
+              className="button button-primary">Add conference</Button>
           </div>
         ) : (
           <div className="table-scroll">
-            <table>
-              <thead>
-                <tr><th scope="col">Conference</th><th scope="col">University</th><th scope="col">Year</th><th scope="col">Status</th><th scope="col"><span className="visually-hidden">Actions</span></th></tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead scope="col">Conference</TableHead><TableHead scope="col">University</TableHead><TableHead scope="col">Year</TableHead><TableHead scope="col">Status</TableHead><TableHead scope="col"><span className="visually-hidden">Actions</span></TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
                 {conferences.map((conference) => (
-                  <tr key={conference.id}>
-                    <td className="primary-cell">{conference.title}<small className="table-sub">{conference.source_system ? `${conference.source_system} · ${conference.source_external_id}` : "Platform-managed"}</small></td>
-                    <td>{universityNames.get(conference.university_id) ?? "Unknown university"}</td>
-                    <td>{conference.year}</td>
-                    <td><StatusPill active={conference.is_active} /></td>
-                    <td className="row-actions">
-                      <button className="text-button" onClick={() => void showDetails(conference.id)} type="button">View</button>
-                      <button className="text-button" onClick={() => openEditForm(conference)} type="button">Edit</button>
-                      <button
-                        className="text-button"
+                  <TableRow key={conference.id}>
+                    <TableCell className="primary-cell">{conference.title}<small className="table-sub">{conference.source_system ? `${conference.source_system} · ${conference.source_external_id}` : "Platform-managed"}</small></TableCell>
+                    <TableCell>{universityNames.get(conference.university_id) ?? "Unknown university"}</TableCell>
+                    <TableCell>{conference.year}</TableCell>
+                    <TableCell><StatusPill active={conference.is_active} /></TableCell>
+                    <TableCell className="row-actions">
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => void showDetails(conference.id)}
+                        type="button"
+                        className="text-button">View</Button>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => openEditForm(conference)}
+                        type="button"
+                        className="text-button">Edit</Button>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        loading={busyId === conference.id}
                         disabled={busyId === conference.id}
                         onClick={() => void toggleStatus(conference)}
                         type="button"
-                      >
+                        className="text-button">
                         {busyId === conference.id ? "Updating…" : conference.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                    </td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
       </section>

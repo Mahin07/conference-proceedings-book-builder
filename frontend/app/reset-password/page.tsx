@@ -5,6 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { AuthAside } from "../../components/auth-aside";
 import { apiRequest } from "../../lib/admin-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const MIN_LENGTH = 12;
 
@@ -55,24 +58,24 @@ function ResetPasswordForm() {
             <>
               <div className="notice" role="status" aria-live="polite">{done}</div>
               <p className="login-footnote" style={{ marginTop: "24px" }}>
-                <Link href="/university/login">Sign in to the university portal</Link> · <Link href="/admin/login">Administrator sign in</Link>
+                <Button asChild variant="link" size="sm"><Link href="/university/login">Sign in to the university portal</Link></Button> · <Button asChild variant="link" size="sm"><Link href="/admin/login">Administrator sign in</Link></Button>
               </p>
             </>
           ) : !token ? (
             <>
               <div className="error-panel form-error" role="alert">This reset link is incomplete. Open the link from your email again, or request a new one.</div>
               <p className="login-footnote" style={{ marginTop: "24px" }}>
-                <Link href="/forgot-password">Request a new link</Link>
+                <Button asChild variant="link" size="sm"><Link href="/forgot-password">Request a new link</Link></Button>
               </p>
             </>
           ) : (
             <>
               {error && <div className="error-panel form-error" role="alert" aria-live="polite">{error}</div>}
               <form className="form-stack" noValidate onSubmit={submit}>
-                <label className="field" htmlFor="rpPw">
+                <Label className="field" htmlFor="rpPw">
                   <span className="lbl">New password</span>
                   <span className="pwrow">
-                    <input
+                    <Input
                       autoComplete="new-password"
                       className="inp"
                       id="rpPw"
@@ -82,14 +85,19 @@ function ResetPasswordForm() {
                       type={showPassword ? "text" : "password"}
                       value={password}
                     />
-                    <button aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)} type="button">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((value) => !value)}
+                      type="button">
                       {showPassword ? "Hide" : "Show"}
-                    </button>
+                    </Button>
                   </span>
-                </label>
-                <label className="field" htmlFor="rpConfirm">
+                </Label>
+                <Label className="field" htmlFor="rpConfirm">
                   <span className="lbl">Repeat the password</span>
-                  <input
+                  <Input
                     autoComplete="new-password"
                     className="inp"
                     id="rpConfirm"
@@ -98,11 +106,17 @@ function ResetPasswordForm() {
                     type={showPassword ? "text" : "password"}
                     value={confirm}
                   />
-                </label>
+                </Label>
                 <p className="fine">At least {MIN_LENGTH} characters. A long phrase is better than a short complicated one.</p>
-                <button className="btn primary button button-primary" disabled={submitting} type="submit">
+                <Button
+                  variant="brand"
+                  size="lg"
+                  loading={submitting}
+                  disabled={submitting}
+                  type="submit"
+                  className="btn primary button button-primary">
                   {submitting ? "Saving…" : "Change password"}
-                </button>
+                </Button>
               </form>
             </>
           )}

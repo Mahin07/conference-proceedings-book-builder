@@ -32,13 +32,22 @@ import { ReadOnlyFence } from "./read-only-fence";
 import { NAV_ITEMS, isbnOK, prefaceSplit, IMP_GROUPS, clone, withValue, buildImportItems, sectionFromParam } from "../lib/front-matter-helpers";
 import { CommitteeSheet } from "./committee-sheet";
 import type { FrontMatterSectionKey, ImportSection, ImportResult, ImportItem } from "../lib/front-matter-helpers";
+import { Button } from "@/components/ui/button";
+import { FormActions, SaveButton, useConfirm } from "@/components/ui/confirm";
+import { LoadingText } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 type Props = {
   conference: Conference;
   conferenceId: string;
   bookType?: string;
 };
 
+const SAVE_QUESTION = "The front matter will be saved and used in the next book you create.";
+
 export function FrontMatter({ conference, conferenceId, bookType = "research-paper" }: Props) {
+  const [confirm, confirmDialog] = useConfirm();
   const { canEdit } = useUniversityIdentity();
   const searchParams = useSearchParams();
   const sectionParam = searchParams.get("section");
@@ -217,12 +226,15 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        void save();
+        // The shortcut asks first, like the Save front matter button.
+        void confirm({ description: SAVE_QUESTION }).then((ok) => {
+          if (ok) void save();
+        });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [save]);
+  }, [confirm, save]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -568,9 +580,13 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
             <p className={styles.sub} style={{ margin: 0 }}>
               The saved front matter could not be loaded, so editing is turned off to protect it. {loadError}
             </p>
-            <button className={styles.btn} onClick={() => setReloadKey((value) => value + 1)} type="button">
+            <Button
+              variant="outline"
+              onClick={() => setReloadKey((value) => value + 1)}
+              type="button"
+              className={styles.btn}>
               Try again
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -586,13 +602,14 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
         <i>/</i>
         {importMode ? (
           <>
-            <button
+            <Button
+              variant="link-muted"
+              size="sm"
               onClick={() => void leaveImport()}
               style={{ border: "none", background: "none", padding: 0, font: "inherit", cursor: "pointer", color: "var(--g7)" }}
-              type="button"
-            >
+              type="button">
               Front matter
-            </button>
+            </Button>
             <i>/</i>
             <b>Import from Word</b>
           </>
@@ -604,16 +621,8 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
             {canEdit ? (
               <>
                 <span aria-live="polite" className={`${styles.saveState} ${dirty ? styles.saveDirty : ""}`}>
-                  {saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
+                  {saving ? <LoadingText>Saving</LoadingText> : dirty ? "Unsaved changes" : "All changes saved"}
                 </span>
-                <button
-                  className={`${styles.btn} ${styles.primary} ${styles.sm}`}
-                  disabled={saving || !dirty}
-                  onClick={() => void save()}
-                  type="button"
-                >
-                  {saving ? "Saving…" : "Save front matter"}
-                </button>
               </>
             ) : (
               <span className={styles.saveState}>View only</span>
@@ -622,22 +631,22 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
         )}
       </nav>
 
-
       {/* Main Front Matter or Import from Word View */}
       {importMode ? (
         <main className={styles.imp} id="s-import">
           <header className={styles.imphead}>
-            <button
-              className={styles.back}
+            <Button
+              variant="link-muted"
+              size="sm"
               id="impBack"
               onClick={() => void leaveImport()}
               type="button"
-            >
+              className={styles.back}>
               <svg aria-hidden="true" style={{ width: 14, height: 14, stroke: "currentColor", fill: "none", strokeWidth: 2 }} viewBox="0 0 16 16">
                 <path d="M10 3L5 8l5 5" />
               </svg>
               Front matter
-            </button>
+            </Button>
             <p className={styles.lbl}>Import from Word</p>
             <h1>
               {impPhase === "upload"
@@ -664,16 +673,17 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
               <div className={styles.impdz}>
                 <div className={styles.btns} role="radiogroup" aria-label="Section to import into" style={{ marginBottom: 16 }}>
                   {(Object.keys(IMP_GROUPS) as ImportSection[]).map((key) => (
-                    <button
+                    <Button
+                      variant={(impSection === key ? "brand" : "outline")}
+                      size="sm"
                       aria-checked={impSection === key}
-                      className={`${styles.btn} ${impSection === key ? "" : styles.quiet}`}
                       key={key}
                       onClick={() => setImpSection(key)}
                       role="radio"
                       type="button"
-                    >
+                      className={`${styles.btn} ${impSection === key ? "" : styles.quiet}`}>
                       {IMP_GROUPS[key]}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <div
@@ -695,14 +705,14 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                 >
                   <h4>Drop a Word file here</h4>
                   <p>A Word .docx file</p>
-                  <button
-                    className={styles.btn}
+                  <Button
+                    variant="outline"
                     id="impBrowse"
                     onClick={() => fileInputRef.current?.click()}
                     type="button"
-                  >
+                    className={styles.btn}>
                     Browse files
-                  </button>
+                  </Button>
                   <input
                     accept=".docx"
                     hidden
@@ -761,36 +771,37 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                 </p>
                 <div className={styles.btns}>
                   {impErr === "extract" && (
-                    <button
-                      className={styles.btn}
+                    <Button
+                      variant="outline"
                       id="impRetry"
                       onClick={() => { setImpPhase("upload"); }}
                       type="button"
-                    >
+                      className={styles.btn}>
                       Try again
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    className={styles.btn}
+                  <Button
+                    variant="outline"
                     id="impAgain"
                     onClick={() => {
                       setImpPhase("upload");
                     }}
                     type="button"
-                  >
+                    className={styles.btn}>
                     Choose another file
-                  </button>
-                  <button
-                    className={`${styles.btn} ${styles.quiet}`}
+                  </Button>
+                  <Button
+                    variant="link"
+                    size="sm"
                     id="impManual"
                     onClick={() => {
                       setImportMode(false);
                       selectSection("meta");
                     }}
                     type="button"
-                  >
+                    className={`${styles.btn} ${styles.quiet}`}>
                     Enter details manually
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -810,28 +821,30 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                         <h3>{IMP_GROUPS[g]}</h3>
                         <span className={styles.cnt}>{groupItems.length} found</span>
                         <div className={styles.gb}>
-                          <button
+                          <Button
+                            variant="link"
+                            size="sm"
                             data-gall={g}
                             onClick={() => {
                               setImpItems((prev) =>
                                 prev.map((item) => (item.g === g && item.state === "new" ? { ...item, apply: true } : item)),
                               );
                             }}
-                            type="button"
-                          >
+                            type="button">
                             Select new items
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="link"
+                            size="sm"
                             data-gnone={g}
                             onClick={() => {
                               setImpItems((prev) =>
                                 prev.map((item) => (item.g === g ? { ...item, apply: false } : item)),
                               );
                             }}
-                            type="button"
-                          >
+                            type="button">
                             Skip all
-                          </button>
+                          </Button>
                         </div>
                       </div>
                       {groupItems.map((item) => {
@@ -856,7 +869,7 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                             <div className={styles.iv}>
                               <span className={styles.lbl}>Imported, editable</span>
                               {item.type === "line" ? (
-                                <input
+                                <Input
                                   className={styles.inp}
                                   onChange={(e) => {
                                     const val = e.target.value;
@@ -867,7 +880,7 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                                   value={item.imp}
                                 />
                               ) : (
-                                <textarea
+                                <Textarea
                                   className={styles.ta}
                                   onChange={(e) => {
                                     const val = e.target.value;
@@ -885,8 +898,9 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                               {item.cur.trim() ? <p>{item.cur}</p> : <p className={styles.none}>Empty</p>}
                             </div>
                             <div className={styles.seg} data-i={idx}>
-                              <button
-                                className={item.apply ? styles.on : ""}
+                              <Button
+                                variant={(item.apply ? "brand" : "outline")}
+                                size="xs"
                                 disabled={item.state === "same"}
                                 onClick={() => {
                                   setImpItems((prev) =>
@@ -894,20 +908,21 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                                   );
                                 }}
                                 type="button"
-                              >
+                                className={item.apply ? styles.on : ""}>
                                 Apply
-                              </button>
-                              <button
-                                className={!item.apply ? styles.on : ""}
+                              </Button>
+                              <Button
+                                variant={(!item.apply ? "brand" : "outline")}
+                                size="xs"
                                 onClick={() => {
                                   setImpItems((prev) =>
                                     prev.map((it, i) => (i === idx ? { ...it, apply: false } : it)),
                                   );
                                 }}
                                 type="button"
-                              >
+                                className={!item.apply ? styles.on : ""}>
                                 Skip
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         );
@@ -921,24 +936,25 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     <b>{impSelectedCount}</b> of {impItems.length} items selected. Anything you skip keeps its current text.
                   </span>
                   <div className={styles.btns}>
-                    <button
-                      className={styles.btn}
+                    <Button
+                      variant="outline"
                       id="impCancel"
                       disabled={impBusy}
                       onClick={() => void leaveImport()}
                       type="button"
-                    >
+                      className={styles.btn}>
                       Cancel
-                    </button>
-                    <button
-                      className={`${styles.btn} ${styles.primary}`}
+                    </Button>
+                    <Button
+                      variant="default"
+                      loading={impBusy}
                       disabled={impSelectedCount === 0 || impBusy}
                       id="impApply"
                       onClick={() => void handleApplyImport()}
                       type="button"
-                    >
+                      className={`${styles.btn} ${styles.primary}`}>
                       {impBusy ? "Applying…" : `Apply selected (${impSelectedCount})`}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -1119,9 +1135,15 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
           <aside className={styles.fmEdit} id="fmEdit">
             <ReadOnlyFence disabled={!canEdit}>
             {(["cover", "title", "committee", "preface"] as FrontMatterSectionKey[]).includes(activeKey) && (
-              <button className={`${styles.btn} ${styles.sm}`} onClick={() => openImport()} style={{ marginBottom: 16 }} type="button">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openImport()}
+                style={{ marginBottom: 16 }}
+                type="button"
+                className={`${styles.btn} ${styles.sm}`}>
                 Import this section from Word
-              </button>
+              </Button>
             )}
             {activeKey === "meta" && (
               <div>
@@ -1130,43 +1152,44 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     <p className={styles.lbl}>Editing</p>
                     <h3>Book metadata</h3>
                   </div>
-                  <button
-                    className={`${styles.btn} ${styles.sm}`}
+                  <Button
+                    variant="outline"
+                    size="sm"
                     id="impBtn"
                     onClick={() => openImport()}
                     type="button"
-                  >
+                    className={`${styles.btn} ${styles.sm}`}>
                     Import from Word
-                  </button>
+                  </Button>
                 </div>
                 <p className={styles.inote}>
                   Details shared by the cover, title page and footer. Type them, or import them from an existing Word document and review before anything is applied.
                 </p>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Conference name</span>
-                  <textarea
+                  <Textarea
                     className={styles.ta}
                     data-k="name"
                     onChange={(e) => handleMetaChange("name", e.target.value)}
                     rows={2}
                     value={meta.name}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Year and edition</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="yearEd"
                     onChange={(e) => handleMetaChange("yearEd", e.target.value)}
                     value={meta.yearEd}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>ISBN or ISSN</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="isbn"
                     onChange={(e) => handleMetaChange("isbn", e.target.value)}
@@ -1178,41 +1201,41 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                       This does not look like an ISBN or ISSN. Check the digits.
                     </div>
                   )}
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Publisher or department</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="publisher"
                     onChange={(e) => handleMetaChange("publisher", e.target.value)}
                     value={meta.publisher}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Venue</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="venue"
                     onChange={(e) => handleMetaChange("venue", e.target.value)}
                     value={meta.venue}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Date</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="date"
                     onChange={(e) => handleMetaChange("date", e.target.value)}
                     value={meta.date}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Editors and organizers</span>
-                  <textarea
+                  <Textarea
                     className={styles.ta}
                     data-k="editors"
                     onChange={(e) => handleMetaChange("editors", e.target.value)}
@@ -1220,11 +1243,16 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     rows={2}
                     value={meta.editors}
                   />
-                </label>
+                </Label>
 
-                <button className={styles.btn} id="metaApply" onClick={handleMetaApply} type="button">
+                <Button
+                  variant="outline"
+                  id="metaApply"
+                  onClick={handleMetaApply}
+                  type="button"
+                  className={styles.btn}>
                   Update cover and title page
-                </button>
+                </Button>
               </div>
             )}
 
@@ -1236,36 +1264,36 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                   Conference title and year come from the source database. Change them here only to alter how they print.
                 </p>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Title</span>
-                  <textarea
+                  <Textarea
                     className={styles.ta}
                     data-k="cover.title"
                     onChange={(e) => handleCoverChange("title", e.target.value)}
                     rows={3}
                     value={fm.cover.title}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Edition year</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="cover.year"
                     onChange={(e) => handleCoverChange("year", e.target.value)}
                     value={fm.cover.year}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Organization</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="cover.org"
                     onChange={(e) => handleCoverChange("org", e.target.value)}
                     value={fm.cover.org}
                   />
-                </label>
+                </Label>
               </div>
             )}
 
@@ -1275,57 +1303,57 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                 <h3>Title page</h3>
                 <p className={styles.inote}>Right-hand page, numbered i.</p>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Opening line</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="title.pre"
                     onChange={(e) => handleTitleChange("pre", e.target.value)}
                     value={fm.title.pre}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Title</span>
-                  <textarea
+                  <Textarea
                     className={styles.ta}
                     data-k="title.title"
                     onChange={(e) => handleTitleChange("title", e.target.value)}
                     rows={3}
                     value={fm.title.title}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Year</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="title.year"
                     onChange={(e) => handleTitleChange("year", e.target.value)}
                     value={fm.title.year}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Editors line</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="title.by"
                     onChange={(e) => handleTitleChange("by", e.target.value)}
                     value={fm.title.by}
                   />
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Organization</span>
-                  <textarea
+                  <Textarea
                     className={styles.ta}
                     data-k="title.org"
                     onChange={(e) => handleTitleChange("org", e.target.value)}
                     rows={2}
                     value={fm.title.org}
                   />
-                </label>
+                </Label>
               </div>
             )}
 
@@ -1335,9 +1363,9 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                 <h3>Committee</h3>
                 <p className={styles.inote}>Pages ii and iii.</p>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Organizing committee</span>
-                  <textarea
+                  <Textarea
                     className={`${styles.ta} ${styles.mono}`}
                     data-k="org.text"
                     onChange={(e) => handleFmTextChange("org", e.target.value)}
@@ -1345,11 +1373,11 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     value={fm.org.text}
                   />
                   <p className={styles.helpx}>Start a group with #. Write each person as Name | Role. Each committee gets its own page; a very long list continues on the next page.</p>
-                </label>
+                </Label>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Technical programme committee</span>
-                  <textarea
+                  <Textarea
                     className={`${styles.ta} ${styles.mono}`}
                     data-k="tpc.text"
                     onChange={(e) => handleFmTextChange("tpc", e.target.value)}
@@ -1357,31 +1385,33 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                     value={fm.tpc.text}
                   />
                   <p className={styles.helpx}>One name per line. You can add an affiliation as Name | Affiliation, and groups with #.</p>
-                </label>
+                </Label>
 
                 <div className={styles.field}>
                   <span className={styles.lbl}>Do you want to add an image after the committee names?</span>
                   <div className={styles.btns}>
-                    <button
-                      className={`${styles.btn} ${fm.committee_image_enabled ? "" : styles.quiet}`}
+                    <Button
+                      variant={(fm.committee_image_enabled ? "brand" : "outline")}
+                      size="sm"
                       onClick={() => {
                         setFm((current) => ({ ...current, committee_image_enabled: true }));
                         touch();
                       }}
                       type="button"
-                    >
+                      className={`${styles.btn} ${fm.committee_image_enabled ? "" : styles.quiet}`}>
                       Yes
-                    </button>
-                    <button
-                      className={`${styles.btn} ${!fm.committee_image_enabled ? "" : styles.quiet}`}
+                    </Button>
+                    <Button
+                      variant={(!fm.committee_image_enabled ? "brand" : "outline")}
+                      size="sm"
                       onClick={() => void chooseNoCommitteeImage()}
                       type="button"
-                    >
+                      className={`${styles.btn} ${!fm.committee_image_enabled ? "" : styles.quiet}`}>
                       No
-                    </button>
+                    </Button>
                   </div>
                   {fm.committee_image_enabled && (
-                    <label className={styles.field} style={{ marginTop: 12 }}>
+                    <Label className={styles.field} style={{ marginTop: 12 }}>
                       <span className={styles.lbl}>Committee image</span>
                       <input
                         accept="image/png,image/jpeg,image/gif,image/webp"
@@ -1399,12 +1429,18 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                             <img alt="Committee" src={committeeImgUrl} style={{ maxWidth: "100%", maxHeight: 140, objectFit: "contain", marginTop: 10 }} />
                           )}
                           <small>{committeeImage.original_filename}</small>
-                          <button className={`${styles.btn} ${styles.quiet}`} onClick={() => void removeCommittee()} style={{ marginTop: 8 }} type="button">
+                          <Button
+                            variant="link"
+                            size="sm"
+                            onClick={() => void removeCommittee()}
+                            style={{ marginTop: 8 }}
+                            type="button"
+                            className={`${styles.btn} ${styles.quiet}`}>
                             Remove image
-                          </button>
+                          </Button>
                         </>
                       )}
-                    </label>
+                    </Label>
                   )}
                 </div>
               </div>
@@ -1415,15 +1451,15 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                 <h3>Preface</h3>
                 <p className={styles.inote}>Pages iv and v. Separate paragraphs with a blank line.</p>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Text</span>
-                  <textarea
+                  <Textarea
                     className={`${styles.ta} ${styles.big}`}
                     data-k="preface.text"
                     onChange={(e) => handleFmTextChange("preface", e.target.value)}
                     value={fm.preface.text}
                   />
-                </label>
+                </Label>
 
                 <div className={`${styles.pfmeter} ${prefaceIsOver ? styles.over : ""}`} id="pfMeter">
                   <div className={styles.t}>
@@ -1447,15 +1483,15 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                   Order is automatic. Final page numbers are filled only by the final book renderer; this editing preview never estimates them. You can edit the heading and shorten how a title appears in the contents. The paper itself is never changed.
                 </p>
 
-                <label className={styles.field}>
+                <Label className={styles.field}>
                   <span className={styles.lbl}>Heading</span>
-                  <input
+                  <Input
                     className={styles.inp}
                     data-k="toc.heading"
                     onChange={(e) => handleTocHeadingChange(e.target.value)}
                     value={fm.toc.heading}
                   />
-                </label>
+                </Label>
 
                 <span className={styles.lbl}>Entry titles in the contents</span>
                 <div className={styles.toclist} id="tocList">
@@ -1473,14 +1509,18 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
                         key={n}
                       >
                         <span>{String(n).padStart(2, "0")}</span>
-                        <input
+                        <Input
                           aria-label={`Contents title for paper ${n}`}
                           onChange={(e) => handleTocTitleChange(n, e.target.value)}
                           value={curVal}
                         />
-                        <button onClick={() => handleTocRestore(n)} type="button">
+                        <Button
+                          variant="link"
+                          size="sm"
+                          onClick={() => handleTocRestore(n)}
+                          type="button">
                           Restore
-                        </button>
+                        </Button>
                       </div>
                     );
                   })}
@@ -1495,6 +1535,23 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
         </main>
       )}
 
+      {!importMode && canEdit && (
+        <FormActions className="mt-0 rounded-none bg-white/95 px-10 py-3 max-md:px-5">
+          <span className={`${styles.saveState} ${dirty ? styles.saveDirty : ""} mr-auto`}>
+            {dirty ? "You have unsaved changes to the front matter." : "No unsaved changes."}
+          </span>
+          <SaveButton
+            className={`${styles.btn} ${styles.primary}`}
+            confirmDescription={SAVE_QUESTION}
+            disabled={saving || !dirty}
+            loading={saving}
+            onSave={() => save()}
+          >
+            {saving ? "Saving…" : "Save front matter"}
+          </SaveButton>
+        </FormActions>
+      )}
+
       {/* Floating Toast Notification */}
       <div
         className={`${styles.toast} ${toastVisible ? styles.on : ""}`}
@@ -1504,6 +1561,7 @@ export function FrontMatter({ conference, conferenceId, bookType = "research-pap
       >
         {toastMessage}
       </div>
+      {confirmDialog}
     </div>
   );
 }

@@ -177,8 +177,8 @@ flowchart LR
 │   └── tests/               Vitest tests
 ├── e2e/                     API and browser end-to-end tests
 ├── scripts/                 test-all.sh (every check), e2e-stack.sh (throwaway Docker stack)
-├── deploy/                  Caddyfile, backup and monitoring scripts
-├── docs/                    Technical reference, deployment, email, subscriptions, screenshots
+├── deploy/                  Caddyfile, server setup, backup, update, smoke-test and monitoring scripts
+├── docs/                    Technical reference, deployment plan, audit, environment, guides, screenshots
 ├── .github/workflows/       Continuous integration
 ├── docker-compose.yml       Local stack: PostgreSQL, API, web, Mailpit
 ├── docker-compose.dev.yml   Optional: web development server with live reload
@@ -432,7 +432,9 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
 For a production server (HTTPS with Caddy, backups, monitoring), follow
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The recommended cloud setup, its costs and the steps that
+need the owner's approval are in [docs/CLOUD_DEPLOYMENT_PLAN.md](docs/CLOUD_DEPLOYMENT_PLAN.md);
+the production-readiness audit is in [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md).
 
 ## API documentation
 
@@ -513,10 +515,11 @@ Please report security problems privately to the maintainer rather than in a pub
 
 | Suite | Command | What it covers |
 | --- | --- | --- |
-| Backend | `cd backend && python -m pytest -q` | API, permissions, tenant isolation, extraction, PDF rendering, jobs, payments, email (in-memory SQLite) |
+| Backend | `cd backend && python -m pytest -q` | API, permissions, tenant isolation, extraction, PDF rendering, jobs, payments, email (in-memory SQLite; with `CBM_TEST_POSTGRES_URL`, also migrations and concurrency on PostgreSQL) |
 | Frontend | `cd frontend && npm test && npm run typecheck && npm run build` | Components and helpers (Vitest), types, production build |
 | Everything | `scripts/test-all.sh` | Dependency audits, both suites and the build |
 | End to end | `scripts/test-all.sh --e2e` | Builds the production stack in Docker and runs the API and browser journeys with accessibility checks |
+| Live site | `sh deploy/smoke-test.sh https://your-site` | 17 read-only checks of a deployed site (readiness, HTTPS, security headers, lock-down) |
 
 The same stages run in GitHub Actions on every push to `main` and on pull requests
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Latest recorded results are in the

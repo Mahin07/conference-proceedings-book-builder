@@ -309,12 +309,15 @@ ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`)
 ### Last recorded result (2026-12-18)
 
 ```
-backend:     411 passed; PostgreSQL migration test 14 passed; pip-audit: no known vulnerabilities
-frontend:    88 passed; typecheck and production build succeed; npm audit: 0 vulnerabilities
+backend:     421 passed with PostgreSQL 16 (includes the migration test and the payment,
+             webhook and book-job concurrency tests); pip-audit: no known vulnerabilities
+frontend:    88 passed; typecheck succeeds; npm audit: 0 vulnerabilities
 end-to-end:  API 73/73, browser 81/81 (production Docker stack, scripts/e2e-stack.sh);
              axe WCAG 2.1 A/AA: 0 violations on 13 pages; 0 console errors
-earlier:     mock payment journey 14/14 (2026-12-10); subscription journey 21/21 with
-             e2e/razorpay_stub.py (2026-12-02); real SMTP checks against Mailpit (2026-12-02)
+deployment:  deploy/smoke-test.sh 17/17 on the production stack; deploy/update.sh success,
+             automatic rollback and migration-change paths; backup + restore (same row counts)
+journeys:    subscription journey 21/21 with e2e/razorpay_stub.py; mock payment journey 14/14
+earlier:     real SMTP checks against Mailpit (2026-12-02)
 ```
 
 ## API reference

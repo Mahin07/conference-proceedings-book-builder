@@ -4,6 +4,29 @@ Notable changes to ConferenceBookManager, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are commit dates; the project has no
 numbered releases yet.
 
+## 2026-12-18 (production-readiness audit)
+
+### Added
+- `docs/AUDIT_REPORT.md` (features, tests, security, database, payments, configuration),
+  `docs/CLOUD_DEPLOYMENT_PLAN.md` (hosting options, recommendation, costs, approvals, rollback) and
+  `docs/ENVIRONMENT.md` (every setting).
+- Deployment scripts: `deploy/server-setup.sh`, `deploy/make-env.sh` (secrets generated on the
+  server, never printed), `deploy/smoke-test.sh` (17 read-only live checks) and
+  `deploy/update.sh` (backup, update, checks, automatic rollback when no migration changed).
+- Tests: concurrent payment confirmations and webhook deliveries on PostgreSQL activate an
+  organization once; parallel builds of one book start once; another university gets 404 for every
+  file and download URL; failed-payment, unknown-order and unconfigured-payment webhooks.
+- `BACKUP_KEEP_DAYS` retention for `deploy/backup.sh`; container log rotation in production.
+
+### Fixed
+- CI: the PostgreSQL test database name lacked "test", so the migration test would have refused
+  it on the first GitHub Actions run.
+- `deploy/backup.sh` left an empty dump when the database was down; backups were world-readable.
+  Backups are now written atomically, verified and created mode 600.
+- Payment-gateway request URLs (with payment ids) were logged at INFO by httpx.
+- `LOGIN_SEPARATE_ERRORS`, `FRONTEND_ORIGINS`, `GENERATE_MAX_CONCURRENT` and
+  `GENERATED_KEEP_COUNT` could not be set in production (not passed to the API container).
+
 ## 2026-12-18
 
 ### Added

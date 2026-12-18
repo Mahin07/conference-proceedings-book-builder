@@ -9,7 +9,7 @@ configuration, data model and API details, see the [technical reference](TECHNIC
 ├── frontend/                 Next.js web app (TypeScript, React 19)
 ├── e2e/                      End-to-end tests against a running stack
 ├── scripts/                  Test pipeline helpers
-├── deploy/                   Production helpers (Caddy, backups, monitoring)
+├── deploy/                   Production helpers (Caddy, server setup, backups, updates, checks)
 ├── docs/                     Documentation and screenshots
 ├── .github/workflows/ci.yml  Continuous integration
 ├── docker-compose.yml        Local stack: PostgreSQL, API, web app, Mailpit
@@ -141,7 +141,12 @@ for the shadcn/ui components).
 | `scripts/e2e-stack.sh` | Builds a throwaway production stack, runs the end-to-end tests, removes it |
 | `deploy/Caddyfile` | HTTPS reverse proxy configuration |
 | `deploy/backup.sh`, `deploy/monitor.sh` | Database and file backups; health monitoring |
+| `deploy/server-setup.sh`, `deploy/make-env.sh` | Prepare a fresh Ubuntu server; create `.env.production` with generated secrets |
+| `deploy/smoke-test.sh`, `deploy/update.sh` | Read-only checks of a live site; upgrade with backup, checks and rollback |
 | `docs/TECHNICAL_REFERENCE.md` | Configuration, data model, workflows, API, security and operations |
 | `docs/DEPLOYMENT.md` | Production deployment guide |
+| `docs/CLOUD_DEPLOYMENT_PLAN.md` | Hosting options compared, recommended setup, costs, approvals, rollback |
+| `docs/AUDIT_REPORT.md` | Production-readiness audit: features, tests, security, database, payments |
+| `docs/ENVIRONMENT.md` | Every setting with its default and purpose |
 | `docs/EMAIL.md`, `docs/SUBSCRIPTIONS.md`, `docs/CONFERENCE_SOURCE.md` | Email, subscriptions and conference import guides |
 | `docs/screenshots/` | Screenshots used in the README |

@@ -67,6 +67,15 @@ test: cover the Poster Book preflight warnings
 
 Explain *why* in the body when it is not obvious.
 
+Commits carry the name and email of the person who made them. AI coding tools (Claude, GitHub
+Copilot and similar) must not appear as authors, committers or co-author trailers:
+
+- After cloning, run `sh scripts/setup-git-hooks.sh` (or `git config core.hooksPath .githooks`).
+  The `commit-msg` hook then removes AI co-author trailers, session links and "Generated with"
+  lines, and refuses commits made under an AI tool's identity. Human co-authors are kept.
+- `.claude/settings.json` turns off Claude Code's own commit and pull-request attribution.
+- CI checks every pushed commit and pull request with `scripts/ai-attribution.sh check`.
+
 ## Pull requests
 
 - Keep each pull request focused on one change.

@@ -17,6 +17,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  commit-attribution:
+    # New commits must not carry AI-tool authors or trailers (scripts/ai-attribution.sh).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: No AI-tool attribution in new commits
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            range="$BASE..$HEAD_SHA"                      # pull request: its own commits
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+               && git merge-base --is-ancestor "$BEFORE" "$HEAD_SHA"; then
+            range="$BEFORE..$HEAD_SHA"                    # push: the commits it added
+          else
+            range="$HEAD_SHA^!"                           # new branch, manual run or rewritten history
+          fi
+          sh scripts/ai-attribution.sh check "$range"
+
   backend:
     runs-on: ubuntu-24.04
     services:

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Removes AI-tool attribution (Claude, Copilot) from commit messages and refuses AI tool identities.
+# Enable once per clone:  git config core.hooksPath .githooks   (or: sh scripts/setup-git-hooks.sh)
+exec sh "$(git rev-parse --show-toplevel)/scripts/ai-attribution.sh" strip "$1"

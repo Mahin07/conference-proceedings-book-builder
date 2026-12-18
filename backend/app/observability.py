@@ -143,6 +143,10 @@ def configure_logging() -> None:
     for name in ("uvicorn", "uvicorn.error"):
         logging.getLogger(name).handlers.clear()
         logging.getLogger(name).propagate = True
+    # HTTP client libraries log every outgoing URL at INFO (payment gateway calls include payment
+    # ids); keep only their warnings and errors.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 # ------------------------------------------------------------------------------ error tracking

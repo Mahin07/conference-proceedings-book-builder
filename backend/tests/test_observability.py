@@ -100,3 +100,14 @@ def test_readiness_reports_storage_problems(client, monkeypatch) -> None:
 def test_email_addresses_are_masked() -> None:
     assert observability.mask_email("jane.doe@uni.example.edu") == "j***@uni.example.edu"
     assert observability.mask_email(None) == "***"
+
+
+def test_outgoing_http_requests_are_not_logged_at_info() -> None:
+    import logging
+
+    from app.observability import configure_logging
+
+    configure_logging()
+    for name in ("httpx", "httpcore"):
+        assert not logging.getLogger(name).isEnabledFor(logging.INFO), name
+

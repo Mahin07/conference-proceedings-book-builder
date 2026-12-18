@@ -148,5 +148,8 @@ for the shadcn/ui components).
 | `docs/CLOUD_DEPLOYMENT_PLAN.md` | Hosting options compared, recommended setup, costs, approvals, rollback |
 | `docs/AUDIT_REPORT.md` | Production-readiness audit: features, tests, security, database, payments |
 | `docs/ENVIRONMENT.md` | Every setting with its default and purpose |
+| `docs/FREE_DEMO_DEPLOYMENT.md` | Free portfolio demo on Vercel + Render + Neon: limits, steps, troubleshooting |
+| `render.yaml`, `frontend/vercel.json` | Render Blueprint (API) and Vercel routing (web app) for the free demo |
+| `backend/app/demo.py`, `backend/app/serve.py` | Fictional demo dataset and file restore; one-process start for small hosts |
 | `docs/EMAIL.md`, `docs/SUBSCRIPTIONS.md`, `docs/CONFERENCE_SOURCE.md` | Email, subscriptions and conference import guides |
 | `docs/screenshots/` | Screenshots used in the README |

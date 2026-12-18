@@ -4,6 +4,26 @@ Notable changes to ConferenceBookManager, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates are commit dates; the project has no
 numbered releases yet.
 
+## 2026-12-18 (free portfolio demo)
+
+### Added
+- Free demo deployment on Vercel (web app), Render (API) and Neon (database):
+  `docs/FREE_DEMO_DEPLOYMENT.md`, `render.yaml`, `frontend/vercel.json`.
+- `DEMO_MODE`: fictional dataset and shared demo accounts (`python -m app.demo ensure`), demo
+  files restored after the free host erases its disk, a notice on every page, live payment keys
+  refused, demo accounts cannot change their password, and books leave out erased visitor files
+  with a warning instead of failing.
+- `PROXY_SHARED_SECRET` (requests must come through the front proxy) and
+  `FORWARDED_FOR_MODE=leftmost` (client address from a proxy that overwrites X-Forwarded-For).
+- `GENERATE_MAX_INPUT_MB`: refuse a book too large for the server's memory before building it.
+- `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW`, `DATABASE_POOL_RECYCLE_SECONDS`.
+- `python -m app.serve`: migrations, demo setup and server in one process (start-up at 0.1 CPU
+  from ~95 s to ~45 s).
+
+### Fixed
+- Alembic failed when the database password contained a `%` (URL-encoded characters).
+- `postgres://` and `postgresql://` URLs from hosting dashboards are now accepted.
+
 ## 2026-12-18 (production-readiness audit)
 
 ### Added

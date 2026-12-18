@@ -60,3 +60,6 @@ scratch/
 
 # Written by deploy/update.sh on the server
 .deploy-previous-commit
+
+# Vercel CLI project link (created by "vercel link"; holds project ids)
+.vercel/

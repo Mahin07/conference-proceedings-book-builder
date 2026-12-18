@@ -434,6 +434,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 For a production server (HTTPS with Caddy, backups, monitoring), follow
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The recommended cloud setup, its costs and the steps that
 need the owner's approval are in [docs/CLOUD_DEPLOYMENT_PLAN.md](docs/CLOUD_DEPLOYMENT_PLAN.md);
+a free portfolio demo on Vercel, Render and Neon (with its limits) is described in
+[docs/FREE_DEMO_DEPLOYMENT.md](docs/FREE_DEMO_DEPLOYMENT.md);
 the production-readiness audit is in [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md).
 
 ## API documentation

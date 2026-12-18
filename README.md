@@ -1,523 +1,566 @@
+<div align="center">
+
 # ConferenceBookManager
 
-A multi-tenant web application for universities and conference organizers to build conference
-books from the conference data their institution already maintains.
+**Turn a conference's accepted papers and posters into print-ready proceedings books.**
 
-It contains a FastAPI backend, a Next.js web app and a PostgreSQL schema managed by Alembic,
-with Docker setups for local development (`docker-compose.yml`) and production
-(`docker-compose.prod.yml`, see "Production deployment"). The original standalone UI prototype is preserved unchanged at
-`ConferenceBookManager-screens-2.html` and is design reference material only — it is not served
-by the application.
+A multi-tenant web application for universities and conference organizers: upload the papers,
+review what was extracted, design the cover and page template, and generate a typeset A4 PDF of
+the Research Paper Book and the Poster Book.
 
-## Implemented scope
+[![CI](https://github.com/Mahin07/conference-proceedings-book-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/Mahin07/conference-proceedings-book-builder/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-- FastAPI authentication, role authorization and tenant-scoped APIs.
-- Platform administration for universities, registrations and conferences.
-- University conference selection and separate Research Paper and Poster Book workflows.
-- Paper upload (single files, several at once, or a whole folder), extraction, review, ordering and server-side PDF generation.
-- Poster staging, import, editing, ordering and server-side PDF generation.
-- Formatting templates, front matter, preview, history and generated-PDF downloads.
-- PDF books are built by a background job queue (progress, cancel, retry, duplicate prevention,
-  crash recovery) in the database; no extra infrastructure.
-- Staff management: owners invite editors and viewers (email or copyable one-time link), change
-  roles and remove access; permissions follow the matrix in `backend/app/permissions.py`.
-- Read-only conference sync from an institution database with preview and "Sync now"
-  ([docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md)); manual conference creation still works.
-- Public website with annual plans: organizations register, pay through Razorpay (verified on the
-  server) and are activated automatically ([docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md)). For local
-  development without a Razorpay account there is a mock payment mode (TEST / MOCK PAYMENT) that
-  cannot run in production.
-- Two visual themes: navy & gold for the public site and university workspace, slate & teal for
-  the platform admin console (`frontend/app/theme.css`). Fonts are self-hosted. All controls are
-  shadcn/ui components in those colours (see [Frontend](#frontend)).
-- Browser sessions in httpOnly cookies with CSRF protection; bearer tokens for API clients.
-- JSON logs with request IDs, readiness checks, error tracking and webhook alerts.
-- PostgreSQL schema managed through Alembic migrations.
-- Docker Compose for development and for production with HTTPS ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-- Automated tests: backend, frontend, API and browser end-to-end, one command (`scripts/test-all.sh`) and CI.
+<img src="docs/screenshots/15-book-preview.png" alt="Book preview: a spread of the generated Research Paper Book with page thumbnails" width="900">
 
-The conference sync is implemented and tested against a stand-in database. Connecting the real
-institution database needs its read-only connection details and a query mapping its columns,
-which have not been provided yet.
+</div>
 
-## Repository layout
+---
+
+## Table of contents
+
+1. [Overview](#overview)
+2. [Problem statement](#problem-statement)
+3. [Objectives](#objectives)
+4. [Key features](#key-features)
+5. [Technologies used](#technologies-used)
+6. [System architecture](#system-architecture)
+7. [Folder structure](#folder-structure)
+8. [Screenshots](#screenshots)
+9. [Installation requirements](#installation-requirements)
+10. [Local setup](#local-setup)
+11. [Environment variables](#environment-variables)
+12. [Database setup](#database-setup)
+13. [How to run the project](#how-to-run-the-project)
+14. [API documentation](#api-documentation)
+15. [Main modules](#main-modules)
+16. [Security considerations](#security-considerations)
+17. [Testing](#testing)
+18. [Known limitations](#known-limitations)
+19. [Future enhancements](#future-enhancements)
+20. [Contributing](#contributing)
+21. [License](#license)
+22. [Author](#author)
+
+---
+
+## Overview
+
+ConferenceBookManager helps a university's conference team publish its proceedings. Each
+conference gets two books:
+
+- **Research Paper Book**: uploaded PDF and Word papers, put in order, with front matter
+  (cover, title page, committees, preface, contents). PDF papers keep their original pages;
+  Word papers are typeset from their text.
+- **Poster Book**: poster images imported with a CSV of titles, authors and departments, laid out
+  as spreads (the poster on one page, its details on the facing page).
+
+Everything happens in the browser: upload, review, formatting, a page-by-page preview, and a
+server-side PDF build that runs as a background job. Each university works in its own isolated
+space with owner, editor and viewer roles, and a platform administrator manages universities,
+conferences and registrations.
+
+## Problem statement
+
+Proceedings are usually assembled by hand. Someone collects dozens of papers in different page
+sizes and formats, retypes titles and author lists into a contents page, builds committee and
+preface pages in a word processor, numbers the pages, and repeats the work whenever a paper is
+replaced. Posters are even harder to collect into a printable book. The result is slow, error-prone
+and difficult to share between the people who do the work.
+
+## Objectives
+
+- Collect every paper and poster for a conference in one place, per university.
+- Extract titles, authors, affiliations, abstracts and keywords automatically, and let a person
+  review and correct them before anything is printed.
+- Produce a consistent, print-ready A4 PDF with front matter, a contents page, running footers and
+  page numbers, from one saved formatting template.
+- Let several staff members work together with clear permissions.
+- Keep each university's data separate and the application safe to run in production.
+
+## Key features
+
+**Papers and posters**
+- Upload PDF and DOCX papers one by one, several at once, or a **whole folder** (subfolders
+  included, natural file-name order, with a report of anything left out).
+- Local text extraction (no external service) suggests title, authors, affiliations, abstract and
+  keywords; a review screen shows the original PDF next to the editable details.
+- Duplicate uploads are flagged; papers can be replaced, reordered, finalized and deleted.
+- Poster import from images plus a CSV, validated first and imported all-or-nothing.
+- List and grid views for conferences, papers, posters and staff.
+
+**Book design and output**
+- Front matter editor: book metadata, cover, title page, organizing and programme committees,
+  preface, contents; sections can be imported from a Word document.
+- Formatting template: page margins, typography, header logos, footer and numbering, contents
+  style, and a cover designer with a background picture you can **drag and zoom** like a crop in a
+  design tool. The preview and the PDF use the same maths, so the printed cover matches.
+- Interactive preview (single page or spread, zoom, thumbnails, search, go to page).
+- Poster Book structure view and preflight checks (blockers, warnings, notes) before printing.
+- PDF generation as a background job with progress, cancel and retry; generated PDFs are kept,
+  listed and downloadable by every member. Warnings report anything that needs attention.
+- Version history of saves, imports and generated books.
+
+**Teams and administration**
+- Roles: owners manage everything and invite staff; editors upload, review, edit and generate;
+  viewers read and download. Invitations are sent by email or shared as a one-time link from a
+  Google Docs–style "Invite people" dialog.
+- Profile menu and Settings page: account details, password change, sign out on this device or on
+  all devices.
+- Platform admin console: universities, conferences, registration requests, and a read-only
+  import of conferences from an institution's own database with preview and sync.
+- Public website with annual plans and organization registration; online payment through
+  Razorpay (server-verified) and a clearly labelled development-only payment simulator.
+
+## Technologies used
+
+| Area | Technology |
+| --- | --- |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript 5.7, Tailwind CSS 4, shadcn/ui on Radix UI, lucide-react icons, pdf.js (`pdfjs-dist`), react-pageflip, self-hosted fonts (Fontsource) |
+| **Backend** | Python 3.12, FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2, Alembic, PyJWT, bcrypt, httpx |
+| **Documents and PDF** | ReportLab (typesetting and layout), pypdf (reading and merging PDFs), python-docx (Word papers and front matter), Pillow (images), bundled DejaVu fonts |
+| **Database** | PostgreSQL 16 (psycopg 3); SQLite in memory for backend unit tests |
+| **Payments and email** | Razorpay Orders API and Standard Checkout; SMTP with verified TLS (Mailpit as the local test inbox) |
+| **Infrastructure** | Docker and Docker Compose, Caddy (automatic HTTPS in production), GitHub Actions CI |
+| **Testing** | pytest, Vitest and Testing Library, Playwright browser tests, axe-core accessibility checks, pip-audit and npm audit |
+
+## System architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser<br/>Next.js web app"] -->|"HTTPS /api<br/>cookie session + CSRF"| API
+    subgraph Server ["Docker Compose (production)"]
+        Caddy["Caddy<br/>HTTPS reverse proxy"] --> Web["Next.js server"]
+        Caddy --> API["FastAPI API"]
+        API --> DB[("PostgreSQL 16")]
+        API --> Files[("File storage<br/>papers, images, PDFs")]
+        API --> Worker["Background job worker<br/>PDF generation"]
+        Worker --> DB
+        Worker --> Files
+    end
+    Browser --> Caddy
+    API -.->|"read-only, optional"| Source[("Institution<br/>conference database")]
+    API -.-> SMTP["SMTP server"]
+    API -.-> Razorpay["Razorpay"]
+```
+
+- The **web app** (Next.js) renders the public site, the university workspace and the admin
+  console. It talks to the API only; it holds no secrets.
+- The **API** (FastAPI) handles authentication, roles and tenant isolation, file uploads, text
+  extraction, templates and front matter, and queues PDF builds.
+- The **job worker** runs inside the API process and builds books with ReportLab and pypdf. Jobs
+  are stored in PostgreSQL, so progress, cancel, retry and crash recovery need no extra service.
+- **Files** (uploaded papers, images and generated PDFs) live on disk under `PAPER_STORAGE_DIR`.
+- In production, **Caddy** serves HTTPS and routes `/api` to the API on the same origin.
+
+## Folder structure
 
 ```
-backend/
-  app/
-    config.py             Settings loaded from the environment
-    database.py           Engine, session factory, declarative Base
-    models.py             SQLAlchemy models
-    schemas.py            Pydantic request/response models
-    security.py           Password hashing and JWT issue/verify
-    dependencies.py       Authentication and role dependencies
-    conference_source.py  ConferenceSourceAdapter integration contract
-    conference_sync.py    Read-only SQL conference source: preview and sync
-    generation_jobs.py    Background PDF generation queue and worker
-    permissions.py        Owner / editor / viewer permission matrix
-    staff.py              Staff invitations, roles and removal
-    session_cookies.py    httpOnly cookie sessions and CSRF checks
-    subscriptions.py      Plans, paid registration, payment verification, activation
-    payments/             Payment provider interface and the Razorpay adapter
-    observability.py      Logging, request IDs, readiness, error tracking, alerts
-    main.py               FastAPI application and routes
-  alembic/
-    env.py                Migration environment (reads DATABASE_URL from settings)
-    versions/             Migration scripts
-  tests/                  pytest suite
-  pytest.ini              pytest configuration
-frontend/
-  app/                    Next.js App Router pages and monochrome admin interface
-  components/             Shared admin navigation and status components
-  lib/                    Backend API contracts and browser request helper
-e2e/                      API and browser end-to-end tests (run against a throwaway stack)
-scripts/                  test-all.sh (whole pipeline), e2e-stack.sh (throwaway Docker stack)
-docs/                     DEPLOYMENT.md, CONFERENCE_SOURCE.md, SUBSCRIPTIONS.md
-deploy/                   Caddyfile, backup.sh, monitor.sh
-.github/workflows/ci.yml  Continuous integration
-docker-compose.yml        Local PostgreSQL + API + web (production build of the website)
-docker-compose.dev.yml    Optional override: frontend development server with live reload
-.env.example              Development placeholders only
+.
+├── backend/                 FastAPI application
+│   ├── app/                 Routes, models, schemas, PDF renderers, background jobs
+│   │   ├── payments/        Payment gateway interface, Razorpay adapter, development simulator
+│   │   └── fonts/           Bundled DejaVu fonts used in generated PDFs
+│   ├── alembic/             Database migrations
+│   └── tests/               pytest suite
+├── frontend/                Next.js web app
+│   ├── app/                 Pages (public site, university workspace, admin console)
+│   ├── components/          Feature components; components/ui holds the shadcn/ui components
+│   ├── lib/                 API client, helpers and hooks
+│   └── tests/               Vitest tests
+├── e2e/                     API and browser end-to-end tests
+├── scripts/                 test-all.sh (every check), e2e-stack.sh (throwaway Docker stack)
+├── deploy/                  Caddyfile, backup and monitoring scripts
+├── docs/                    Technical reference, deployment, email, subscriptions, screenshots
+├── .github/workflows/       Continuous integration
+├── docker-compose.yml       Local stack: PostgreSQL, API, web, Mailpit
+├── docker-compose.dev.yml   Optional: web development server with live reload
+└── docker-compose.prod.yml  Production stack behind Caddy
 ```
 
-## Prerequisites
+A file-by-file guide is in [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
 
-- Docker Desktop (or Docker Engine with the Compose plugin).
-- To run the backend tests without Docker: Python 3.12.
-- To build the frontend without Docker: Node.js 20 or newer.
+## Screenshots
 
-## Start the development environment
+All screenshots are of the running application with demo data (fictional university, people and
+papers).
 
-The frontend uses `NEXT_PUBLIC_API_BASE_URL` when set (production builds always set it). Otherwise
-it calls port 8000 on the same host name as the page: `http://localhost:8000` when you open
-`http://localhost:3001`, `http://127.0.0.1:8000` when you open `http://127.0.0.1:3001`. Keeping the
-two on one host name matters: browsers treat `localhost` and `127.0.0.1` as different sites and would
-refuse the session cookie, so sign-in would fail. It is a public API address, not a secret.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-landing-page.png" alt="Landing page"><br><sub><b>Landing page</b>: what the product does, with plans and questions below.</sub></td>
+    <td width="50%"><img src="docs/screenshots/06-conferences-dashboard.png" alt="Conferences dashboard"><br><sub><b>University workspace</b>: the university's conferences in a grid or list.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/08-research-papers.png" alt="Research papers"><br><sub><b>Research papers</b>: the book's manuscripts in order, with extracted details and status.</sub></td>
+    <td><img src="docs/screenshots/10-paper-review.png" alt="Paper review"><br><sub><b>Paper review</b>: the original PDF beside the editable title, authors and abstract.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/13-cover-designer.png" alt="Cover designer"><br><sub><b>Cover designer</b>: drag and zoom the background picture; zoom and reset under the page.</sub></td>
+    <td><img src="docs/screenshots/18-poster-book.png" alt="Poster book"><br><sub><b>Poster Book</b>: imported posters with their details, shown as a grid.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/16-generate-book.png" alt="Generate book"><br><sub><b>Generate book</b>: build the PDF on the server and download it.</sub></td>
+    <td><img src="docs/screenshots/30-generated-research-book-pages.png" alt="Pages of a generated book"><br><sub><b>Generated PDF</b>: cover, committee, preface, contents, an original PDF paper and a typeset Word paper.</sub></td>
+  </tr>
+</table>
 
-1. Create your local environment file and replace the placeholder secret:
+<details>
+<summary><b>Public site and sign-in</b> (5 screenshots)</summary>
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+| | |
+| --- | --- |
+| ![Landing page](docs/screenshots/01-landing-page.png) | ![Annual plans](docs/screenshots/02-annual-plans.png) |
+| Landing page | Annual plans (sample prices) |
+| ![Organization registration](docs/screenshots/03-organization-registration.png) | ![Sign in](docs/screenshots/04-sign-in.png) |
+| Organization registration | Sign in |
+| ![Sign-in errors](docs/screenshots/05-sign-in-field-errors.png) | |
+| A wrong password is reported under the password box | |
 
-   Edit `.env` and set `JWT_SECRET` to a long random value that exists only on your machine.
-   Never commit `.env`; it is ignored by `.gitignore`.
+</details>
 
-2. Build and start the services:
+<details>
+<summary><b>Research Paper Book</b> (12 screenshots)</summary>
 
-   ```powershell
-   docker compose up --build
-   ```
+| | |
+| --- | --- |
+| ![Conferences dashboard](docs/screenshots/06-conferences-dashboard.png) | ![Conference books](docs/screenshots/07-conference-books.png) |
+| Conferences dashboard | A conference and its two books |
+| ![Research papers](docs/screenshots/08-research-papers.png) | ![Upload papers](docs/screenshots/09-upload-papers.png) |
+| Research papers | Upload files or a whole folder |
+| ![Paper review](docs/screenshots/10-paper-review.png) | ![Book workspace](docs/screenshots/11-book-workspace.png) |
+| Paper review | Book workspace and structure |
+| ![Front matter editor](docs/screenshots/12-front-matter-editor.png) | ![Cover designer](docs/screenshots/13-cover-designer.png) |
+| Front matter editor | Cover designer |
+| ![Page template](docs/screenshots/14-page-template.png) | ![Book preview](docs/screenshots/15-book-preview.png) |
+| Paper page template with header logos | Book preview (spread view) |
+| ![Generate book](docs/screenshots/16-generate-book.png) | ![Version history](docs/screenshots/17-version-history.png) |
+| Generate book | Version history |
 
-   The API container applies `alembic upgrade head` before starting the server.
+</details>
 
-3. Open:
+<details>
+<summary><b>Poster Book</b> (4 screenshots)</summary>
 
-   | Service | URL |
-   | --- | --- |
-   | API health | http://127.0.0.1:8000/health |
-   | API interactive docs (development only; disabled in production) | http://127.0.0.1:8000/docs |
-   | Web shell | http://localhost:3001 |
+| | |
+| --- | --- |
+| ![Poster book](docs/screenshots/18-poster-book.png) | ![Poster book structure](docs/screenshots/19-poster-book-structure.png) |
+| Imported posters | Book structure and spreads |
+| ![Poster preflight](docs/screenshots/20-poster-preflight.png) | ![Poster book preview](docs/screenshots/21-poster-book-preview.png) |
+| Preflight checks | Poster Book preview |
 
-Stop the stack with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the PostgreSQL
-volume (this destroys all local data).
+</details>
 
-The web container serves a production build of the website, so pages and sign-in are fast. After
-changing frontend code, run `docker compose up --build` again. To edit the frontend with live
-reloading instead, add the development override (each page is then compiled the first time it is
-opened, which is noticeably slower, especially on Windows):
+<details>
+<summary><b>Team and account</b> (4 screenshots)</summary>
 
-```powershell
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+| | |
+| --- | --- |
+| ![Staff](docs/screenshots/22-staff.png) | ![Invite dialog](docs/screenshots/23-invite-dialog.png) |
+| Staff and pending invitations | "Invite people" dialog |
+| ![Profile menu](docs/screenshots/24-profile-menu.png) | ![Settings](docs/screenshots/25-settings.png) |
+| Profile menu | Settings |
+
+</details>
+
+<details>
+<summary><b>Platform admin console</b> (4 screenshots)</summary>
+
+| | |
+| --- | --- |
+| ![Admin overview](docs/screenshots/26-admin-overview.png) | ![Admin universities](docs/screenshots/27-admin-universities.png) |
+| Overview | Universities |
+| ![Admin conferences](docs/screenshots/28-admin-conferences.png) | ![Registration requests](docs/screenshots/29-admin-registration-requests.png) |
+| Conferences, with import from the conference database | Registration requests |
+
+</details>
+
+<details>
+<summary><b>Generated PDFs and phone layout</b> (3 images)</summary>
+
+![Pages of a generated Research Paper Book](docs/screenshots/30-generated-research-book-pages.png)
+
+*Pages rendered from a generated Research Paper Book.*
+
+![A spread of a generated Poster Book](docs/screenshots/31-generated-poster-book-spread.png)
+
+*A Poster Book spread: the poster on the left, its details on the right.*
+
+![The web app on a phone](docs/screenshots/32-mobile-views.png)
+
+*The workspace at phone width.*
+
+</details>
+
+## Installation requirements
+
+| To run | You need |
+| --- | --- |
+| The whole app (recommended) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with the Compose plugin |
+| The backend without Docker | Python 3.12 and a PostgreSQL 16 database |
+| The frontend without Docker | Node.js 20 or newer (CI uses Node.js 22) |
+| The end-to-end tests | Docker, Node.js and free ports 80 and 443 |
+
+## Local setup
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/Mahin07/conference-proceedings-book-builder.git
+cd conference-proceedings-book-builder
 ```
+
+**2. Create your environment file**
+
+```bash
+cp .env.example .env              # PowerShell: Copy-Item .env.example .env
+```
+
+Open `.env` and set `JWT_SECRET` to a long random value of your own, for example the output of
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`. `.env` is ignored by Git; never
+commit it.
+
+**3. Build and start the stack**
+
+```bash
+docker compose up --build
+```
+
+This starts PostgreSQL, the API (it applies the database migrations on start), the web app and a
+local test inbox (Mailpit). The first build takes a few minutes.
+
+**4. Create the first platform administrator** (once, in a second terminal)
+
+```bash
+docker compose exec -e PLATFORM_ADMIN_BOOTSTRAP_ENABLED=true api python -m app.bootstrap_platform_admin
+```
+
+The command asks for an email and a password (at least 12 characters). It only creates the first
+administrator.
+
+<details>
+<summary><b>Without Docker</b></summary>
+
+Backend, from `backend/`. The API reads `.env` from the folder it starts in, so copy your `.env`
+into `backend/` and change the host in `DATABASE_URL` from `db` to `localhost` (with a PostgreSQL 16
+database running there):
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+Frontend, from `frontend/`:
+
+```bash
+npm ci
+npm run dev -- --port 3001
+```
+
+</details>
 
 ## Environment variables
 
-All values in `.env.example` are local-development placeholders and are not secrets.
+Every variable is listed with a description in [`.env.example`](.env.example) (local development)
+and [`.env.production.example`](.env.production.example) (production). The ones you need first:
 
 | Variable | Purpose |
 | --- | --- |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Credentials the `db` container creates on first start. |
-| `DATABASE_URL` | SQLAlchemy URL used by the API and by Alembic. Inside Compose the host is `db`; from the host machine use `localhost`. |
-| `JWT_SECRET` | Signing key for access tokens. Must be replaced with a long random value. |
-| `JWT_ALGORITHM` | JWT signing algorithm. Defaults to `HS256`. |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime. Defaults to `30`. |
-| `FRONTEND_ORIGIN` | Frontend origin allowed by CORS. Defaults to `http://localhost:3001`; the same port on 127.0.0.1/localhost is also allowed. |
-| `FRONTEND_ORIGINS` | Extra origins allowed by CORS, comma separated (for example a second domain). Empty by default. |
-| `CORS_ALLOW_LOCAL_NETWORK` | Allow any localhost or private-network address (10.x, 172.16–31.x, 192.168.x, `*.local`) on any port. Unset means on when `FRONTEND_ORIGIN` is a local address (a local install, so phones on the same Wi-Fi work) and off for a public domain. |
-| `LOGIN_SEPARATE_ERRORS` | `true` (default): a failed sign-in says whether the email or the password is wrong, shown under that box. This also reveals whether an email has an account; the sign-in attempt limits still apply. `false`: one generic "Invalid email or password". |
-| `APP_ENVIRONMENT` | Must be `development` for local public registration; defaults to `production`. |
-| `PUBLIC_REGISTRATION_ENABLED` | Explicit development-only registration opt-in; defaults to `false`. |
-| `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_HOPS` | Honour `X-Forwarded-For` only when true; the client address is then the Nth entry from the right (default 1 proxy), so a client-supplied value cannot dodge login rate limits. |
-| `PLATFORM_ADMIN_BOOTSTRAP_ENABLED` | Explicit opt-in required by the interactive first-admin bootstrap command; defaults to `false`. |
-| `PAPER_STORAGE_DIR` | Local directory for uploaded paper files. Defaults to `var/papers` relative to the API process working directory. |
-| `PAPER_MAX_UPLOAD_BYTES` | Maximum upload size per file in bytes. Defaults to 20 MiB. |
-| `HEADER_LOGO_MAX_UPLOAD_BYTES` | Maximum uploaded header-logo image size. Defaults to 5 MiB; only valid PNG and JPEG images are accepted. |
-| `GENERATE_MAX_POSTERS`, `GENERATE_MAX_PAPERS` | Largest book that can be generated (defaults 500 posters, 300 papers). |
-| `GENERATED_KEEP_COUNT` | Generated PDFs kept per conference and book; older ones are deleted when a new one is made (default 10). |
-| `GENERATE_MAX_CONCURRENT`, `GENERATE_WAIT_SECONDS` | Books generated at the same time per API process (default 1); further requests wait this many seconds, then get 503 "try again". |
-| `PDF_FONT_DIR` | Optional folder with DejaVu fonts. Not needed normally: the fonts are bundled in `backend/app/fonts`. |
-| `LOGIN_*`, `PASSWORD_RESET_*` | Sign-in lockout and password-reset limits (see `.env.example`). |
-| `SMTP_*` | Outgoing email (registration, activation, password reset, staff invitations): host, port, `SMTP_SECURITY` (`auto`/`starttls`/`ssl`/`none`), credentials, `SMTP_FROM`, `SMTP_REPLY_TO`. The server certificate is always verified. Without `SMTP_HOST` no email is sent. See [docs/EMAIL.md](docs/EMAIL.md); test with `python -m app.send_test_email you@example.org`. |
-| `INVITATION_DAYS` | Lifetime of staff invitation links (default 7). |
-| `JOB_WORKER_ENABLED`, `JOB_STALE_SECONDS` | Background PDF worker on/off (default on) and how long a running job may go without a heartbeat before it is treated as interrupted (default 120 s). |
-| `SESSION_COOKIE_SECURE` | Override for the session cookie's Secure flag (default: on in production). |
-| `CONFERENCE_SOURCE_*` | Optional read-only conference database; see [docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md). |
-| `LOG_FORMAT`, `LOG_LEVEL` | `json` (default in production) or `text`; log level (default `INFO`). |
-| `ALERT_WEBHOOK_URL`, `ALERT_THROTTLE_SECONDS` | Optional webhook for operator alerts; the same alert at most once per 900 s by default. |
-| `MIN_FREE_DISK_MB` | Readiness fails when the file storage has less free space (default 500). |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online subscription payment; empty keys keep checkout off. See [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md). |
-| `MOCK_PAYMENTS_ENABLED` | **Development only.** Replaces Razorpay with a payment simulator (TEST / MOCK PAYMENT, no money, no keys). Refused unless `APP_ENVIRONMENT` is `development` or `test`. See [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md). |
-| `ACTIVATION_LINK_HOURS`, `SUPPORT_EMAIL` | Lifetime of the post-payment "set your password" link (default 72 h); contact address on the public site. |
+| `JWT_SECRET` | Signing key for sign-in tokens. **Required**: set a long random value. |
+| `DATABASE_URL` | PostgreSQL connection used by the API and Alembic (host `db` inside Compose). |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database the `db` container creates on first start. |
+| `FRONTEND_ORIGIN` | Address of the web app, allowed by CORS and used in email links. |
+| `PAPER_STORAGE_DIR` | Where uploaded files and generated PDFs are stored. |
+| `SMTP_*` | Outgoing email (invitations, activation, password reset). Optional locally. |
+| `RAZORPAY_*` | Online payment keys. Leave empty to keep checkout off. |
+| `APP_ENVIRONMENT` | `production` by default; `development` enables the API docs at `/docs`. |
 
-To bootstrap the first Platform Admin, explicitly enable `PLATFORM_ADMIN_BOOTSTRAP_ENABLED`
-for the command, then run `python -m app.bootstrap_platform_admin` from `backend`. The command
-prompts for an email, password confirmation and final confirmation; it will not promote an
-existing account or create a second Platform Admin. Disable the opt-in after the one-time use.
+All variables, with defaults, are documented in the
+[technical reference](docs/TECHNICAL_REFERENCE.md#environment-variables).
 
-## Database and migrations
+## Database setup
 
-Alembic reads `DATABASE_URL` through `app.config`, so migrations never hard-code a connection
-string. `alembic.ini` intentionally contains no credentials.
+The local stack creates the database and applies the migrations automatically. The schema is
+managed with Alembic (`backend/alembic/versions/`); useful commands:
 
-```powershell
-# Apply all migrations
-docker compose run --rm api alembic upgrade head
-
-# Show the revision the database is currently on
-docker compose run --rm api alembic current
-
-# Roll everything back
-docker compose run --rm api alembic downgrade base
-
-# Autogenerate a new revision after changing app/models.py
+```bash
+docker compose run --rm api alembic upgrade head      # apply all migrations
+docker compose run --rm api alembic current           # show the current revision
 docker compose run --rm api alembic revision --autogenerate -m "describe the change"
 ```
 
-Always review a generated revision before applying it.
+`docker compose down` stops the stack and keeps the data; `docker compose down -v` also deletes the
+database volume. Tables and relationships are described in the
+[technical reference](docs/TECHNICAL_REFERENCE.md#database-and-migrations).
 
-### Tables and relationships
+## How to run the project
 
-| Table | Key relationships |
+With the stack running:
+
+| What | Address |
 | --- | --- |
-| `universities` | Tenant root. `slug` is unique; `is_active` controls tenant access. |
-| `users` | Global identities. `email` is unique; `password_hash` is a bcrypt hash. |
-| `memberships` | Joins `users` to `universities` with a `role` of `owner`, `editor` or `viewer`. Unique per `(university_id, user_id)`. |
-| `conferences` | Belongs to one university and has an active status. Source metadata is nullable for Platform-Admin-managed records; source-linked records remain unique per `(university_id, source_system, source_external_id)`. |
-| `books` | Belongs to a conference; unique per `(conference_id, kind, version)`. |
-| `documents` | Belongs to a university; optionally linked to a conference and/or book. Stores file references, checksums, paper extraction state, suggested metadata and reviewed metadata. |
-| `document_versions` | Belongs to a document; unique per `(document_id, version)`. |
-| `audit_events` | Belongs to a university, with an optional actor user, action, entity reference and JSON details. |
+| Web app | http://localhost:3001 |
+| API health check | http://localhost:8000/health |
+| API docs (when `APP_ENVIRONMENT=development`) | http://localhost:8000/docs |
+| Test inbox (Mailpit) | http://localhost:8025 |
 
-Deleting a university cascades to its memberships, conferences, books, documents, document versions
-and audit events.
+A first walk-through:
 
-## Research paper import
+1. Sign in to the **admin console** at http://localhost:3001/admin/login with the administrator
+   you created.
+2. **Add a university** with an owner email and a temporary password, then **add a conference**
+   for it.
+3. Sign in at http://localhost:3001/university/login as that owner, open the conference and choose
+   the Research Paper Book or the Poster Book.
+4. Upload papers (or a folder), review them, fill in the front matter, adjust the formatting
+   template, check the preview, and select **Generate Book → Create PDF**.
 
-Owners upload PDF and DOCX files from the Research Paper Book. Each file is validated and stored
-under a generated name in `PAPER_STORAGE_DIR`; selectable text is then extracted locally (no
-external service) and title, authors, affiliations, abstract and keywords are offered as
-suggestions. Owners review and save the details, and can mark a paper as **finalized**; saving
-the details again reopens it. Uploading a file identical to one already in the conference is
-allowed but flagged in the response (`duplicate_of`) and in the workspace. Scanned/image-only
-PDFs are reported as having no selectable text; OCR is not performed.
-
-A whole folder can be added at once (**Choose a folder**, or drag the folder onto the upload box).
-Before anything is uploaded the workspace lists what it found: PDF and DOCX files, including those in
-subfolders, in natural file-name order ("Paper 2" before "Paper 10", folder by folder), plus the other
-files it will leave out; hidden and system files (Thumbs.db, .DS_Store, Word `~$` lock files) are
-ignored. Confirmed papers are uploaded one at a time so the book follows that order; the upload can be
-stopped part-way, and a report lists papers not added, duplicates and files left out
-(`frontend/lib/paper-folder.ts`).
-
-## Poster import
-
-Owners stage PNG/JPEG poster images and a CSV (`title, authors, filename, page, abstract,
-department`), review the validation report and import all-or-nothing. Every image is fully
-decoded when it is staged, so damaged files are refused straight away. Importing again requires
-clearing the existing posters first (imports never append, replace or delete by themselves).
-
-## Front matter, formatting and preview
-
-Front matter (cover, title page, committees, preface, contents) and the formatting template are
-saved per book. A new book starts only from the conference record (title, year and, when the
-source provides them, organization, venue and dates); everything else starts empty. Empty
-committee and preface sections are left out of the book. The preview shows the saved order and,
-for PDF papers, their original pages.
-
-**Cover picture.** The cover's background picture can be placed like a crop in a design tool: drag it
-on the cover preview to move it, hold Ctrl (⌘ on Mac) and scroll or pinch to zoom, or use the
-"Picture zoom", "Picture left–right" and "Picture up–down" sliders and "Reset picture" in Cover
-design. While dragging, the parts of the picture outside the page show faintly around it. The
-template stores `cover_image_x`, `cover_image_y` (0–100, 50 = centred) and `cover_image_zoom`
-(100–300%, 100 = just fills the page); a new picture starts centred. Every preview
-(`components/cover-picture.tsx`) and the PDF (`cover_image_box` in `app/poster_book_pdf.py`) use the
-same maths, so the printed cover matches what was set. Phone photos are turned upright in the PDF
-using their EXIF rotation, as browsers do.
-
-## Generating the book PDF
-
-**Generate Book → Create PDF** builds the finished A4 PDF on the server, stores it and lists it
-for download by every member of the university (the newest `GENERATED_KEEP_COUNT` are kept).
-Research books keep original PDF pages (scaled to A4; optionally page-numbered) and typeset Word
-papers from their text; poster books lay out each poster as a spread. Generation returns
-warnings for anything that needs attention before printing: unreadable images or PDFs,
-characters the font cannot draw, and front matter still containing the sample text that older
-versions filled in automatically.
-
-Fonts: DejaVu Sans/Serif are bundled (Bitstream Vera licence, `backend/app/fonts`), covering
-Latin, Greek and Cyrillic. Scripts such as Devanagari or Chinese are not covered and are reported
-as a warning.
-
-Memory: a book is assembled in memory, roughly 4× the size of its images and papers (measured:
-40 distinct 6.5 MB posters → 263 MB PDF, about 1.1 GB peak). Size the server accordingly; only
-`GENERATE_MAX_CONCURRENT` books are built at once.
-
-## Running the tests
-
-The backend suite needs no running database: it uses in-memory SQLite, and every test writes
-files to its own temporary folder (never to `var/papers`). `tests/conftest.py` sets
-`DATABASE_URL` before the application is imported.
-
-```powershell
-docker compose run --rm api pytest -q
-# or, from backend/ in a Python 3.12 virtual environment:
-python -m pytest -q
-```
-
-PostgreSQL migration test (optional, recommended in CI): point `CBM_TEST_POSTGRES_URL` at an
-**empty, disposable, local** database whose name contains `test`. The test refuses anything else.
-
-```powershell
-$env:CBM_TEST_POSTGRES_URL = "postgresql+psycopg://postgres:pw@localhost:55432/cbm_mig_test"
-python -m pytest tests/test_migrations.py -q
-```
-
-Frontend: `npm test` (Vitest), `npm run typecheck`, `npm run build`.
-
-Everything at once (dependency checks, audits, backend and frontend tests, production build):
+The web container serves a production build. To edit the frontend with live reload, start the
+stack with the development override:
 
 ```bash
-scripts/test-all.sh           # add --e2e for the API + browser end-to-end tests
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-`--e2e` runs `scripts/e2e-stack.sh`: it builds the production stack as a separate Compose project
-(`cbm-e2e`), runs `e2e/api_e2e.py` and `e2e/browser_e2e.js` against `https://localhost`, then
-removes that project and its volumes. It never touches another project's data, but it needs
-ports 80/443. The same stages run in GitHub Actions (`.github/workflows/ci.yml`).
-
-### Last recorded result (2026-12-10)
-
-```
-backend:     409 passed; PostgreSQL migration test 14 passed; pip-audit 0 vulnerabilities (2026-12-02)
-frontend:    88 passed; typecheck and production build succeed; npm audit 0 vulnerabilities
-end-to-end:  API 73/73, browser 81/81 (production Docker stack, scripts/e2e-stack.sh, after the profile menu,
-             Settings, sign-in error and cover picture changes); axe WCAG 2.1 A/AA: 0 violations on 13 pages
-             button, tab, navigation and breadcrumb colours: 924/924 unchanged against screenshots taken before
-             (the header's Sign out button and account icon moved into the profile menu)
-             cover picture: browser preview and PDF cover match (mean difference about 2/255 per channel)
-             mock payment journey 14/14 (e2e/mock_payment_e2e.js, MOCK_PAYMENTS_ENABLED=true)
-             subscription journey 21/21 (e2e/subscription_e2e.js with e2e/razorpay_stub.py, 2026-12-02)
-             email: real SMTP checks against Mailpit (STARTTLS, implicit TLS, untrusted certificate refused)
-```
-
-## API reference
-
-Interactive documentation is served at `/docs` when `APP_ENVIRONMENT=development` (disabled in
-production). Main groups, all under the API origin:
-
-| Area | Endpoints |
-| --- | --- |
-| System | `GET /health` |
-| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/logout-all`, `POST /auth/change-password`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/register` (development only) |
-| Registration | `POST /university-registrations`; Platform Admin: `GET /platform-admin/university-registrations`, `POST …/{id}/approve`, `POST …/{id}/reject` |
-| Platform Admin | `GET/POST /platform-admin/universities`, `GET/PATCH …/{id}`; `GET/POST /platform-admin/conferences`, `GET/PATCH …/{id}` |
-| Conferences | `GET /conferences`, `GET /conferences/{id}`, `GET /conferences/{id}/history`, `GET /audit-events` (owner) |
-| Papers (owner) | `GET/POST /conferences/{id}/papers`, `GET/PATCH/DELETE …/papers/{paper_id}`, `GET …/file`, `POST …/process`, `…/retry`, `…/replace`, `…/finalize`, `PUT /conferences/{id}/books/research-paper/papers/order` |
-| Posters | `POST /conferences/{id}/poster-imports`, `GET/DELETE …/{batch}`, `POST …/{batch}/images`, `…/csv`, `…/commit`; `GET/DELETE /conferences/{id}/posters`, `PATCH/DELETE …/{poster_id}`, `GET …/{poster_id}/image`, `PUT …/posters/order` |
-| Front matter | `GET/PUT /conferences/{id}/front-matter`, `POST …/import/{section}`, `POST/DELETE …/committee-image`, `GET …/assets/{asset_id}` |
-| Formatting | `GET/PUT /conferences/{id}/formatting-template`, `GET/POST/DELETE …/header-logo/{position}`, `GET/POST/DELETE …/cover-image` |
-| Books | `GET /conferences/{id}/books/{book_type}/preview`, `POST …/generate` (owner); `GET /conferences/{id}/downloads`, `GET/DELETE …/downloads/{download_id}` |
-
-Writes require the `owner` role; reads are open to every member of the university.
-
-## Authentication and tenant isolation
-
-**Passwords.** Hashed with bcrypt (cost 12) through the `bcrypt` library directly. Passlib is not
-used: its final release (1.7.4, 2020) raises `ValueError` during its own backend probe against
-bcrypt 4.1 and newer, which would make every registration and login fail. Before hashing, the
-UTF-8 password is SHA-256 digested and base64-encoded, so the value handed to bcrypt is always 44
-bytes. This removes bcrypt's 72-byte input truncation, which would otherwise let two different long
-passwords produce the same hash. Plaintext passwords are never stored or logged.
-
-**Sessions.** Sign-in issues a short-lived HS256 JWT (30 minutes). The web app asks for it as an
-httpOnly, `SameSite=Strict` cookie (`Secure` in production), so page scripts never see it; every
-request that changes data must also send the `X-CSRF-Token` header matching the `cbm_csrf` cookie
-(double-submit). API clients can keep using `Authorization: Bearer <token>`. Sign-out revokes the
-token; "sign out everywhere", password resets and removal from a university end all sessions.
-Settings (`/university/settings`, `/admin/settings`) changes the password with the current one
-(`POST /auth/change-password`, limited like sign-in): every other device is signed out and this one
-gets a fresh session.
-
-**Sign-in errors.** A failed sign-in says which box is wrong — "No account uses this email address"
-under the email, or "Wrong password" under the password — as `401 {"detail": {"message", "field"}}`.
-This tells anyone whether an email has an account; the failed-attempt limits still apply to every
-answer. Set `LOGIN_SEPARATE_ERRORS=false` for one generic "Invalid email or password".
-
-**Cross-origin requests (CORS).** The browser only accepts API answers for allowed site addresses;
-anything else shows as "Can't connect to …". Allowed: `FRONTEND_ORIGIN` (plus the same port on
-127.0.0.1/localhost) and `FRONTEND_ORIGINS`. When `FRONTEND_ORIGIN` is a local address, any localhost
-or private-network address is allowed too, so the site also works from 127.0.0.1, another port or a
-phone on the same Wi-Fi; there the session cookie is not marked `Secure`, because plain-http
-addresses cannot keep Secure cookies. A public `https://` domain stays strict and always uses Secure
-cookies (`app/cors.py`, `app/session_cookies.py`).
-
-**Authorization.** `app/dependencies.py` resolves the session to an active user, then loads that
-user's membership row. Roles are read from the database on every request, so a client cannot assert
-its own role and a role change takes effect immediately. `require_roles(...)` guards owner-only
-routes; the check runs in a FastAPI dependency, never in the frontend. The approved matrix
-(`app/permissions.py`): viewers read and download; editors also upload, review, edit, reorder and
-generate; owners also delete content and manage staff. A university always keeps at least one owner.
-
-**Tenant isolation.** Every protected query constrains rows by the university id taken from the
-authenticated membership — never from a query parameter, path segment or request body. A record
-belonging to another university returns `404` rather than `403`, so the API cannot be used to
-discover whether another tenant's identifier exists. This is covered directly by
-`tests/test_tenancy.py`.
-
-## Platform Admin APIs
-
-The interactive bootstrap command creates only the first global administrator. Management
-operations are protected by the independent `is_platform_admin` flag; university owner/editor/
-viewer roles do not grant global access. Admin APIs support university and conference list,
-create, detail and update operations under `/platform-admin`. Conference lists can be filtered by
-university. Deactivated universities block their members from tenant-scoped routes, and inactive
-conferences are hidden from university users while remaining manageable by Platform Admins.
-
-Conference management preserves tenant isolation: university users cannot create or reassign
-conferences, and their conference reads are scoped to their single active membership.
-
-## Conference data source integration
-
-University users cannot create conferences through the API. Platform Admins can manage
-source-linked conferences or create platform-managed records with both source identifiers null.
-Source-linked records store the system and identifier they came from, the raw payload and when it
-was last synced, unique per `(university_id, source_system, source_external_id)` so repeat syncs
-can upsert instead of duplicating.
-
-`app/conference_sync.py` reads conferences from an institution database through a read-only
-connection and a SELECT written by the operator (column aliases map their schema, so no table or
-column names are assumed). A platform admin previews the changes and then syncs; conferences are
-never deleted, only deactivated, and manually created ones are never touched. Setup, rules and
-troubleshooting: [docs/CONFERENCE_SOURCE.md](docs/CONFERENCE_SOURCE.md).
-
-## Security notes and known limits
-
-In place: bcrypt password hashing, short-lived JWTs with sign-out and "sign out everywhere"
-revocation, sign-in lockout and password-reset limits, tenant isolation in every query (404 for
-other tenants), owner-only writes, upload validation (type, size, decodability, archive bombs,
-pixel bombs), security headers on the web app (CSP) and the API, API docs disabled in production.
-
-Known limits:
-
-- Rate limits and the generation limit are kept in memory per API process. Run one API process
-  (the production image does), or move them to a shared store such as Redis before scaling out.
-- Error tracking is in-process (recent errors are kept in memory and shown to platform admins);
-  there is no external error service. Alerts go to an optional webhook.
-- Tenant isolation is enforced by the application, not by PostgreSQL row-level security.
-- A user who belongs to more than one university is refused; there is no tenant switcher.
-- Owners are created by a Platform Admin or through approved registration; owners invite editors
-  and viewers. A person can belong to one university only.
-- `GET /audit-events` returns stored `details` verbatim; never put secrets in audit details.
-
-## Production deployment
-
-`docker-compose.prod.yml` runs PostgreSQL (not reachable from outside), a one-shot migration,
-the API and the web app behind Caddy, which serves HTTPS (automatic certificates for a real
-domain) and routes `/api` to the API on the same origin.
-
-```bash
-cp .env.production.example .env.production      # fill in every value
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
-docker compose -f docker-compose.prod.yml --env-file .env.production exec -it \
-    -e PLATFORM_ADMIN_BOOTSTRAP_ENABLED=true api python -m app.bootstrap_platform_admin
-```
-
-Requirements: Docker, ports 80/443, a DNS name pointing at the server, and RAM for book
-generation (see "Generating the book PDF"). Configure SMTP for the registration, activation,
-password-reset and invitation emails ([docs/EMAIL.md](docs/EMAIL.md)). The full guide (Windows/Docker Desktop, HTTPS, upgrades, monitoring, troubleshooting) is
+For a production server (HTTPS with Caddy, backups, monitoring), follow
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-### Backups and restore
+## API documentation
 
-`sh deploy/backup.sh /path/to/backups` writes a database dump and an archive of all stored
-files (uploads, logos, generated PDFs). Run it daily (cron) and copy the results off the server.
-Restore into a fresh stack:
+The API is a REST/JSON API. With `APP_ENVIRONMENT=development`, interactive OpenAPI documentation is
+served at `/docs` (it is disabled in production). Main groups:
 
-```bash
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d db
-docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db \
-    sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < cbm-db-STAMP.dump
-docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps -T \
-    --entrypoint tar api -xzf - -C /data < cbm-files-STAMP.tar.gz
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d
-```
+| Area | Examples |
+| --- | --- |
+| Authentication | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/logout-all`, `POST /auth/change-password`, `POST /auth/forgot-password` |
+| Conferences | `GET /conferences`, `GET /conferences/{id}`, `GET /conferences/{id}/history` |
+| Papers | `POST /conferences/{id}/papers`, `PATCH …/papers/{paper_id}`, `POST …/process`, `…/finalize`, `…/replace` |
+| Posters | `POST /conferences/{id}/poster-imports`, `…/{batch}/images`, `…/{batch}/csv`, `…/{batch}/commit` |
+| Front matter and formatting | `GET/PUT /conferences/{id}/front-matter`, `GET/PUT /conferences/{id}/formatting-template`, `…/cover-image`, `…/header-logo/{position}` |
+| Books | `GET /conferences/{id}/books/{book_type}/preview`, `POST …/generation-jobs`, `GET /conferences/{id}/downloads` |
+| Staff | `GET /staff`, `POST /staff/invitations`, `POST /invitations/accept` |
+| Platform admin | `/platform-admin/universities`, `/platform-admin/conferences`, `/platform-admin/university-registrations`, `/platform-admin/conference-source` |
+| Subscriptions | `GET /subscriptions/plans`, `POST /subscriptions/registrations`, `POST /subscriptions/payments/verify` |
 
-## Frontend
+Browser sessions use an httpOnly cookie plus an `X-CSRF-Token` header; API clients can send
+`Authorization: Bearer <token>`. The complete list is in the
+[technical reference](docs/TECHNICAL_REFERENCE.md#api-reference).
 
-The Next.js App Router contains the University workspace and monochrome Platform Admin interface.
+## Main modules
 
-### User interface components (shadcn/ui)
+**Backend** (`backend/app/`)
 
-Every control is a [shadcn/ui](https://ui.shadcn.com/) component in `frontend/components/ui`
-(added with the shadcn CLI; `frontend/components.json`): buttons, inputs, text boxes, dropdowns,
-checkboxes, radios, sliders, tabs, breadcrumbs, navigation menus, dropdown menus, dialogs, alert
-dialogs, tables, badges, cards, accordions and toggle groups. They run on Tailwind CSS v4
-(`frontend/app/ui.css`) and are themed with the existing "Poster session" palette, so the site keeps
-its colours:
+| Module | Responsibility |
+| --- | --- |
+| `main.py` | FastAPI app, sign-in, conferences and router wiring |
+| `dependencies.py`, `permissions.py` | Resolve the signed-in user and membership; the owner / editor / viewer permission matrix |
+| `papers.py`, `paper_extraction.py`, `paper_storage.py` | Paper upload, local text and metadata extraction, safe file storage |
+| `poster_imports.py`, `poster_import.py`, `poster_staging.py` | Poster staging, CSV validation and all-or-nothing import |
+| `front_matter.py`, `front_matter_import.py` | Front matter editing and import from Word |
+| `formatting_templates.py` | Per-book formatting template, header logos and cover picture |
+| `research_book_pdf.py`, `poster_book_pdf.py`, `book_generation.py` | PDF rendering of both books and storing the result |
+| `generation_jobs.py` | Background job queue: progress, cancel, retry, recovery |
+| `book_preview.py`, `history.py` | Data for the interactive preview; change history |
+| `staff.py`, `auth_sessions.py`, `password_reset.py`, `session_cookies.py`, `security.py`, `cors.py` | Staff invitations, sessions, password flows, cookies and CSRF, hashing and tokens, CORS |
+| `platform_admin.py`, `university_registration.py`, `conference_sync.py` | Admin APIs, registration requests, read-only conference import |
+| `subscriptions.py`, `payments/` | Plans, paid registration, Razorpay checkout and verification |
+| `mailer.py`, `observability.py`, `rate_limit.py` | Email, logs and health checks, sign-in rate limits |
 
-- Tailwind's reset is not loaded and its utilities are `!important`, so pages keep their layout and
-  the components keep their look next to the older stylesheets. Theme variables are prefixed `--ui-*`.
-- Button variants match the old buttons: marigold main action, solid peacock, peacock outline, white
-  "subtle" list actions, text links in peacock, grey or red, and the dark book-preview toolbar. The
-  admin console keeps teal, navy and squarer buttons. Buttons and button-like links are never underlined.
-- Loading states show a spinner and animated dots (`components/ui/loading.tsx`); buttons that are
-  working show a spinner (`<Button loading>`).
-- Every save asks "Are you sure?" first (`SaveButton` and `useConfirm` in `components/ui/confirm.tsx`,
-  also for Ctrl+S on the front matter), and save buttons sit in a bar at the bottom of the form
-  (`FormActions`). Deleting, removing and revoking ask in the same kind of dialog; the browser's own
-  confirm box is no longer used.
-- Staff are invited from an "Invite people" pop-up, as in Google Docs or Canva: email and role at the
-  top, then everyone with access and the pending invitations.
-- Conferences, research papers, posters and staff can be shown as a list or a grid
-  (`components/ui/view-toggle.tsx`); the choice is remembered per browser.
-- The header's right side is one profile button. Its menu shows the university, email and role,
-  then Settings and Sign out. Settings holds the account details, password change, "sign out on
-  this device / on all devices" and, for owners, a link to Staff. The platform admin console has
-  the same profile menu and its own Settings page.
+**Frontend** (`frontend/`)
 
-```powershell
-cd frontend
-npm install
-npm run dev -- --port 3001
-npm run typecheck  # tsc --noEmit
-npm run build      # production build
-```
+| Area | Responsibility |
+| --- | --- |
+| `app/page.tsx`, `components/site/` | Public website: landing page, plans, questions |
+| `app/university/…` | University workspace: conferences, both books, staff, settings |
+| `app/admin/…`, `components/admin-shell.tsx` | Platform admin console |
+| `components/research-paper-workspace.tsx`, `paper-review.tsx` | Paper list, upload (files and folders) and review |
+| `components/front-matter.tsx`, `formatting-template.tsx`, `cover-picture.tsx` | Front matter editor, template editor, cover designer |
+| `components/book-preview.tsx`, `poster-*.tsx` | Book preview and the Poster Book screens |
+| `components/ui/` | shadcn/ui components themed for the app |
+| `lib/admin-api.ts` | Typed API client: sessions, CSRF and error handling |
 
-Next.js is pinned to **16.4.6** and React to **19.2.4** (see `frontend/package.json`, the source of
-truth). Earlier 15.x/19.0.x releases were affected by CVE-2025-66478 / CVE-2025-55182, a CVSS 10.0
-React Server Components remote code execution vulnerability. Do not downgrade below these versions.
+## Security considerations
 
-## Troubleshooting
+- Passwords are hashed with bcrypt; sign-in tokens are short-lived JWTs that can be revoked
+  ("sign out" and "sign out everywhere").
+- The web app keeps the session in an httpOnly, `SameSite=Strict` cookie (`Secure` on HTTPS) and
+  protects every change with a double-submit CSRF token.
+- Every query is limited to the signed-in user's university; records of another university return
+  `404`. Roles are read from the database on every request and enforced on the server.
+- Sign-in and password-reset attempts are rate limited.
+- Uploads are checked for type, size and decodability, including archive and pixel bombs; files are
+  stored under generated names.
+- Security headers (CSP and others) on the web app and the API; API docs are disabled in
+  production; CORS only allows configured origins.
+- Payments are verified on the server; webhooks are signature-checked. The payment simulator refuses
+  to run outside development and test.
+- Secrets come only from environment variables; `.env` files are ignored by Git. The repository
+  contains placeholders and test-only keys.
 
-- **`value too long for type character varying(32)` during `alembic upgrade`.** Fixed: `alembic/env.py`
-  widens `alembic_version.version_num` on PostgreSQL before migrating. Pull the latest code and rerun.
-- **`alembic` cannot connect.** `DATABASE_URL` must point at `db:5432` inside Compose and at
-  `localhost:5432` when running from the host machine.
-- **Port already in use.** Change the published port in `docker-compose.yml`, or stop whatever is
-  bound to 5432 / 8000 / 3001.
-- **`401` on every request.** The token is expired, was signed with a different `JWT_SECRET`, or the
-  `Authorization` header is not `Bearer <token>`.
-- **`422` on registration.** Passwords must be at least 12 characters, and the email must be a real,
-  deliverable-looking address: reserved TLDs such as `.test` and `.invalid` are rejected.
-`
+Details: [technical reference → Authentication and tenant isolation](docs/TECHNICAL_REFERENCE.md#authentication-and-tenant-isolation).
+Please report security problems privately to the maintainer rather than in a public issue.
+
+## Testing
+
+| Suite | Command | What it covers |
+| --- | --- | --- |
+| Backend | `cd backend && python -m pytest -q` | API, permissions, tenant isolation, extraction, PDF rendering, jobs, payments, email (in-memory SQLite) |
+| Frontend | `cd frontend && npm test && npm run typecheck && npm run build` | Components and helpers (Vitest), types, production build |
+| Everything | `scripts/test-all.sh` | Dependency audits, both suites and the build |
+| End to end | `scripts/test-all.sh --e2e` | Builds the production stack in Docker and runs the API and browser journeys with accessibility checks |
+
+The same stages run in GitHub Actions on every push to `main` and on pull requests
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Latest recorded results are in the
+[technical reference](docs/TECHNICAL_REFERENCE.md#last-recorded-result-2026-12-18).
+
+## Known limitations
+
+- **Fonts:** the bundled DejaVu fonts cover Latin, Greek and Cyrillic. Text in scripts such as
+  Devanagari prints as empty boxes; the app warns about it before you print.
+- **Scanned papers:** text is read only from PDFs that contain selectable text; OCR is not
+  performed. PDFs that need a password to open are refused.
+- **Extraction is a suggestion:** titles that wrap over several lines and long author lists often
+  need correcting on the review screen.
+- **Subscriptions:** plan prices are placeholders, and subscription renewal, expiry and invoices are
+  not implemented yet. Online payment has been tested against a Razorpay stub, not a live account.
+- **Scaling:** rate limits and the generation limit are kept in memory, so the production setup runs
+  one API process. A book is built in memory (roughly four times the size of its images and
+  papers), so size the server for the largest book.
+- **Accounts:** a person can belong to one university only; there is no university switcher.
+- **Conference import:** the read-only conference sync has been tested against a stand-in database,
+  not yet against a real institution database.
+
+## Future enhancements
+
+- Live Razorpay payments, plus bank-transfer payments recorded by the admin with GST invoices.
+- Subscription start and end dates, renewal reminders and enforcement of plan limits.
+- Fonts for Indian scripts such as Devanagari in generated books.
+- OCR for scanned papers.
+- A shared store (such as Redis) for rate limits, so the API can run as several processes.
+- Terms, privacy and refund pages for the public site.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, coding
+conventions and the checks to run before opening a pull request. Notable changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+## Author
+
+Maintained by **[Mahin07](https://github.com/Mahin07)**.
+
+Questions and suggestions are welcome in
+[GitHub Issues](https://github.com/Mahin07/conference-proceedings-book-builder/issues).

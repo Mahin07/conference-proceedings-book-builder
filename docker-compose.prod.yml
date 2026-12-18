@@ -9,6 +9,11 @@
 
 name: cbm-prod
 
+# Container logs are rotated so they cannot fill the disk (Docker keeps them forever by default).
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 x-api-env: &api-env
   APP_ENVIRONMENT: production
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?set POSTGRES_DB}
@@ -27,6 +32,13 @@ x-api-env: &api-env
   SMTP_FROM: ${SMTP_FROM:-ConferenceBookManager <no-reply@localhost>}
   SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
   INVITATION_DAYS: ${INVITATION_DAYS:-7}
+  # Sign-in errors name the wrong field (true) or say "Invalid email or password" (false).
+  LOGIN_SEPARATE_ERRORS: ${LOGIN_SEPARATE_ERRORS:-true}
+  # Extra browser origins allowed to call the API, comma separated (for example a www. alias).
+  FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-}
+  # Book builds at the same time (each holds the book in memory) and generated PDFs kept per book.
+  GENERATE_MAX_CONCURRENT: ${GENERATE_MAX_CONCURRENT:-1}
+  GENERATED_KEEP_COUNT: ${GENERATED_KEEP_COUNT:-10}
   # Annual subscriptions (Razorpay). Empty keys keep online payment switched off.
   RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
   RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
@@ -48,6 +60,7 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -62,6 +75,7 @@ services:
 
   migrate:
     build: { context: ./backend, dockerfile: Dockerfile.prod }
+    logging: *logging
     environment: *api-env
     command: ["alembic", "upgrade", "head"]
     depends_on:
@@ -71,6 +85,10 @@ services:
   api:
     build: { context: ./backend, dockerfile: Dockerfile.prod }
     restart: unless-stopped
+    logging: *logging
+    # On "docker compose down"/upgrades the API gets this long to finish requests and stop the PDF
+    # worker cleanly; a build still running is marked interrupted and can be retried.
+    stop_grace_period: 30s
     environment: *api-env
     volumes: [files:/data]
     depends_on:
@@ -84,11 +102,13 @@ services:
       args:
         NEXT_PUBLIC_API_BASE_URL: https://${SITE_ADDRESS}/api
     restart: unless-stopped
+    logging: *logging
     depends_on: [api]
 
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
     ports: ["80:80", "443:443"]

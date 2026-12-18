@@ -29,7 +29,7 @@ stage() {
 }
 skip() { SUMMARY+=("SKIP  $1 — $2"); echo; echo "=== $1: skipped ($2)"; }
 
-cd "$ROOT/backend"
+cd "$ROOT/backend" || exit 1
 stage "backend: dependency consistency (pip check)" "$PYTHON" -m pip check
 if "$PYTHON" -m pip_audit --version >/dev/null 2>&1; then
   stage "backend: known vulnerabilities (pip-audit)" "$PYTHON" -m pip_audit -r requirements.txt --progress-spinner off
@@ -39,12 +39,12 @@ fi
 stage "backend: compile all modules" "$PYTHON" -m compileall -q app
 stage "backend: tests (pytest)" env JOB_WORKER_ENABLED=false "$PYTHON" -m pytest -q
 if [[ -n "${CBM_TEST_POSTGRES_URL:-}" ]]; then
-  stage "backend: PostgreSQL migration test" "$PYTHON" -m pytest -q tests/test_migrations.py
+  stage "backend: PostgreSQL migration and concurrency tests" "$PYTHON" -m pytest -q tests/test_migrations.py tests/test_postgres_concurrency.py
 else
-  skip "backend: PostgreSQL migration test" "set CBM_TEST_POSTGRES_URL to a disposable database"
+  skip "backend: PostgreSQL migration and concurrency tests" "set CBM_TEST_POSTGRES_URL to a disposable database"
 fi
 
-cd "$ROOT/frontend"
+cd "$ROOT/frontend" || exit 1
 if [[ ! -d node_modules ]]; then stage "frontend: install (npm ci)" npm ci --no-audit --no-fund; fi
 stage "frontend: known vulnerabilities (npm audit, production deps)" npm audit --omit=dev --audit-level=high
 stage "frontend: typecheck (tsc)" npx tsc --noEmit

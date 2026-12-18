@@ -399,3 +399,44 @@ def test_admin_can_set_real_prices_and_see_payments(client, db, plans, gateway, 
     listed = client.get("/platform-admin/payments", headers=headers).json()
     assert listed[0]["organization_name"] == "Sunrise University" and listed[0]["status"] == "created"
     assert client.get("/platform-admin/payments", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_failed_payment_webhook_records_the_failure_and_activates_nothing(client, db, plans, gateway, emails) -> None:
+    access = _access(_register(client).json())
+    order = _checkout(client, access)
+    declined = gateway.pay(order["order_id"], status="failed")
+    entity = gateway.payments[declined["razorpay_payment_id"]]
+    answer = _webhook(client, "payment.failed", entity, event_id="evt_F1")
+    assert answer.json() == {"status": "ok", "outcome": "failed"}
+    payment = db.scalar(select(Payment).where(Payment.provider_order_id == order["order_id"]))
+    db.refresh(payment)
+    assert payment.status == "failed" and "declined" in (payment.failure_reason or "").lower()
+    assert db.scalar(select(University).where(University.name == "Sunrise University")) is None
+    assert not [m for m in emails if "set your password" in m[1]]
+    status = client.post("/subscriptions/registrations/status", json=access).json()
+    assert status["state"] == "payment_failed" and status["subscription"] is None
+
+
+def test_webhook_for_an_unknown_order_is_recorded_and_ignored(client, db, plans, gateway, emails) -> None:
+    entity = {"id": "pay_UNKNOWN1", "entity": "payment", "order_id": "order_NOT_OURS", "amount": 100, "currency": "INR", "status": "captured"}
+    answer = _webhook(client, "payment.captured", entity, event_id="evt_U1")
+    assert answer.json() == {"status": "ok", "outcome": "unknown_order"}
+    assert db.scalar(select(University)) is None
+    assert db.scalar(select(PaymentEvent).where(PaymentEvent.event_id == "evt_U1")).outcome == "unknown_order"
+
+
+def test_webhook_without_payment_settings_is_refused(client, db, monkeypatch) -> None:
+    for name in ("RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    try:
+        body = json.dumps({"entity": "event", "event": "payment.captured", "payload": {}}).encode()
+        answer = client.post(
+            "/subscriptions/payments/razorpay/webhook",
+            content=body,
+            headers={"Content-Type": "application/json", "X-Razorpay-Signature": "x", "X-Razorpay-Event-Id": "evt_N1"},
+        )
+    finally:
+        get_settings.cache_clear()
+    assert answer.status_code == 503
+    assert db.scalar(select(PaymentEvent)) is None

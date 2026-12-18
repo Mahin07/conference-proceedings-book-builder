@@ -21,6 +21,7 @@ from sqlalchemy import delete, select
 from app import session_cookies
 from app.dependencies import DbSession, bearer, current_user, request_token
 from app.models import AuditEvent, Membership, RevokedToken, User
+from app.demo import is_demo_account
 from app.rate_limit import client_ip, limiters
 from app.schemas import ChangePasswordRequest, TokenResponse
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
@@ -79,6 +80,13 @@ def change_password(
     user: Annotated[User, Depends(current_user)],
     db: DbSession,
 ) -> TokenResponse:
+    if is_demo_account(user.email):
+        # The shared demo accounts are used by every visitor: one person changing the password would
+        # lock everyone else out until the next restart.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="The password of the shared demo account can't be changed.",  # shown as is by the web app
+        )
     # The current password is a password guess like any sign-in, so the same limits apply.
     limits = limiters()
     key = f"{user.email}|{client_ip(request)}"

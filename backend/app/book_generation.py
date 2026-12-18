@@ -107,7 +107,9 @@ def _rows(db: Session, conference_id: str, university_id: str, book_type: str | 
     return db.execute(query.order_by(GeneratedBook.created_at.desc(), GeneratedBook.id)).all()
 
 
-def _poster_rows(db: Session, conference_id: str, university_id: str) -> list[PosterRow]:
+def _poster_rows(db: Session, conference_id: str, university_id: str, left_out: list[str] | None = None) -> list[PosterRow]:
+    """*left_out*: demo mode only. Posters whose image file is gone are skipped and named there
+    instead of stopping the whole book (free hosting erases uploads when it restarts)."""
     settings = get_settings()
     posters = list(
         db.scalars(
@@ -144,12 +146,16 @@ def _poster_rows(db: Session, conference_id: str, university_id: str) -> list[Po
             )
         )
     if missing:
+        if left_out is not None and rows:
+            left_out.extend(missing)
+            return rows
         shown = ", ".join(missing[:5]) + (" and more" if len(missing) > 5 else "")
-        raise HTTPException(status_code=409, detail=f"{len(missing)} poster image file(s) are missing from storage: {shown}. Nothing was generated.")
+        raise HTTPException(status_code=409, detail=f"{len(missing)} poster image file(s) are missing from storage: {shown}. Nothing was generated.{_demo_hint()}")
     return rows
 
 
-def _paper_rows(db: Session, book_id: str, conference_id: str, university_id: str) -> list[PaperRow]:
+def _paper_rows(db: Session, book_id: str, conference_id: str, university_id: str, left_out: list[str] | None = None) -> list[PaperRow]:
+    """*left_out*: as for _poster_rows (demo mode only)."""
     settings = get_settings()
     papers = list(
         db.scalars(
@@ -198,9 +204,41 @@ def _paper_rows(db: Session, book_id: str, conference_id: str, university_id: st
             )
         )
     if missing:
+        if left_out is not None and rows:
+            left_out.extend(missing)
+            return rows
         shown = ", ".join(missing[:5]) + (" and more" if len(missing) > 5 else "")
-        raise HTTPException(status_code=409, detail=f"{len(missing)} paper file(s) are missing from storage: {shown}. Nothing was generated.")
+        raise HTTPException(status_code=409, detail=f"{len(missing)} paper file(s) are missing from storage: {shown}. Nothing was generated.{_demo_hint()}")
     return rows
+
+
+def _check_input_size(settings, paths) -> None:  # type: ignore[no-untyped-def]
+    """GENERATE_MAX_INPUT_MB: refuse a book too large for this server's memory, before rendering."""
+    limit = settings.generate_max_input_mb
+    if not limit:
+        return
+    total = 0
+    for path in paths:
+        try:
+            total += path.stat().st_size if path is not None else 0
+        except OSError:
+            continue
+    if total > limit * 1024 * 1024:
+        raise GenerationFailed(
+            f"This book's images and PDF files add up to {total / 1048576:.0f} MB, but this server can only build "
+            f"books of up to {limit} MB (it holds the whole book in memory). Remove some files or use smaller "
+            "images, then try again.",
+            413,
+        )
+
+
+def _demo_hint() -> str:
+    if not get_settings().demo_mode:
+        return ""
+    return (
+        " On this free demo server, uploaded files are erased whenever the server sleeps or restarts; "
+        "upload them again (Replace) or delete them."
+    )
 
 
 class GenerationFailed(Exception):
@@ -233,8 +271,11 @@ def build_book(
     try:
         front_record = _front_record(db, conference, book_type, user_id)
         template_record = _template_record(db, conference, book_type, user_id)
-        posters = _poster_rows(db, conference_id, university_id) if book_type == "poster" else []
-        papers = _paper_rows(db, template_record.book_id, conference_id, university_id) if book_type == "research-paper" else []
+        # Demo mode only: items whose files the free host erased are left out (and named) instead of
+        # failing the whole book. Production keeps refusing, so nothing is ever silently missing.
+        left_out: list[str] | None = [] if settings.demo_mode else None
+        posters = _poster_rows(db, conference_id, university_id, left_out) if book_type == "poster" else []
+        papers = _paper_rows(db, template_record.book_id, conference_id, university_id, left_out) if book_type == "research-paper" else []
     except HTTPException as exc:  # no posters/papers, too many, or missing files
         raise GenerationFailed(str(exc.detail), exc.status_code) from exc
 
@@ -288,6 +329,8 @@ def build_book(
         logos=logos,
         committee_image=committee_image,
     )
+    _check_input_size(settings, [row.image_path for row in posters] + [row.pdf_path for row in papers]
+                      + [data.cover_image, data.committee_image, *logos.values()])
     # The renderer only reads; end the read transaction so a long render holds no database locks.
     db.commit()
     try:
@@ -312,6 +355,14 @@ def build_book(
         logger.exception("%s PDF generation failed for conference %s", book_type, conference_id)
         raise GenerationFailed("The PDF could not be generated. No file was saved.") from exc
 
+    if left_out:
+        shown = ", ".join(left_out[:5]) + (" and more" if len(left_out) > 5 else "")
+        what = "poster" if book_type == "poster" else "paper"
+        warnings.insert(
+            0,
+            f"Left out {len(left_out)} {what}(s) whose uploaded file was erased when this free demo server last "
+            f"slept or restarted: {shown}. Upload them again to include them.",
+        )
     if options.include_front_matter:
         sample_sections = legacy_sample_sections(meta, front)
         if sample_sections:
@@ -436,7 +487,10 @@ def download(conference_id: str, download_id: str, db: DbSession, current: AnyMe
     row = _owned(db, conference_id, download_id, current.membership.university_id)
     path = _file_path(row)
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="The file is no longer available.")
+        detail = "The file is no longer available."
+        if get_settings().demo_mode:
+            detail += " On this free demo server, generated PDFs are erased whenever the server sleeps or restarts; generate the book again."
+        raise HTTPException(status_code=404, detail=detail)
     return FileResponse(path, media_type="application/pdf", filename=row.filename, headers={"X-Content-Type-Options": "nosniff"})
 
 

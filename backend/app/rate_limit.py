@@ -126,11 +126,17 @@ def client_ip(request) -> str:  # type: ignore[no-untyped-def]
     """The caller's address. X-Forwarded-For is honoured only when TRUST_PROXY_HEADERS is on."""
     from app.config import get_settings
 
-    if get_settings().trust_proxy_headers:
+    settings = get_settings()
+    if settings.trust_proxy_headers:
         forwarded = request.headers.get("x-forwarded-for", "")
         hops = [part.strip() for part in forwarded.split(",") if part.strip()]
         if hops:
+            if settings.forwarded_for_mode == "leftmost":
+                # Only allowed together with PROXY_SHARED_SECRET (checked at start-up), so the request
+                # came through the front proxy, which replaced whatever the client sent with the
+                # client's address; every proxy after it only appends.
+                return hops[0][:64]
             # Entries are appended by each proxy, so only the right-most ones are trustworthy: the
             # left-most is whatever the client chose to send. Count back over the proxies we trust.
-            return hops[max(len(hops) - get_settings().trusted_proxy_hops, 0)][:64]
+            return hops[max(len(hops) - settings.trusted_proxy_hops, 0)][:64]
     return (request.client.host if request.client else "unknown")[:64]

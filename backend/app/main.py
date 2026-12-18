@@ -31,6 +31,7 @@ from app.auth_sessions import router as auth_sessions_router
 from app.book_generation import router as book_generation_router
 from app.password_reset import router as password_reset_router
 from app.rate_limit import client_ip, limiters
+from app.origin_guard import OriginSecretMiddleware
 from app.security import create_access_token, dummy_password_hash, hash_password, verify_password
 from app.session_cookies import CSRF_HEADER, SCOPE_HEADER, token_response
 from app.formatting_templates import router as formatting_templates_router
@@ -126,6 +127,12 @@ async def security_headers(request: Request, call_next):
     # Responses carry tenant data and tokens: never store them in shared or browser caches.
     response.headers.setdefault("Cache-Control", "no-store")
     return response
+
+
+# Added last, so it is the outermost layer: requests that bypassed the front proxy are refused before
+# anything else runs. Off unless PROXY_SHARED_SECRET is set (see app/origin_guard.py).
+if settings.proxy_shared_secret.strip():
+    app.add_middleware(OriginSecretMiddleware, secret=settings.proxy_shared_secret)
 
 
 @app.exception_handler(RequestValidationError)

@@ -5,7 +5,9 @@ from app.database import Base
 import app.models  # noqa: F401
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+# The Alembic config is an INI file: a literal "%" (for example a URL-encoded character in the
+# database password) must be doubled, or ConfigParser refuses the URL.
+config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 # Alembic creates ``alembic_version.version_num`` as VARCHAR(32), but revision

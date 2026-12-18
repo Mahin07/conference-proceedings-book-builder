@@ -2,7 +2,7 @@ from email.utils import parseaddr
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The only environments in which the development payment simulator may run (see mock_payments_active).
@@ -11,6 +11,12 @@ MOCK_PAYMENT_ENVIRONMENTS = ("development", "test")
 
 class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://cbm_dev:cbm_dev_password_change_me@localhost:5432/conferencebookmanager"
+    # Connection pool of the single API process. The defaults suit a dedicated PostgreSQL server; a
+    # hosted database that closes idle connections (for example Neon after scale-to-zero) works with a
+    # smaller pool and a recycle time shorter than its idle timeout. -1 = never recycle.
+    database_pool_size: int = Field(default=5, ge=1, le=50)
+    database_max_overflow: int = Field(default=10, ge=0, le=50)
+    database_pool_recycle_seconds: int = Field(default=-1, ge=-1)
     jwt_secret: str = "development-only-secret-change-before-use-123456"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
@@ -36,6 +42,10 @@ class Settings(BaseSettings):
     # PDFs are built in memory (roughly 4x the size of the images/papers in the book), so only this many
     # books are generated at the same time per API process; other requests get 503 + Retry-After.
     generate_max_concurrent: int = Field(default=1, ge=1)
+    # Refuse to build a book whose image and PDF files add up to more than this many MB (0 = no limit).
+    # The book is held in memory at roughly 3-4x that size, so on a small server (512 MB) a large
+    # book would otherwise kill the process mid-build. Measured: ~22 MB of memory per 6.5 MB poster.
+    generate_max_input_mb: int = Field(default=0, ge=0)
     generate_wait_seconds: float = Field(default=5, ge=0)
     # Background generation jobs: one worker thread per API process (disable only for tests/tools).
     job_worker_enabled: bool = True
@@ -48,6 +58,21 @@ class Settings(BaseSettings):
     login_lockout_seconds: int = Field(default=15 * 60, gt=0)
     trust_proxy_headers: bool = False  # set true only behind a reverse proxy you control
     trusted_proxy_hops: int = Field(default=1, ge=1, le=10)  # proxies in front of the API; client = Nth entry from the right
+    # How the client address is read from X-Forwarded-For when TRUST_PROXY_HEADERS is on:
+    # "rightmost" (default): count TRUSTED_PROXY_HOPS entries back from the right.
+    # "leftmost": the first entry. Only correct when every request passes a front proxy that
+    # overwrites the header (Vercel does) and later proxies only append (Render does), which the
+    # API can only rely on when PROXY_SHARED_SECRET is enforced, so it requires that setting.
+    forwarded_for_mode: Literal["rightmost", "leftmost"] = "rightmost"
+    # When set, every request must carry this value in the X-Origin-Secret header (added by the
+    # front proxy, for example a Vercel rewrite), except GET/HEAD /health for the host's health check.
+    # Requests that bypass the proxy get 403. At least 32 characters.
+    proxy_shared_secret: str = ""
+    # Public portfolio demo (see docs/FREE_DEMO_DEPLOYMENT.md): a fictional dataset and shared demo
+    # accounts, files that may vanish on free hosting, and live payment keys refused.
+    demo_mode: bool = False
+    # Password of the shared demo accounts, set in the host's dashboard (never in Git). >= 12 characters.
+    demo_password: str = ""
     # Password reset
     password_reset_token_minutes: int = Field(default=30, gt=0)
     password_reset_max_requests: int = Field(default=5, ge=1)
@@ -101,6 +126,41 @@ class Settings(BaseSettings):
     # Where replies go; falls back to SUPPORT_EMAIL. Leave both empty for no Reply-To.
     smtp_reply_to: str = ""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def use_the_installed_driver(cls, value: str) -> str:
+        """Accept the plain postgres:// URLs that hosting dashboards show (Neon, Render, Heroku).
+
+        SQLAlchemy would read them as "use psycopg2", which is not installed; the API uses psycopg 3.
+        """
+        for prefix in ("postgresql://", "postgres://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
+    @model_validator(mode="after")
+    def validate_proxy_settings(self) -> "Settings":
+        secret = self.proxy_shared_secret.strip()
+        if secret and len(secret) < 32:
+            raise ValueError("PROXY_SHARED_SECRET must contain at least 32 characters")
+        if self.forwarded_for_mode == "leftmost" and not (secret and self.trust_proxy_headers):
+            raise ValueError(
+                "FORWARDED_FOR_MODE=leftmost trusts the first X-Forwarded-For entry, which a client can forge "
+                "unless every request comes through a proxy that overwrites it. Set TRUST_PROXY_HEADERS=true and "
+                "PROXY_SHARED_SECRET (the proxy sends it as X-Origin-Secret), or use rightmost."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validate_demo_settings(self) -> "Settings":
+        if not self.demo_mode:
+            return self
+        if self.razorpay_key_id.strip().startswith("rzp_live_"):
+            raise ValueError("DEMO_MODE refuses live Razorpay keys (rzp_live_). Use test keys (rzp_test_) or none.")
+        if self.demo_password and len(self.demo_password) < 12:
+            raise ValueError("DEMO_PASSWORD must contain at least 12 characters")
+        return self
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":

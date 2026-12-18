@@ -1,4 +1,4 @@
-// Browser end-to-end regression (see e2e/README.md). Run against a throwaway deployment only:
+// Browser end-to-end regression (see docs/TECHNICAL_REFERENCE.md, "Running the tests"). Run against a throwaway deployment only:
 //   E2E_BASE=https://localhost E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... node e2e/browser_e2e.js
 // It creates its own universities, users and conferences (with a random run id), drives the whole
 // workflow through the UI as admin, owner, editor and viewer, and checks keyboard use and axe rules.

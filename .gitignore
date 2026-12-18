@@ -57,3 +57,6 @@ frontend/AGENTS.md
 
 # Local scratch space
 scratch/
+
+# Written by deploy/update.sh on the server
+.deploy-previous-commit

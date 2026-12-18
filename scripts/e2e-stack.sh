@@ -42,6 +42,7 @@ POSTGRES_PASSWORD=$(rand 24)
 JWT_SECRET=$(rand 48)
 ENV
 
+# shellcheck disable=SC2329  # called by the EXIT trap
 cleanup() {
   if [[ "$MODE" != "--keep" ]]; then
     echo "--- removing the throwaway stack"
@@ -57,7 +58,7 @@ echo "--- building and starting the stack"
 compose up -d --build
 echo "--- waiting for readiness"
 for _ in $(seq 1 90); do
-  if curl -fsk --max-time 5 https://localhost/api/health/ready | grep -q '"status":"ready"'; then break; fi
+  if grep -q '"status":"ready"' <<< "$(curl -fsk --max-time 5 https://localhost/api/health/ready || true)"; then break; fi
   sleep 2
 done
 curl -fsk https://localhost/api/health/ready

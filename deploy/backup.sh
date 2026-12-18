@@ -19,3 +19,13 @@ $COMPOSE run --rm --no-deps -T --entrypoint tar api -czf - -C /data . > "$DEST/c
 gzip -t "$DEST/cbm-files-$STAMP.tar.gz"   # fail loudly on a truncated archive
 
 echo "Backup written: $DEST/cbm-db-$STAMP.dump and $DEST/cbm-files-$STAMP.tar.gz"
+
+# 3. Optional retention: with BACKUP_KEEP_DAYS=N, backups in this folder older than N days are
+#    removed, only after the new backup above succeeded. Unset (the default) keeps everything.
+if [ -n "${BACKUP_KEEP_DAYS:-}" ]; then
+  case "$BACKUP_KEEP_DAYS" in
+    ''|*[!0-9]*|0) echo "BACKUP_KEEP_DAYS must be a whole number of days (1 or more); nothing removed." >&2; exit 1 ;;
+  esac
+  find "$DEST" -maxdepth 1 -type f \( -name 'cbm-db-*.dump' -o -name 'cbm-files-*.tar.gz' \) \
+    -mtime +"$BACKUP_KEEP_DAYS" -print -exec rm -f {} +
+fi

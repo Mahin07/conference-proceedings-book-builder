@@ -431,3 +431,24 @@ def test_finalize_requires_review_and_editing_reopens(client: TestClient, db: Se
     finalized = client.post(f"{base}/finalize", headers=headers)
     assert finalized.status_code == 200 and finalized.json()["processing_status"] == "finalized"
     assert client.patch(base, headers=headers, json=review).json()["processing_status"] == "reviewed"
+
+
+def test_restricted_editing_pdf_opens_without_a_password_and_is_read(tmp_path) -> None:
+    # Encrypted with only an owner password (AES-256): it opens without a password, so the text is read.
+    from pypdf import PdfReader, PdfWriter
+
+    from app.paper_extraction import extract_paper
+
+    source = PdfReader(BytesIO(_pdf_bytes("Restricted Paper")))
+    writer = PdfWriter()
+    for page in source.pages:
+        writer.add_page(page)
+    writer.encrypt(user_password="", owner_password="owner-only-secret", algorithm="AES-256")
+    path = tmp_path / "restricted.pdf"
+    with path.open("wb") as handle:
+        writer.write(handle)
+
+    result = extract_paper(path)
+    assert result.error is None
+    assert "Restricted Paper" in (result.metadata.get("title") or "")
+

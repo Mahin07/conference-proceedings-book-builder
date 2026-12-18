@@ -68,7 +68,9 @@ def extract_paper(path: Path) -> ExtractionResult:
 
 def _extract_pdf(path: Path) -> str:
     reader = PdfReader(path, strict=False)
-    if reader.is_encrypted:
+    # "Restricted editing" PDFs are encrypted but open without a password (an empty user
+    # password); read those. A PDF that needs a password to open is still refused.
+    if reader.is_encrypted and not reader.decrypt(""):
         raise FileNotDecryptedError("Encrypted PDFs are not supported.")
     return "\n".join(page.extract_text() or "" for page in reader.pages)
 

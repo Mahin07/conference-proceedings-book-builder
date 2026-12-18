@@ -95,3 +95,25 @@ def test_bookmarks(tmp_path: Path) -> None:
 def test_without_front_matter_data(tmp_path: Path) -> None:
     pdf, count, _ = render_research_book(_data(front=None), _papers(tmp_path))
     assert len(PdfReader(BytesIO(pdf)).pages) == count
+
+
+def test_a_pdf_with_restricted_editing_aes_keeps_its_original_pages(tmp_path: Path) -> None:
+    # Papers saved with "restricted editing" open without a password but are AES-encrypted; pypdf
+    # needs the cryptography package to read them (backend/requirements.txt). Without it the whole
+    # book failed to generate.
+    from pypdf import PdfWriter
+
+    plain = _pdf(tmp_path / "plain.pdf", [letter, letter], "Locked")
+    writer = PdfWriter(clone_from=str(plain))
+    writer.encrypt(user_password="", owner_password="owner-only-secret", algorithm="AES-256")
+    locked = tmp_path / "locked.pdf"
+    with locked.open("wb") as handle:
+        writer.write(handle)
+    assert PdfReader(str(locked)).is_encrypted
+
+    papers = [PaperRow("Locked paper", ["D. Four"], [], "Fallback text.", False, locked)]
+    pdf, _, warnings = render_research_book(_data(), papers)
+    text = [p.extract_text() for p in PdfReader(BytesIO(pdf)).pages]
+    assert warnings == []
+    assert sum("Locked original page" in t for t in text) == 2
+

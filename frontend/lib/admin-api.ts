@@ -174,7 +174,8 @@ export class ApiError extends Error {
 }
 
 /**
- * The API address. Production builds always set NEXT_PUBLIC_API_BASE_URL. Without it (local
+ * The API address. Production builds always set NEXT_PUBLIC_API_BASE_URL: a full address, or a path
+ * such as "/api" when the site's host forwards that path to the API (Caddy, or a Vercel rewrite). Without it (local
  * development) the API is on port 8000 of the same host name as the page: browsers treat localhost
  * and 127.0.0.1 as different sites, so a page on one calling the API on the other would never get the
  * SameSite=Strict session cookie, and sign-in would silently fail.

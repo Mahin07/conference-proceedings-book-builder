@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "routes": [
+    {
+      "src": "^/api/(.*)$",
+      "dest": "https://REPLACE-WITH-YOUR-RENDER-SERVICE.onrender.com/$1",
+      "transforms": [
+        {
+          "type": "request.headers",
+          "op": "set",
+          "target": { "key": "x-origin-secret" },
+          "args": "$CBM_ORIGIN_SECRET",
+          "env": ["CBM_ORIGIN_SECRET"]
+        }
+      ]
+    }
+  ]
+}

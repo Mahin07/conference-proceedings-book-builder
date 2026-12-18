@@ -14,13 +14,17 @@ import "./globals.css";
 import "./theme.css";
 import "./poster-session.css";
 import "./ui.css";
+import { DemoBanner } from "@/components/demo-banner";
 
 export const metadata: Metadata = { title: "ConferenceBookManager", description: "Secure conference book management" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <DemoBanner />
+        {children}
+      </body>
     </html>
   );
 }

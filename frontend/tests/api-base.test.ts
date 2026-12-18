@@ -13,6 +13,12 @@ describe("API address", () => {
     expect(apiBaseUrl()).toBe("https://books.example.edu/api");
   });
 
+  it("keeps a relative address, for an API proxied on the site's own origin (Vercel)", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/api");
+    vi.stubGlobal("window", { location: { hostname: "cbm-demo.vercel.app" } });
+    expect(apiBaseUrl()).toBe("/api");
+  });
+
   it.each(["localhost", "127.0.0.1"])("without one, calls port 8000 on the page's own host name (%s), so the session cookie is same-site", (hostname) => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "");
     vi.stubGlobal("window", { location: { hostname } });

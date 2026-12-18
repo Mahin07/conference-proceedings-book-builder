@@ -172,3 +172,18 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Public portfolio demo notice (components/demo-banner.tsx; only rendered when NEXT_PUBLIC_DEMO_MODE=true). */
+.demo-banner {
+  background: var(--marigold-100);
+  color: var(--charcoal);
+  border-bottom: 1px solid var(--marigold-600);
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  padding: 0.5rem 1rem;
+  text-align: center;
+}
+.demo-banner strong {
+  color: var(--marigold-text);
+}

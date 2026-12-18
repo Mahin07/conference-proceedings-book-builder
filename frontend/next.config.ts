@@ -2,10 +2,12 @@ import type { NextConfig } from "next";
 
 // The browser talks to the FastAPI service directly, so it must be allowed as a connect target.
 // Without NEXT_PUBLIC_API_BASE_URL (local development) the page calls port 8000 on its own host name
-// (lib/admin-api.ts, apiBaseUrl), so both local names are allowed.
+// (lib/admin-api.ts, apiBaseUrl), so both local names are allowed. A relative address such as "/api"
+// (the API proxied on the site's own origin, as on Vercel) is already covered by 'self'.
 const apiOrigin = (() => {
   const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
   if (!configured) return "http://localhost:8000 http://127.0.0.1:8000";
+  if (configured.startsWith("/")) return "";
   try {
     return new URL(configured).origin;
   } catch {
@@ -26,7 +28,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${razorpay}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} ${razorpay}${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self' ${apiOrigin ? `${apiOrigin} ` : ""}${razorpay}${isDev ? " ws: wss:" : ""}`,
   "worker-src 'self' blob:",
   // The paper review screen shows the original uploaded PDF in a frame from a blob: URL.
   `frame-src 'self' blob: ${razorpay}`,
@@ -42,7 +44,8 @@ const nextConfig: NextConfig = {
   // http://127.0.0.1:3001. No effect on production builds.
   allowedDevOrigins: ["127.0.0.1"],
   // Self-contained server bundle for the production image (Dockerfile.prod); no effect on `next dev`.
-  output: "standalone",
+  // Vercel builds its own output (it sets VERCEL=1 during the build), so the bundle is skipped there.
+  output: process.env.VERCEL ? undefined : "standalone",
   async headers() {
     return [
       {

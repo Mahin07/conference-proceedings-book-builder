@@ -4,7 +4,7 @@
   "routes": [
     {
       "src": "^/api/(.*)$",
-      "dest": "https://REPLACE-WITH-YOUR-RENDER-SERVICE.onrender.com/$1",
+      "dest": "https://cbm-demo-api.onrender.com/$1",
       "transforms": [
         {
           "type": "request.headers",
